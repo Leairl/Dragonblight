@@ -224,9 +224,8 @@ const ProfileRating: FC<ProfileRatingProps> = ({ characterNotFound, characterCla
     const ShuffleCards: ReactElement[] = [];
     const BlitzCards: ReactElement[] = [];
     if (characterRatings) {
-
-      characterRatings.sort((a, b) => a?.bracket?.type?.localeCompare(b?.bracket?.type ?? "") ?? 0); //sorts characterRatings by bracket name, so the order is always the same
-      // [{2v2}, {3v3}, {5v5}, {rbg}] - characterratings is being updated by setcharacterratings, which is communicating with the controller to call a character's bracket ratings.
+      // the server returns the brackets in brackets() order, and the cards are labelled by position,
+      // so the list must not be re-sorted here
       characterRatings.forEach((BracketStatistics, index) => {
         if (BracketStatistics?.bracket?.type?.startsWith("SHUFFLE")) {
           ShuffleCards.push(getRatingCard(BracketStatistics, index));
