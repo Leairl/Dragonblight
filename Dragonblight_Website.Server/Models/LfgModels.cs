@@ -103,11 +103,16 @@ public class LfgPlayerDto
 
 public class LfgBracketRecordDto
 {
-    //"2v2", "3v3", or on MoP Classic "5v5"
+    //"2v2", "3v3", on MoP Classic "5v5", and on retail the posted spec's "Shuffle" and "Blitz"
     public string Bracket { get; set; } = "";
+    //Blizzard's bracket type, as rating history keys it: "ARENA_3v3", "SHUFFLE", "BLITZ"
+    public string Type { get; set; } = "";
+    //the spec of a Shuffle or Blitz rating; 0 for the team brackets
+    public int SpecId { get; set; }
     //this season's rating; 0 when unplayed
     public int Rating { get; set; }
-    //XP: the highest personal rating among the poster's characters of this class
+    //XP: the highest personal rating among the poster's characters of this class; 0 for Shuffle and Blitz,
+    //which have no such statistic
     public int Best { get; set; }
     //this season's games in the bracket; 0 when unplayed or when Blizzard didn't answer
     public int Won { get; set; }

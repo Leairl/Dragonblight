@@ -90,7 +90,7 @@ namespace Dragonblight_Website.Server.Controllers
                     return Problem(detail: "There's no example right now.", statusCode: 404);
                 }
                 var c = example.Character;
-                var (exampleRecords, exampleFaction) = await blizzard.Records(c, new ClassBest(c.Best2v2, c.Best3v3, c.Best5v5));
+                var (exampleRecords, exampleFaction) = await blizzard.Records(c, new ClassBest(c.Best2v2, c.Best3v3, c.Best5v5), exampleDto.Spec);
                 return Ok(new LfgPlayerDto { Posting = exampleDto, Records = exampleRecords, Faction = exampleFaction, TierIcons = await TierIcons(game, c.Region), Gear = await blizzard.Gear(c) });
             }
             var posting = await postings.One(game, id, viewer);
@@ -100,7 +100,7 @@ namespace Dragonblight_Website.Server.Controllers
             }
             var row = await db.Characters.AsNoTracking().FirstAsync(c => c.Id == posting.Character.Id);
             var best = new ClassBest(posting.Character.Best2v2, posting.Character.Best3v3, posting.Character.Best5v5);
-            var (records, faction) = await blizzard.Records(row, best);
+            var (records, faction) = await blizzard.Records(row, best, posting.Spec);
             return Ok(new LfgPlayerDto { Posting = posting, Records = records, Faction = faction, TierIcons = await TierIcons(game, row.Region), Gear = await blizzard.Gear(row) });
         }
 

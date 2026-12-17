@@ -1,6 +1,6 @@
-import { CSSProperties, useEffect, useState } from "react";
+import { CSSProperties, ReactNode, useEffect, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
-import { CheckCircledIcon, Cross2Icon, ExternalLinkIcon } from "@radix-ui/react-icons";
+import { CalendarIcon, ChatBubbleIcon, CheckCircledIcon, Cross2Icon, ExternalLinkIcon, SpeakerLoudIcon } from "@radix-ui/react-icons";
 import { Link } from "react-router";
 import { Dragonblight } from "../../clients/Dragonblight";
 import { classIcon, specIcon } from "../../helpers/classIconHelper";
@@ -68,10 +68,15 @@ function Card({ posting, catalog }: { posting: Dragonblight.LfgPostingDto; catal
     }
     setHistory(bracket);
   }
-  let recordColumns = "sm:grid-cols-2";
-  if ((player?.records.length ?? 2) >= 3) {
-    recordColumns = "sm:grid-cols-3";
+  //the team brackets on one row, the posted spec's Shuffle and Blitz on the next
+  const records = player?.records ?? [];
+  const teamRecords = records.filter(isTeamBracket);
+  const soloRecords = records.filter((r) => !isTeamBracket(r));
+  let teamColumns = "sm:grid-cols-2";
+  if (teamRecords.length >= 3) {
+    teamColumns = "sm:grid-cols-3";
   }
+  const historyRecord = records.find((r) => r.bracket === history);
 
   return (
     <div className="flex flex-col" style={{ "--class-color": color } as CSSProperties}>
@@ -110,22 +115,31 @@ function Card({ posting, catalog }: { posting: Dragonblight.LfgPostingDto; catal
       <section className="lfg-sheet-section">
         <h3 className="lfg-sheet-heading">Key ratings</h3>
         {error && <p className="text-sm text-red-300">{error}</p>}
-        <div className={`grid gap-3 ${recordColumns}`}>
+        <div className={`grid gap-3 sm:grid-cols-2 ${teamColumns}`}>
           {!player && !error && [0, 1].map((i) => <div key={i} className="lfg-record lfg-record-loading" />)}
-          {player?.records.map((r) => (
-            <Record key={r.bracket} record={r} lit={r.bracket === bracketLabel(shown.bracket)} icons={player.tierIcons}
+          {teamRecords.map((r) => (
+            <Record key={r.bracket} record={r} icons={player?.tierIcons ?? {}}
               historyOpen={history === r.bracket} onHistory={() => toggleHistory(r.bracket)} />
           ))}
         </div>
-        {history && (
+        {soloRecords.length > 0 && (
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            {soloRecords.map((r) => (
+              <Record key={r.bracket} record={r} spec={shown.spec} icons={player?.tierIcons ?? {}}
+                historyOpen={history === r.bracket} onHistory={() => toggleHistory(r.bracket)} />
+            ))}
+          </div>
+        )}
+        {historyRecord && (
           <div className="lfg-history">
             <div className="flex items-center justify-between gap-2 mb-1">
-              <span className="text-sm font-semibold">{history} rating history</span>
+              <span className="text-sm font-semibold">{bracketName(historyRecord)} rating history</span>
               <button type="button" className="lfg-icon-button" aria-label="Close rating history" onClick={() => setHistory(null)}>
                 <Cross2Icon />
               </button>
             </div>
-            <RatingHistoryChart key={history} region={c.region} server={c.realmSlug} characterName={c.name} bracketType={`ARENA_${history}`} />
+            <RatingHistoryChart key={historyRecord.bracket} region={c.region} server={c.realmSlug} characterName={c.name}
+              bracketType={historyType(historyRecord)} specId={historyRecord.specId || undefined} />
           </div>
         )}
       </section>
@@ -142,26 +156,23 @@ function Card({ posting, catalog }: { posting: Dragonblight.LfgPostingDto; catal
         </ul>
       </section>
 
-      <Availability posting={shown} gear={player?.gear} />
+      <Availability posting={shown} />
+      <Equipment gear={player?.gear} />
     </div>
   );
 }
 
-//voice, schedule, the note, and the character's gear from Blizzard; each shown only when there is one
-function Availability({ posting, gear }: { posting: Dragonblight.LfgPostingDto; gear: Dragonblight.LfgGearDto | undefined }) {
-  const items: { label: string; value: string; wide?: boolean }[] = [];
+//voice, schedule and the note, one row each with its icon; only the ones the poster filled in
+function Availability({ posting }: { posting: Dragonblight.LfgPostingDto }) {
+  const items: { label: string; value: string; icon: ReactNode }[] = [];
   if (posting.voice && voiceLabels[posting.voice]) {
-    items.push({ label: "Voice communication", value: voiceLabels[posting.voice] });
+    items.push({ label: "Voice", value: voiceLabels[posting.voice], icon: <SpeakerLoudIcon /> });
   }
   if (posting.schedule) {
-    items.push({ label: "Schedule", value: posting.schedule });
+    items.push({ label: "Schedule", value: posting.schedule, icon: <CalendarIcon /> });
   }
   if (posting.note) {
-    items.push({ label: "Notes", value: posting.note });
-  }
-  const gearText = gearLine(gear);
-  if (gearText) {
-    items.push({ label: "Equipment & stats", value: gearText });
+    items.push({ label: "Notes", value: posting.note, icon: <ChatBubbleIcon /> });
   }
   if (items.length === 0) {
     return null;
@@ -169,10 +180,10 @@ function Availability({ posting, gear }: { posting: Dragonblight.LfgPostingDto; 
   return (
     <section className="lfg-sheet-section">
       <h3 className="lfg-sheet-heading">Availability, voice & preferences</h3>
-      <dl className="lfg-sheet-facts">
+      <dl className="lfg-facts">
         {items.map((item) => (
-          <div key={item.label}>
-            <dt>{item.label}</dt>
+          <div key={item.label} className="lfg-fact">
+            <dt><span className="lfg-fact-icon" aria-hidden>{item.icon}</span>{item.label}</dt>
             <dd>{item.value}</dd>
           </div>
         ))}
@@ -181,19 +192,32 @@ function Availability({ posting, gear }: { posting: Dragonblight.LfgPostingDto; 
   );
 }
 
-//"Item Level: 638 • Versatility: 34.8% • Mastery: 22.4% • Haste: 19.1%", highest stat first; zeros left out
-function gearLine(gear: Dragonblight.LfgGearDto | undefined): string {
+//the character's equipped item level and secondary stats from Blizzard, highest stat first; zeros left out
+function Equipment({ gear }: { gear: Dragonblight.LfgGearDto | undefined }) {
   if (!gear || !gear.itemLevel) {
-    return "";
+    return null;
   }
   const stats: [string, number][] = [
     ["Crit", gear.crit], ["Haste", gear.haste], ["Mastery", gear.mastery], ["Versatility", gear.versatility],
   ];
-  const parts = [`Item Level: ${gear.itemLevel}`];
-  for (const [name, value] of stats.filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1])) {
-    parts.push(`${name}: ${value.toFixed(1)}%`);
-  }
-  return parts.join(" • ");
+  const shown = stats.filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+  return (
+    <section className="lfg-sheet-section">
+      <h3 className="lfg-sheet-heading">Equipment & stats</h3>
+      <div className="lfg-gear">
+        <div className="lfg-stat lfg-stat-ilvl">
+          <span>Item level</span>
+          <b>{gear.itemLevel}</b>
+        </div>
+        {shown.map(([name, value]) => (
+          <div key={name} className="lfg-stat">
+            <span>{name}</span>
+            <b>{value.toFixed(1)}%</b>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
 }
 
 function Faction({ faction }: { faction: string | undefined }) {
@@ -214,22 +238,45 @@ function Faction({ faction }: { faction: string | undefined }) {
   );
 }
 
-//one bracket's card: rating, XP, the title the current rating earns (retail) with its rank icon, and this season's
-//wins and losses
-function Record({ record, lit, icons, historyOpen, onHistory }: {
+//2v2, 3v3 and 5v5, as opposed to Shuffle and Blitz; a record from a server older than the type counts as one
+function isTeamBracket(record: Dragonblight.LfgBracketRecordDto): boolean {
+  if (!record.type) {
+    return true;
+  }
+  return record.type.startsWith("ARENA");
+}
+
+//the bracket type rating history is kept under
+function historyType(record: Dragonblight.LfgBracketRecordDto): string {
+  if (record.type) {
+    return record.type;
+  }
+  return `ARENA_${record.bracket}`;
+}
+
+//"2v2 Arena", "3v3 Arena", "Solo Shuffle", "Blitz"
+function bracketName(record: Dragonblight.LfgBracketRecordDto): string {
+  if (record.bracket === "Shuffle") {
+    return "Solo Shuffle";
+  }
+  if (record.bracket === "Blitz") {
+    return "Blitz";
+  }
+  return `${record.bracket} Arena`;
+}
+
+//one bracket's card: rating, XP (team brackets), the title the current rating earns (retail) with its rank icon,
+//and this season's wins and losses with a win-rate bar
+function Record({ record, spec, icons, historyOpen, onHistory }: {
   record: Dragonblight.LfgBracketRecordDto;
-  lit: boolean;
+  spec?: string;
   icons: { [title: string]: string };
   historyOpen: boolean;
   onHistory: () => void;
 }) {
-  let className = "lfg-record";
-  if (lit) {
-    className += " lit";
-  }
   let title: string | undefined;
   //retail's titles come from rating alone; MoP Classic's depend on the ladder's cutoffs, so none there
-  if (getFlavor() === "retail") {
+  if (getFlavor() === "retail" && record.rating > 0) {
     title = retailTier(record.rating)?.title;
   }
   let icon: string | undefined;
@@ -241,35 +288,48 @@ function Record({ record, lit, icons, historyOpen, onHistory }: {
   if (record.rating) {
     ratingText = record.rating.toLocaleString();
   }
-  let bestText = "–";
-  if (record.best) {
-    bestText = record.best.toLocaleString();
+  let rate = 0;
+  if (games > 0) {
+    rate = (record.won / games) * 100;
   }
   return (
-    <div className={className}>
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-sm text-white/75">{record.bracket} Arena</span>
+    <div className="lfg-record">
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <div className="lfg-record-name">{bracketName(record)}</div>
+          {spec && <div className="text-xs text-white/45 truncate">{spec}</div>}
+        </div>
         {title && (
-          <span className={`flex items-center gap-1.5 text-sm font-semibold ${TitleColors(title)}`} title="The title this season's rating earns">
+          <span className={`lfg-record-title ${TitleColors(title)}`}>
             {icon && <img src={icon} alt="" className="lfg-tier-icon" />}
             {!icon && <span className="lfg-title-mark" aria-hidden />}
             {title}
           </span>
         )}
       </div>
-      <div className="mt-2 whitespace-nowrap">
-        <span className="text-[26px] leading-none font-bold tabular-nums">{ratingText}</span>
-        <span className="ml-1 text-base font-bold">CR</span>
-        <span className="ml-1.5 text-sm text-white/50 tabular-nums">/ {bestText} XP</span>
+      <div className="mt-3 flex items-baseline gap-1.5 whitespace-nowrap">
+        <span className="text-[28px] leading-none font-bold tabular-nums">{ratingText}</span>
+        <span className="text-xs font-semibold text-white/50">CR</span>
+        {record.best > 0 && (
+          <span className="ml-auto text-xs text-white/45 tabular-nums">XP <b className="text-white/75 font-semibold">{record.best.toLocaleString()}</b></span>
+        )}
       </div>
-      <div className="mt-2 flex items-center justify-between gap-2">
-        <span className="text-xs text-white/50 tabular-nums">
-          {games > 0 && <>Record: {record.won} – {record.lost} ({winRate(record.won, games)}% Winrate)</>}
-          {games === 0 && "No games this season"}
-        </span>
+      <div className="mt-3 flex items-center gap-3">
+        <div className="min-w-0 flex-1">
+          {games > 0 && (
+            <>
+              <div className="flex justify-between text-xs tabular-nums">
+                <span className="text-white/60">{record.won}W – {record.lost}L</span>
+                <span className="text-white/75 font-semibold">{rate.toFixed(1)}%</span>
+              </div>
+              <div className="lfg-winrate" aria-hidden><span style={{ width: `${rate}%` }} /></div>
+            </>
+          )}
+          {games === 0 && <span className="text-xs text-white/40">No games this season</span>}
+        </div>
         {record.rating > 0 && (
           <button type="button" className={historyButtonClass(historyOpen)} onClick={onHistory} aria-pressed={historyOpen}
-            aria-label={`${record.bracket} rating history`} title="Rating history">
+            aria-label={`${bracketName(record)} rating history`} title="Rating history">
             <TrendIcon />
           </button>
         )}
@@ -294,8 +354,4 @@ function TrendIcon() {
       <polyline points="16 7 22 7 22 13" />
     </svg>
   );
-}
-
-function winRate(won: number, games: number): string {
-  return ((won / games) * 100).toFixed(1);
 }

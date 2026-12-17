@@ -30,6 +30,7 @@ import ForeverGuild from "./components/forever/forever-guild.tsx";
 import LfgPage from "./components/lfg/lfg-page.tsx";
 import LfgGroupPage from "./components/lfg/lfg-group-page.tsx";
 import AccountPage from "./components/account/account-page.tsx";
+import GuildPage from "./components/guild/guild-page.tsx";
 
 // every /api/ call carries the current flavor
 installFlavorHeader()
@@ -44,6 +45,7 @@ const ladderRoutes = (
     <Route path="blue-tracker" element={<BlueTracker />} />
     <Route path="blue-tracker/:region/:postId" element={<BluePostPage />} />
     <Route path="profile/:region/:server/:characterName/:urlTab?" Component={ProfilePage} />
+    <Route path="guild/:region/:realm/:guildSlug" element={<GuildPage />} />
     <Route path="compare/:region/:server/:characterName" element={<ProfileCompare />} />
     <Route path="compare/:region/:server/:characterName/:region2/:server2/:characterName2" element={<ProfileCompare />} />
     <Route path="rankings/:URLregion/:URLbracket" element={<RankingsPage />} />

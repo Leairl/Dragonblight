@@ -1,6 +1,7 @@
 import { FormEvent, ReactNode, useCallback, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
-import { Badge, Button, Callout, Flex, Switch, Text, TextField } from "@radix-ui/themes";
+import { Badge, Button, Callout, Dialog, Flex, Switch, Text, TextField } from "@radix-ui/themes";
+import { Pencil1Icon } from "@radix-ui/react-icons";
 import { Dragonblight } from "../../clients/Dragonblight";
 import { classIcon } from "../../helpers/classIconHelper";
 import { battleName, classColor, errorMessage, lfgClient, publishMe, regionLabel, signInHref, useLfgCatalog } from "../lfg/lfg-helpers";
@@ -51,7 +52,7 @@ export default function AccountPage() {
   return (
     <div className="lfg-page account-page">
       <header className="account-header">
-        {me?.signedIn && <ProfileIcon url={me.avatarUrl} size={56} />}
+        {me?.signedIn && <ProfileIconPicker me={me} catalog={catalog} onChange={setMe} />}
         <div className="min-w-0 flex-1">
           <h1 className="lfg-title truncate">{title}</h1>
           {me?.signedIn && <Text as="div" size="2" color="gray" className="tabular-nums">{me.battleTag}</Text>}
@@ -75,7 +76,6 @@ export default function AccountPage() {
       {me && !me.signedIn && <SignedOut onSignedIn={setMe} />}
       {me?.signedIn && (
         <div className="flex flex-col gap-4">
-          <ProfileIconSection me={me} catalog={catalog} onChange={setMe} />
           <AltVisibility me={me} catalog={catalog} onChange={setMe} />
           <EmailSection me={me} onChange={setMe} />
         </div>
@@ -96,26 +96,27 @@ function Section({ title, aside, children }: { title: string; aside?: ReactNode;
   );
 }
 
-//picking a profile icon: the portraits of the player's characters
-function ProfileIconSection({ me, catalog, onChange }: {
+//the header's profile icon: hovering shows a pencil, and clicking opens the portraits of the player's characters
+function ProfileIconPicker({ me, catalog, onChange }: {
   me: Dragonblight.LfgMeDto;
   catalog: Dragonblight.LfgCatalogDto | null;
   onChange: (me: Dragonblight.LfgMeDto) => void;
 }) {
+  const [open, setOpen] = useState(false);
   const [choices, setChoices] = useState<Dragonblight.LfgAvatarChoiceDto[] | null>(null);
-  const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  async function open() {
+  async function show(next: boolean) {
+    setOpen(next);
+    if (!next || choices) {
+      return;
+    }
     setError(null);
-    setLoading(true);
     try {
       setChoices(await lfgClient.avatarChoices());
     } catch (e) {
       setError(errorMessage(e));
-    } finally {
-      setLoading(false);
     }
   }
 
@@ -124,7 +125,7 @@ function ProfileIconSection({ me, catalog, onChange }: {
     setBusy(true);
     try {
       onChange(await lfgClient.setAvatar({ id: characterId }));
-      setChoices(null);
+      setOpen(false);
     } catch (e) {
       setError(errorMessage(e));
     } finally {
@@ -132,49 +133,42 @@ function ProfileIconSection({ me, catalog, onChange }: {
     }
   }
 
-  let chooseLabel = "Choose a profile icon";
-  if (me.avatarUrl) {
-    chooseLabel = "Change";
-  }
-  if (loading) {
-    chooseLabel = "Loading portraits…";
-  }
-
   return (
-    <Section title="Profile icon">
-      <Flex direction="column" gap="3">
-        <Flex align="center" gap="3" wrap="wrap">
+    <Dialog.Root open={open} onOpenChange={show}>
+      <Dialog.Trigger>
+        <button type="button" className="account-avatar" aria-label="Change profile icon">
           <ProfileIcon url={me.avatarUrl} size={56} />
-          <div className="flex-1" />
-          {!choices && <Button variant="soft" disabled={loading} onClick={open}>{chooseLabel}</Button>}
-          {me.avatarUrl && !choices && (
-            <Button variant="ghost" color="gray" disabled={busy} onClick={() => pick(0)}>Remove</Button>
-          )}
-        </Flex>
-        {choices && (
-          <>
-            {choices.length === 0 && <Text size="2" color="gray">Blizzard has no portraits for your characters right now.</Text>}
-            <div className="grid grid-cols-[repeat(auto-fill,minmax(76px,1fr))] gap-2">
-              {choices.map((c) => {
-                let className = "lfg-avatar-choice";
-                if (c.avatarUrl === me.avatarUrl) {
-                  className += " on";
-                }
-                return (
-                  <button key={c.characterId} type="button" className={className} disabled={busy} onClick={() => pick(c.characterId)}
-                    title={c.name} aria-label={`Use ${c.name}'s portrait`}>
-                    <img src={c.avatarUrl} alt="" />
-                    <span className="truncate" style={{ color: classColor(catalog, c.className) }}>{c.name}</span>
-                  </button>
-                );
-              })}
-            </div>
-            <Button variant="ghost" color="gray" className="self-start" onClick={() => setChoices(null)}>Cancel</Button>
-          </>
+          <span className="account-avatar-edit"><Pencil1Icon width={20} height={20} aria-hidden /></span>
+        </button>
+      </Dialog.Trigger>
+      <Dialog.Content maxWidth="720px" className="account-avatar-dialog">
+        <Dialog.Title align="center" size="6" mb="5">Choose a profile icon</Dialog.Title>
+        {!choices && !error && <Text as="div" align="center" color="gray">Loading…</Text>}
+        {choices && choices.length === 0 && <Text as="div" align="center" color="gray">No portraits</Text>}
+        {choices && choices.length > 0 && (
+          <div className="account-avatar-grid">
+            {choices.map((c) => {
+              let className = "account-avatar-choice";
+              if (c.avatarUrl === me.avatarUrl) {
+                className += " on";
+              }
+              return (
+                <button key={c.characterId} type="button" className={className} disabled={busy} onClick={() => pick(c.characterId)}
+                  title={c.name} aria-label={`Use ${c.name}'s portrait`}>
+                  <img src={c.avatarUrl} alt="" />
+                  <span className="truncate" style={{ color: classColor(catalog, c.className) }}>{c.name}</span>
+                </button>
+              );
+            })}
+          </div>
         )}
-        {error && <Callout.Root color="red" size="1"><Callout.Text>{error}</Callout.Text></Callout.Root>}
-      </Flex>
-    </Section>
+        {error && <Callout.Root color="red" size="1" mt="3"><Callout.Text>{error}</Callout.Text></Callout.Root>}
+        <Flex justify="center" gap="3" mt="5">
+          {me.avatarUrl && <Button variant="soft" color="gray" disabled={busy} onClick={() => pick(0)}>Remove</Button>}
+          <Dialog.Close><Button variant="soft" color="gray">Done</Button></Dialog.Close>
+        </Flex>
+      </Dialog.Content>
+    </Dialog.Root>
   );
 }
 
@@ -282,8 +276,8 @@ function AltVisibility({ me, catalog, onChange }: {
   }
 
   const hiddenCount = me.characters.filter((c) => c.hiddenFromAlts).length;
-  //alphabetical here: this list is about finding a character, not ranking them
-  const characters = [...me.characters].sort((a, b) => a.name.localeCompare(b.name));
+  //highest level first; the same level goes by name in plain character-code order
+  const characters = [...me.characters].sort(byLevelThenName);
 
   return (
     <Section title="Alt tracking" aside={hiddenCount > 0 && <Badge color="gray" variant="soft">{hiddenCount} hidden</Badge>}>
@@ -302,7 +296,11 @@ function AltVisibility({ me, catalog, onChange }: {
                   <Link to={`/profile/${c.region}/${c.realmSlug}/${c.name}`} className="font-semibold hover:underline" style={{ color: classColor(catalog, c.className) }}>
                     {c.name}
                   </Link>
-                  <div className="text-xs text-white/50">{c.level} {c.className} · {c.realmName} ({regionLabel(c.region)})</div>
+                  <div className="text-xs text-white/50">{c.className} · {c.realmName} ({regionLabel(c.region)})</div>
+                </div>
+                <div className="account-alt-level">
+                  <span>Level</span>
+                  <b>{c.level}</b>
                 </div>
                 <Text size="1" color="gray" className="w-12 text-right">{shownLabel(c)}</Text>
                 <Switch checked={!c.hiddenFromAlts} disabled={busy === c.id} onCheckedChange={(v) => toggle(c, v)}
@@ -314,6 +312,19 @@ function AltVisibility({ me, catalog, onChange }: {
       </Flex>
     </Section>
   );
+}
+
+function byLevelThenName(a: Dragonblight.LfgCharacterDto, b: Dragonblight.LfgCharacterDto): number {
+  if (a.level !== b.level) {
+    return b.level - a.level;
+  }
+  if (a.name < b.name) {
+    return -1;
+  }
+  if (a.name > b.name) {
+    return 1;
+  }
+  return 0;
 }
 
 function altRowClass(c: Dragonblight.LfgCharacterDto): string {

@@ -1,5 +1,5 @@
 import { FC, useEffect, useRef, useState } from "react";
-import { useParams } from "react-router";
+import { Link, useParams } from "react-router";
 import "./profile-equipment.css";
 import { Button, Callout, Card, ChevronDownIcon, DropdownMenu, Flex, Heading, Skeleton } from "@radix-ui/themes";
 import TapPopover from "../../tap-popover/tap-popover";
@@ -164,6 +164,25 @@ const VIEWER_MODEL: Record<number, { race: number; gender?: number } | null> = {
 const DEFAULT_ZOOM = 5;
 
 // pulls from the current URL by using useParams
+//the guild's name, linking to its page when its realm and slug are known. The slug is the last part
+//of the guild's API link: .../data/wow/guild/area-52/some-guild?namespace=...
+function guildLink(guild: Dragonblight.GuildReference | null | undefined, region: string | undefined) {
+  if (!guild?.name) {
+    return "";
+  }
+  const label = "<" + guild.name + ">";
+  let slug = guild.slug ?? "";
+  const href = guild.key?.href;
+  if (slug === "" && href) {
+    slug = href.split("?")[0].split("/").pop() ?? "";
+  }
+  const realm = guild.realm?.slug;
+  if (slug === "" || !realm || !region) {
+    return label;
+  }
+  return <Link to={`/guild/${region}/${realm}/${encodeURIComponent(slug)}`} className="hover:underline">{label}</Link>;
+}
+
 const ProfileEquipment: FC<profileEquipmentProps> = (props) => {
   const [loading, setLoading] = useState<boolean>(true);
   const [modelLoading, setModelLoading] = useState<boolean>(true);
@@ -355,6 +374,11 @@ const ProfileEquipment: FC<profileEquipmentProps> = (props) => {
   }, [region, server, characterName]);
   //only Gladiator and Rank 1 have custom icons
   const customAchievements = customAchievementTiers(tiers);
+  //the level takes the row's free space to sit at the right end; the developer badge already does when shown
+  let levelClass = "header-level ml-auto pl-4 pr-2";
+  if (isDeveloper) {
+    levelClass = "header-level pl-4 pr-2";
+  }
 
   return (
     <div className={props.characterNotFound ? "page-container not-found" : "page-container"}>
@@ -393,6 +417,13 @@ const ProfileEquipment: FC<profileEquipmentProps> = (props) => {
                 </div>
               )}
               {isDeveloper && <div className="header-developer ml-auto flex items-center pr-1">{getDeveloperBadge()}</div>}
+              {/* last in the row, at the card's right end */}
+              {props.characterProfileSummary?.level != null && (
+                <Flex align="baseline" gap="2" className={levelClass}>
+                  <Heading size="1" color="gray" weight="regular">Level</Heading>
+                  <Heading size="3">{props.characterProfileSummary.level}</Heading>
+                </Flex>
+              )}
             </div>
           )}
         </Card>
@@ -642,9 +673,7 @@ const ProfileEquipment: FC<profileEquipmentProps> = (props) => {
             )}
           </Heading>
           <Heading size="2" className="guild-text">
-            {props.characterProfileSummary?.guild?.name
-              ? "<" + props.characterProfileSummary?.guild?.name + ">"
-              : ""}{" "}
+            {guildLink(props.characterProfileSummary?.guild, region)}{" "}
           </Heading>
         </div>
         <div className="flex-1"></div>
