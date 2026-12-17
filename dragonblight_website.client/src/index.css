@@ -181,3 +181,15 @@
 .slider-border {
   border: 1px solid #000000;
 }
+
+/* keep the scrollbar's room even on short pages: otherwise going between a short and a long page (the LFG tabs)
+   adds and removes the scrollbar, and everything centered narrows and widens as if it zoomed */
+html {
+  scrollbar-gutter: stable;
+}
+
+/* a dropdown or dialog locks the page's scroll and pads the body by the scrollbar's width to make up for it;
+   the gutter above already keeps that room, so the padding would push the page left */
+html body[data-scroll-locked] {
+  margin-right: 0 !important;
+}

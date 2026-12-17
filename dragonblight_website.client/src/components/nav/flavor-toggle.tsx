@@ -45,7 +45,7 @@ function FlavorToggle() {
         <button
           type="button"
           aria-label="Game version"
-          className="group flex items-center gap-2 rounded-lg border border-gray-700 bg-black/40 px-3 py-1.5 cursor-pointer text-white hover:border-gray-500 outline-hidden focus-visible:border-[#4dc4fd] max-[500px]:px-2"
+          className="group flex items-center gap-2 h-[38px] rounded-sm border border-white/10 bg-white/[0.06] pl-[5px] pr-2.5 cursor-pointer text-white/90 transition-colors hover:bg-white/[0.11] hover:border-white/20 hover:text-white data-[state=open]:bg-white/[0.11] data-[state=open]:border-white/20 outline-hidden focus-visible:border-[#4dc4fd] max-[500px]:pr-1.5"
         >
           <FlavorIcon src={selected.icon} size="h-7 w-7" />
           {/* on a phone the logo, this and the menu button all have to fit on one row */}
