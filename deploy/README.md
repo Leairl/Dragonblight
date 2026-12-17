@@ -26,9 +26,32 @@ Release and deploys it over SSH. On the server, `deploy/remote-deploy.sh`:
    POSTGRES_PASSWORD='change-me'
    ConnectionStrings__Postgres='Host=localhost;Port=5432;Database=dragonblight;Username=dragonblight;Password=change-me'
    Redis__ConnectionString=localhost:6379
+   Lfg__PublicUrl='https://your-domain'
    EOF
    sudo chmod 600 /etc/dragonblight/dragonblight.env
    ```
+
+   `Lfg__PublicUrl` is the site's address, without a trailing slash. LFG's Battle.net sign-in sends players back to
+   `<Lfg__PublicUrl>/api/Lfg/BattleNetCallback`. Register that URL as a redirect URL on the Battle.net client in
+   `BattlenetApi` (https://develop.battle.net/access/clients), along with `https://localhost:5173/api/Lfg/BattleNetCallback`
+   for local development. Without `Lfg__PublicUrl`, the LFG board still loads but nobody can sign in.
+   Sign-in asks for the `openid` and `wow.profile` scopes: the account's WoW characters are imported from it, and their
+   ratings are read with the site's own API token.
+   To sign in with a different Battle.net client than `BattlenetApi`, set `Lfg__ClientId` and `Lfg__ClientSecret`.
+   To lead the board with an example posting, name a character as `region/realm/name`:
+   `Lfg__ExampleRetail=us/nazjatar/Killy` (and `Lfg__ExampleClassic` for MoP Classic). Leave it unset for none.
+
+   LFG emails players when the queue finds them a group. They go through any SMTP server; for Resend:
+   ```
+   Email__Host=smtp.resend.com
+   Email__Port=587
+   Email__User=resend
+   Email__Password='<Resend API key>'
+   Email__From='Dragonblight <lfg@your-domain>'
+   Email__ReplyTo='admin.dragonblight@gmail.com'
+   ```
+   Resend only sends from a domain verified in its dashboard, so `Email__From` has to be on that domain, not Gmail.
+   Without `Email__Host`, emails are only written to the log.
 
    Use the same password on both lines.
 

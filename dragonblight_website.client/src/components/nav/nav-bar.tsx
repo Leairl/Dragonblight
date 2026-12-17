@@ -2,11 +2,13 @@ import * as NavigationMenu from "@radix-ui/react-navigation-menu";
 import { Card, Theme } from "@radix-ui/themes";
 import * as Dialog from "@radix-ui/react-dialog";
 import { DiscordLogoIcon } from "@radix-ui/react-icons";
+import ProfileIcon from "../account/profile-icon";
 import { Link, useLocation } from "react-router";
 import "./nav-bar.css";
 import FlavorToggle from "./flavor-toggle";
 import DialogCloseButton from "../dialog-close-button/dialog-close-button";
 import { flavorHref, getFlavor } from "../../helpers/game-flavor";
+import { battleName, useSharedMe } from "../lfg/lfg-helpers";
 
 const discordUrl = "https://discord.gg/3P9em5bKQb";
 
@@ -25,6 +27,7 @@ const tabs: NavTab[] = [
   { label: "Cutoffs", to: "/cutoffs", match: "/cutoffs" },
   { label: "Stats", to: "/class-stats/us/3v3", match: "/class-stats" },
   { label: "Comp Score", to: "/composition-score", match: "/composition-score", isNew: true, retailOnly: true },
+  { label: "LFG", to: "/lfg", match: "/lfg", isNew: true },
 ];
 
 //Forever has no ladders, so it gets its own short list: home and the ruleset stats page
@@ -38,6 +41,35 @@ function isActive(tab: NavTab, pathname: string): boolean {
     return pathname === "/";
   }
   return pathname.startsWith(tab.match);
+}
+
+//the player's Battle.net name once they're signed in, "Sign in" before
+function AccountLabel() {
+  const me = useSharedMe();
+  if (me?.signedIn) {
+    return <>{battleName(me.battleTag)}</>;
+  }
+  return <>Sign in</>;
+}
+
+//the Account button beside Discord: who's signed in, or the way to sign up and log in
+function AccountButton() {
+  const me = useSharedMe();
+  let title = "Sign up or log in with Battle.net";
+  if (me?.signedIn) {
+    title = `Signed in as ${me.battleTag}`;
+  }
+  return (
+    <Link
+      to="/account"
+      className="desktop-nav-menu flex-none items-center gap-2.5 h-[38px] rounded-sm pl-[5px] pr-3.5 text-sm font-semibold leading-none text-white/90 bg-white/[0.06] border border-white/10 hover:bg-white/[0.11] hover:border-white/20 hover:text-white transition-colors"
+      aria-label={title}
+      title={title}
+    >
+      <ProfileIcon url={me?.avatarUrl} size={28} />
+      <span className="max-w-[12rem] truncate"><AccountLabel /></span>
+    </Link>
+  );
 }
 
 //One row: the logo and version slider with the page tabs right after them, and the Discord button on the far right.
@@ -92,8 +124,11 @@ function NavBar() {
           </NavigationMenu.List>
         </NavigationMenu.Root>
 
+        {/* signing up and in (Battle.net), match emails and alt tracking; accounts are on retail and MoP Classic */}
+        {!isForever && <AccountButton />}
+
         <a
-          className="desktop-nav-menu flex-none btn-blue rounded-sm p-2 items-center justify-center"
+          className="desktop-nav-menu flex-none btn-blue rounded-sm w-[38px] h-[38px] items-center justify-center ml-2"
           href={discordUrl}
           target="_blank"
           rel="noopener noreferrer"
@@ -230,6 +265,39 @@ function NavBar() {
                   <div className="mobile-nav-frame">
                     <div className="mobile-nav-inner">
                       <span className="nav-text text-white">Comp Score</span>
+                    </div>
+                  </div>
+                </NavigationMenu.Trigger>
+              </a>
+              </div>
+            </NavigationMenu.Item>
+          )}
+          {/* LFG is on retail and MoP Classic */}
+          {!isForever && (
+            <NavigationMenu.Item>
+              <div className="px-3 py-2 w-full">
+              <a onClick={() => { window.location.href = flavorHref("/lfg") }}>
+              {/* acts as a button */}
+                <NavigationMenu.Trigger className=" h-12  w-full group flex select-none items-center gap-[2px] rounded-[4px] text-[15px] font-medium leading-none outline-hidden">
+                  <div className="mobile-nav-frame">
+                    <div className="mobile-nav-inner">
+                      <span className="nav-text text-white">LFG</span>
+                    </div>
+                  </div>
+                </NavigationMenu.Trigger>
+              </a>
+              </div>
+            </NavigationMenu.Item>
+          )}
+          {!isForever && (
+            <NavigationMenu.Item>
+              <div className="px-3 py-2 w-full">
+              <a onClick={() => { window.location.href = flavorHref("/account") }}>
+              {/* acts as a button */}
+                <NavigationMenu.Trigger className=" h-12  w-full group flex select-none items-center gap-[2px] rounded-[4px] text-[15px] font-medium leading-none outline-hidden">
+                  <div className="mobile-nav-frame">
+                    <div className="mobile-nav-inner">
+                      <span className="nav-text text-white"><AccountLabel /></span>
                     </div>
                   </div>
                 </NavigationMenu.Trigger>

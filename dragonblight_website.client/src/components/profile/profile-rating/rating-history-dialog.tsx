@@ -1,9 +1,10 @@
-import { FC, useState } from "react";
+import { FC, useEffect, useState } from "react";
 import { Dialog } from "@radix-ui/themes";
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, TooltipProps, XAxis, YAxis } from "recharts";
 import { useParams } from "react-router";
 import { Dragonblight } from "../../../clients/Dragonblight";
 import { CounterClockwiseClockIcon } from "@radix-ui/react-icons";
+import "./rating-history.css";
 
 
 interface RatingHistoryDialogProps {
@@ -62,26 +63,39 @@ function HistoryTooltip({ active, payload }: TooltipProps<number, string>) {
         </div>
     );
 }
-const RatingHistoryDialog: FC<RatingHistoryDialogProps> = (props) => {
-    const { region, server, characterName } = useParams();
+interface RatingHistoryChartProps {
+    region: string | undefined;
+    server: string | undefined;
+    characterName: string | undefined;
+    bracketType: string;
+    specId?: number;
+}
+
+//the rating history graph for one character and bracket, read when it's first shown
+export const RatingHistoryChart: FC<RatingHistoryChartProps> = (props) => {
     const [history, setHistory] = useState<Dragonblight.RatingHistoryPoint[]>();
     const [failed, setFailed] = useState<boolean>(false);
+    const { region, server, characterName, bracketType, specId } = props;
 
-    //only fetched when the popup opens, so loading a profile doesn't request every bracket's history
-    async function onOpenChange(open: boolean) {
-        if (!open) {
-            return;
-        }
-        setHistory(undefined);
-        setFailed(false);
-        try {
-            const client = new Dragonblight.PvpStatClient();
-            const slug = server?.replace(" ", "-");
-            setHistory(await client.getRatingHistory(slug, characterName, region, props.bracketType, props.specId));
-        } catch {
-            setFailed(true);
-        }
-    }
+    useEffect(() => {
+        let live = true;
+        const client = new Dragonblight.PvpStatClient();
+        const slug = server?.replace(" ", "-");
+        client.getRatingHistory(slug, characterName, region, bracketType, specId)
+            .then((h) => {
+                if (live) {
+                    setHistory(h);
+                }
+            })
+            .catch(() => {
+                if (live) {
+                    setFailed(true);
+                }
+            });
+        return () => {
+            live = false;
+        };
+    }, [region, server, characterName, bracketType, specId]);
 
     const points: ChartPoint[] = (history ?? []).map((p, index, all) => {
         //the first point has nothing before it, so it stays at 0 - 0
@@ -101,33 +115,35 @@ const RatingHistoryDialog: FC<RatingHistoryDialogProps> = (props) => {
         };
     });
 
-    function getBody() {
-        if (failed) {
-            return <p className="rating-history-message">Could not load the rating history.</p>;
-        }
-        if (!history) {
-            return <p className="rating-history-message">Loading...</p>;
-        }
-        if (points.length == 0) {
-            return <p className="rating-history-message">No history recorded for this bracket yet.</p>;
-        }
-        return (
-            <div className="rating-history-chart">
-                <ResponsiveContainer width="100%" height={350}>
-                    <LineChart data={points} margin={{ top: 100, right: 16, bottom: 4, left: 0 }}>
-                        <CartesianGrid stroke="#ffffff14" vertical={false} />
-                        <XAxis dataKey="time" type="number" scale="time" domain={["dataMin", "dataMax"]} tickFormatter={dayLabel} stroke="#8f857c" fontSize={11} tickLine={false} />
-                        <YAxis domain={["dataMin - 20", "dataMax + 20"]} stroke="#8f857c" fontSize={11} tickLine={false} width={44} />
-                        <Tooltip content={<HistoryTooltip />} position={{ y: 0 }} animationDuration={150} />
-                        <Line dataKey="rating" stroke="rgb(250, 158, 53)" strokeWidth={2} dot={{ r: 4 }} activeDot={{ r: 5 }} isAnimationActive={false} />
-                    </LineChart>
-                </ResponsiveContainer>
-            </div>
-        );
+    if (failed) {
+        return <p className="rating-history-message">Could not load the rating history.</p>;
     }
-
+    if (!history) {
+        return <p className="rating-history-message">Loading...</p>;
+    }
+    if (points.length == 0) {
+        return <p className="rating-history-message">No history recorded for this bracket yet.</p>;
+    }
     return (
-        <Dialog.Root onOpenChange={onOpenChange}>
+        <div className="rating-history-chart">
+            <ResponsiveContainer width="100%" height={350}>
+                <LineChart data={points} margin={{ top: 100, right: 16, bottom: 4, left: 0 }}>
+                    <CartesianGrid stroke="#ffffff14" vertical={false} />
+                    <XAxis dataKey="time" type="number" scale="time" domain={["dataMin", "dataMax"]} tickFormatter={dayLabel} stroke="#8f857c" fontSize={11} tickLine={false} />
+                    <YAxis domain={["dataMin - 20", "dataMax + 20"]} stroke="#8f857c" fontSize={11} tickLine={false} width={44} />
+                    <Tooltip content={<HistoryTooltip />} position={{ y: 0 }} animationDuration={150} />
+                    <Line dataKey="rating" stroke="rgb(250, 158, 53)" strokeWidth={2} dot={{ r: 4 }} activeDot={{ r: 5 }} isAnimationActive={false} />
+                </LineChart>
+            </ResponsiveContainer>
+        </div>
+    );
+};
+
+//the profile page's history button: the graph opens in a popup, only fetched when it opens
+const RatingHistoryDialog: FC<RatingHistoryDialogProps> = (props) => {
+    const { region, server, characterName } = useParams();
+    return (
+        <Dialog.Root>
             <Dialog.Trigger>
                 <button type="button" className="rating-history-button" aria-label="Rating history" title="Rating history">
                     <CounterClockwiseClockIcon width={20} height={20} />
@@ -135,7 +151,7 @@ const RatingHistoryDialog: FC<RatingHistoryDialogProps> = (props) => {
             </Dialog.Trigger>
             <Dialog.Content maxWidth="760px">
                 <Dialog.Title>{props.title} Rating History</Dialog.Title>
-                {getBody()}
+                <RatingHistoryChart region={region} server={server} characterName={characterName} bracketType={props.bracketType} specId={props.specId} />
                 <Dialog.Close>
                     <button type="button" className="rating-history-button">Close</button>
                 </Dialog.Close>

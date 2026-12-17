@@ -10,11 +10,34 @@ namespace Dragonblight_Website.Server.Controllers
     {
         private readonly ILogger<AltController> _logger;
         private readonly IWarcraftRedisProxy _warcraftCachedData; //underscore is syntax to global variable
+        private readonly LfgCharacterService _lfgCharacters;
 
-        public AltController(ILogger<AltController> logger, IWarcraftRedisProxy warcraftCachedData)
+        public AltController(ILogger<AltController> logger, IWarcraftRedisProxy warcraftCachedData, LfgCharacterService lfgCharacters)
         {
             _logger = logger;
             _warcraftCachedData = warcraftCachedData;
+            _lfgCharacters = lfgCharacters;
+        }
+
+        //the alt list without the characters their owners hid (signed in on the Account page); a hidden character's own
+        //profile lists no alts at all, so the link can't be seen from its side either. Applied after the cache, so a
+        //change shows at once.
+        private async Task<List<GetAltsResponse>> WithoutHidden(List<GetAltsResponse> alts, string server, string characterName, string region, GameFlavor flavor)
+        {
+            if (!LfgCatalog.HasLfg(flavor))
+            {
+                return alts;
+            }
+            var hidden = await _lfgCharacters.HiddenFromAlts(flavor, region.ToLowerInvariant());
+            if (hidden.Count == 0)
+            {
+                return alts;
+            }
+            if (hidden.Contains(LfgCharacterService.AltKey(server, characterName)))
+            {
+                return [];
+            }
+            return alts.Where(a => !hidden.Contains(LfgCharacterService.AltKey(a.Realm ?? "", a.Name ?? ""))).ToList();
         }
 
         [HttpGet("GetAlts")]
@@ -28,7 +51,7 @@ namespace Dragonblight_Website.Server.Controllers
                 var cachedKey = await _warcraftCachedData.GetRedisData<List<GetAltsResponse>>(key);
                 if (cachedKey != null && cachedKey.Count != 0)
                 {
-                    return Ok(cachedKey);
+                    return Ok(await WithoutHidden(cachedKey, server, characterName, region, flavor));
                 }
                 var season = await _warcraftCachedData.GetSeason(region, flavor);
                 server = server.ToLower();
@@ -90,7 +113,7 @@ namespace Dragonblight_Website.Server.Controllers
                 //a character with no alts is an empty list, not a missing character
                 var result = (await Task.WhenAll(altInfos)).Where(a => a != null).ToList();
                 await _warcraftCachedData.SaveToRedis(key, result, TimeSpan.FromDays(1));
-                return Ok(result);
+                return Ok(await WithoutHidden(result.OfType<GetAltsResponse>().ToList(), server, characterName, region, flavor));
             }
             catch (Exception ex)
             {

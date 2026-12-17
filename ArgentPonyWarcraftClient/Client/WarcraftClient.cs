@@ -141,7 +141,21 @@ public partial class WarcraftClient : IWarcraftClient
 
                 if (!string.IsNullOrEmpty(content))
                 {
-                    RequestResult<T> requestError = JsonSerializer.Deserialize<RequestError>(content);
+                    //Blizzard's errors are usually JSON, but some come back as plain text, such as
+                    //"Downstream Error"; those were thrown as a JsonException instead of returned
+                    RequestError error;
+                    try
+                    {
+                        error = JsonSerializer.Deserialize<RequestError>(content);
+                    }
+                    catch (JsonException)
+                    {
+                        error = new RequestError { Type = response.ReasonPhrase, Detail = content };
+                    }
+                    error ??= new RequestError { Type = response.ReasonPhrase, Detail = content };
+                    //the status code, when the body didn't carry one
+                    error.Code ??= (int)response.StatusCode;
+                    RequestResult<T> requestError = error;
                     return requestError;
                 }
             }

@@ -244,7 +244,7 @@ const retailSpellIds: Record<string, number> = {
   "Wake of Ashes": 255937, "Blessing of Protection": 1022, "Blessing of Freedom": 1044, "Freedom": 1044,
   "Blessing of Sacrifice": 6940, "Doom Winds": 384352, "Collapsing Star": 1221150, "Ebon Might": 395152,
   "Prescience": 409311, "Time Dilation": 357170, "Rewind": 363534, "Zephyr": 374227, "Incapacitating Roar": 99,
-  "Earthen Wall Totem": 198838, "Ray of Hope": 197268, "Symbol of Hope": 64901, "Capacitor Totem": 192058,
+  "Earthen Wall Totem": 198838, "Symbol of Hope": 64901, "Capacitor Totem": 192058,
   "Chaos Nova": 179057, "Fel Eruption": 211881, "Imprison": 217832, "Sigil of Misery": 207684,
   "Concussive Shot": 5116, "Wing Buffet": 357214, "Tail Swipe": 368970, "Landslide": 358385, "Blinding Light": 115750,
   "Hamstring": 1715, "Dismantle": 207777, "Blinding Sleet": 207167, "Storm Bolt": 107570, "Piercing Howl": 12323, "Disarm": 236077, "Grapple Weapon": 233759,
@@ -311,7 +311,7 @@ const retailSpecs: SpecProfile[] = withSpells([
   healer("Paladin", "Holy", [1, 3, 3, 2, 1, 1, 2], "Hammer of Justice", ["Poison", "Disease"], false, "Blessing of Sacrifice, Blessing of Protection and Divine Shield as defensive cooldowns, Freedom for low-mobility partners, and Hammer of Justice in close range."),
   healer("Shaman", "Restoration", [1, 2, 2, 2, 2, 2, 1], "Capacitor Totem", ["Curse"], true, "Spirit Link Totem and Earthen Wall Totem as defensive cooldowns, with Grounding and Tremor Totem to stop key CC."),
   healer("Priest", "Discipline", [2, 2, 2, 1, 1, 2, 1], "Psychic Scream", ["Disease"], true, "Pain Suppression and Power Word: Barrier, if selected, as defensive cooldowns, and Power Infusion for burst comps."),
-  healer("Priest", "Holy", [2, 1, 2, 1, 2, 2, 3], "Holy Word: Chastise", ["Disease"], true, "Guardian Spirit and Ray of Hope as defensive cooldowns, instant Holy Word: Chastise for burst setups, Power Infusion and Leap of Faith."),
+  healer("Priest", "Holy", [2, 1, 2, 1, 2, 2, 3], "Holy Word: Chastise", ["Disease"], true, "Guardian Spirit as a defensive cooldown, instant Holy Word: Chastise for burst setups, Power Infusion and Leap of Faith."),
 ], retailTables);
 
 //Classic keeps its own table. Only Arms, Fury, every Rogue and Hunter spec, Demonology and Windwalker have MS,

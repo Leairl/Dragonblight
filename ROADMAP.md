@@ -1,0 +1,34 @@
+# Roadmap
+
+Work queued for Claude. `/roadmap` (or "continue") runs the unchecked items under **Next**, top to bottom.
+
+## Next
+
+## Ideas
+Not queued. Move an item into Next to have it done.
+
+- [ ] LFG: check that MoP Classic characters report the arena statistics 370 (highest 2v2) and 595 (highest 3v3), so their XP isn't 0; so far they're only confirmed on a retail character
+- [ ] LFG: a group whose members never answer stays proposed forever now that there's no accept timer; consider a reminder email after a while, or letting the others leave and requeue
+- [ ] LFG: the board's class/spec filter (the shared rankings `ClassFilter`) still lists tank specs, though LFG no longer takes them
+- [ ] LFG: flag images for KR and TW (only `/Regions/us.svg` and `eu.svg` exist; those regions show a text tag)
+- [ ] LFG: sign-in reads up to 60 characters per game, up to three Blizzard calls each; time it on a large account and consider moving rating checks to the background
+- [ ] Regenerate `dragonblight_website.client/src/clients/Dragonblight.ts` with NSwag on Windows; the LFG parts were written by hand on WSL
+
+## Done
+- [x] key ratings should look like this and if you click the arrow going up icon itll show their rating history — 2026-12-17: rating cards keep the screenshot's layout and get a rising-line button (when the bracket has a rating) that opens the site's rating history graph under the cards, inside the player card; the graph was split out of the profile page's history dialog (RatingHistoryChart, its CSS now in rating-history.css) so both use it. History exists only for characters the ladder sync recorded
+- [x] should have accessibility options as well where the one posting can file out similar to the image as well — 2026-12-17: read as "availability". Posting form has Voice (Discord / Discord, mic required / In-game voice / No voice) and Schedule; the player card's "Availability, voice & preferences" box shows them, the note, and Equipment & stats (equipped item level and secondary stat % from Blizzard). Preferred comps are the posting's own comps list. New migration LfgPostingVoice
+- [x] should show the pvp media icon and the title of their current rating, not their experience — 2026-12-17: Key ratings titles now follow this season's CR, with Blizzard's PvP tier icon (pvp-tier media, matched by title, cached a day); retail only, since MoP Classic titles depend on ladder cutoffs. Also: the Queue tab keeps two ~560px columns on wide screens
+- [x] only should updated x minutes ago here — 2026-12-17: Your characters now says only "Updated x ago"; done with the LFG redesign, which also made Refresh a quiet reload icon
+- [x] LFG redesign from the mockups — 2026-12-17: board as cards (2v2/3v3 CR/XP pills, Looking for chips, note, Copy BattleTag, posted/active times), search + labelled filters (bracket, role incl. DPS, region, minimum rating, Active today), the posting form beside the board on wide screens, a player card panel (season W/L per bracket from Blizzard, retail title from XP, comps, note, armory link), card-style composition slots with a You slot, phone bottom tab bar; new LastActiveAt (migration LfgLastActive)
+- [x] add 5v5 xp for mop as well — 2026-12-17: MoP Classic characters now read statistic 596 (highest 5v5 personal rating), best of the class like 2v2/3v3, shown as a "5v5 XP" column in Your characters on the MoP site; no 5v5 CR or 5v5 postings (there's no 5v5 bracket to post in). New migration LfgFives; values fill in at next sign-in or Refresh
+- [x] spec dropdown should just be icons you pick — 2026-12-17: the class's spec icons as a radio group; the picked one is lit with a class-color ring, the others dimmed; names show on hover and to screen readers
+- [x] make the class color on the character for the dropdown menu on post a character and just remove the class to make it more obvious and less text bloat. should be a - instead of a * — 2026-12-17: items read "Name - Realm", the name in its class color; read "*" as the "·" separator that was there
+- [x] 3v3 bracket on posting should be on the same row as disc priest / realm, but beneath xp / cr — 2026-12-17: on narrow rows (My LFG, phones) the bracket tag sits in the right column under CR/XP, level with the spec and realm line, instead of a row of its own; the wide board keeps its Bracket column. When a CR row has an XP line under it, the tag comes one line lower
+- [x] make the composition select way more simple. give the user classes and specializations with the icons instead they can either select or drag (accessibility benefits for phone users too) — 2026-12-17: spec icons grouped by class (plus "Any healer/DPS"), split into Healers and DPS; tap one to fill the next slot of its kind, or drag it onto a slot; tap a filled slot to empty it; a full composition adds itself (no Add button), and added ones show as the board's icon chips. Drag is desktop-only (HTML drag and drop); tapping covers phones
+- [x] fix the shift over to the left of the page when i select a dropdown menu — 2026-12-17: Radix's scroll lock added the scrollbar's width as body margin on top of the gutter `scrollbar-gutter: stable` already reserves; that margin is zeroed in index.css (not checked in a browser)
+- [x] dont make email notis and alt tracking two columns, put email notis below the alt tracking — 2026-12-17: the Account page is one column now: profile icon, then alt tracking, then email notifications
+- [x] let players use a profile icon as well — 2026-12-17: Account page has a Profile icon section to pick one of your characters' Blizzard portraits (or remove it); it shows beside your name in the nav and on the Account page; needs the new LfgAvatar migration (applied at startup)
+- [x] account needs to have their bnet name there and replacing the account default. — 2026-12-17: the nav button (and mobile menu) shows the Battle.net name ("scary" from scary#11450), "Sign in" when signed out; the Account page is titled with it too; a shared signed-in store keeps nav, LFG and Account in step
+- [x] LFG account and alt tracking — 2026-12-17: Account page in the nav (Battle.net sign-up/log-in, match-email opt-in, show/hide characters on profile alt lists); groups wait until someone declines instead of timing out; tank specs removed from LFG; `scrollbar-gutter: stable` site-wide against the shift between short and long pages
+- [x] LFG queue — 2026-12-17: ported from ConquestCoaching without the paywall; rating-range matching, group pages with chat, Discord invite and close; match emails over SMTP (Resend); class/spec filter on the board
+- [x] LFG Blizzard verification — 2026-12-17: characters imported from the Battle.net account (wow.profile), CR from the bracket API, XP as the best "highest personal rating" statistic among the account's characters of the class

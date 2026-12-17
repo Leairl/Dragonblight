@@ -41,6 +41,41 @@ builder.Services.AddScoped<IWarcraftRedisProxy, WarcraftRedisProxy>();
 //allows other services to create a new dbcontext for the rating history table, which is only written to when a character's games played changes
 builder.Services.AddDbContextFactory<HistoryDbContext>(o => o.UseNpgsql(configuration.GetConnectionString("Postgres")));
 builder.Services.AddScoped<RatingHistoryService>();
+//LFG: its own tables in the same database, with their own migrations history
+builder.Services.AddDbContext<LfgDbContext>(o => o.UseNpgsql(configuration.GetConnectionString("Postgres"),
+    npgsql => npgsql.MigrationsHistoryTable(LfgDbContext.MigrationsTable)));
+builder.Services.AddScoped<LfgAccountService>();
+builder.Services.AddScoped<LfgBlizzardService>();
+builder.Services.AddScoped<LfgQueueService>();
+builder.Services.AddScoped<LfgEmailService>();
+builder.Services.AddHostedService<LfgMaintenance>();
+//emails go out in the background through the SMTP server in the Email section (Resend, Gmail, ...)
+builder.Services.Configure<EmailOptions>(configuration.GetSection("Email"));
+builder.Services.AddSingleton<EmailQueue>();
+builder.Services.AddHostedService<EmailSender>();
+builder.Services.AddScoped<LfgCharacterService>();
+builder.Services.AddScoped<LfgPostingService>();
+builder.Services.AddHttpClient("BattleNetLogin", client => { client.Timeout = TimeSpan.FromSeconds(15); });
+//LFG players stay signed in with a cookie after signing in with Battle.net; the API answers 401 instead of redirecting
+builder.Services.AddAuthentication(LfgAccountService.Scheme).AddCookie(LfgAccountService.Scheme, o =>
+{
+    o.Cookie.Name = "dragonblight_lfg";
+    o.Cookie.HttpOnly = true;
+    o.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+    o.Cookie.SameSite = SameSiteMode.Lax;
+    o.ExpireTimeSpan = TimeSpan.FromDays(30);
+    o.SlidingExpiration = true;
+    o.Events.OnRedirectToLogin = context =>
+    {
+        context.Response.StatusCode = 401;
+        return Task.CompletedTask;
+    };
+    o.Events.OnRedirectToAccessDenied = context =>
+    {
+        context.Response.StatusCode = 403;
+        return Task.CompletedTask;
+    };
+});
 builder.Services.AddScoped<CharacterCacheService>();
 builder.Services.AddScoped<ForeverStatsService>();
 //guilds to crawl for the Forever stats as soon as one of their members is looked up
@@ -105,6 +140,8 @@ if (Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") != "NSWAG")
 {
     using var history = app.Services.GetRequiredService<IDbContextFactory<HistoryDbContext>>().CreateDbContext();
     history.Database.Migrate();
+    using var lfgScope = app.Services.CreateScope();
+    lfgScope.ServiceProvider.GetRequiredService<LfgDbContext>().Database.Migrate();
 }
 app.UseDefaultFiles();
 app.UseStaticFiles();
@@ -118,6 +155,7 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
 app.MapFallbackToFile("/index.html");

@@ -27,6 +27,9 @@ import ForeverHome from "./components/forever/forever-home.tsx";
 import ForeverCharacter from "./components/forever/forever-character.tsx";
 import ForeverStats from "./components/forever/forever-stats.tsx";
 import ForeverGuild from "./components/forever/forever-guild.tsx";
+import LfgPage from "./components/lfg/lfg-page.tsx";
+import LfgGroupPage from "./components/lfg/lfg-group-page.tsx";
+import AccountPage from "./components/account/account-page.tsx";
 
 // every /api/ call carries the current flavor
 installFlavorHeader()
@@ -54,6 +57,9 @@ const ladderRoutes = (
     <Route path="cutoffs/:URLregion" element={<CutoffsPage />} />
     <Route path="cutoffs" element={<CutoffsPage />} />
     <Route path="composition-score" element={<CompositionScorePage />} />
+    <Route path="lfg" element={<LfgPage />} />
+    <Route path="lfg/groups/:id" element={<LfgGroupPage />} />
+    <Route path="account" element={<AccountPage />} />
     <Route path="terms" element={<TermsPage />} />
     <Route path="cookies" element={<CookiePage />} />
     <Route path="privacy" element={<PrivacyPage />} />
