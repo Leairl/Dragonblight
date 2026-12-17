@@ -476,32 +476,63 @@ public class LfgBlizzardService(LfgDbContext db, WarcraftClient warcraft, IMemor
 
     //this season's rating and games in each bracket, for the board's player card; cached for a few minutes
     //also the character's faction ("ALLIANCE" / "HORDE"), when any bracket answer had it
-    public async Task<(List<LfgBracketRecordDto> Records, string? Faction)> Records(LfgCharacter c, ClassBest best)
+    //on retail, also the posted spec's Solo Shuffle and Blitz, which Blizzard keeps per spec
+    public async Task<(List<LfgBracketRecordDto> Records, string? Faction)> Records(LfgCharacter c, ClassBest best, string spec)
     {
-        var brackets = new List<(string Name, int Best)> { ("2v2", best.Best2v2), ("3v3", best.Best3v3) };
+        //label, Blizzard's bracket slug, XP, and the bracket type rating history uses
+        var brackets = new List<(string Name, string Slug, int Best, string Type)>
+        {
+            ("2v2", "2v2", best.Best2v2, "ARENA_2v2"),
+            ("3v3", "3v3", best.Best3v3, "ARENA_3v3"),
+        };
         if (c.Game == GameFlavor.MistsClassic)
         {
-            brackets.Add(("5v5", best.Best5v5));
+            brackets.Add(("5v5", "5v5", best.Best5v5, "ARENA_5v5"));
         }
-        var key = "lfg-records:" + c.Game + ":" + c.Id;
-        if (!cache.TryGetValue<List<(string Bracket, int Rating, int Won, int Lost, string? Faction)>>(key, out var found) || found == null)
+        if (c.Game == GameFlavor.Retail && !string.IsNullOrEmpty(spec))
+        {
+            var specSlug = Squash(c.ClassName) + "-" + Squash(spec);
+            brackets.Add(("Shuffle", "shuffle-" + specSlug, 0, "SHUFFLE"));
+            brackets.Add(("Blitz", "blitz-" + specSlug, 0, "BLITZ"));
+        }
+        var key = "lfg-records:" + c.Game + ":" + c.Id + ":" + spec;
+        if (!cache.TryGetValue<List<BracketAnswer>>(key, out var found) || found == null)
         {
             var ns = "profile-" + c.Game.NamespaceSegment() + c.Region;
             var season = await Season(c.Game, c.Region);
             var name = c.Name.ToLowerInvariant();
-            var answers = await Task.WhenAll(brackets.Select(b => Record(c, ns, name, b.Name, season)));
+            var answers = await Task.WhenAll(brackets.Select(b => Record(c, ns, name, b.Slug, season)));
             found = answers.ToList();
             cache.Set(key, found, TimeSpan.FromMinutes(10));
         }
         var records = new List<LfgBracketRecordDto>();
         foreach (var b in brackets)
         {
-            var r = found.FirstOrDefault(x => x.Bracket == b.Name);
-            records.Add(new LfgBracketRecordDto { Bracket = b.Name, Rating = r.Rating, Best = Math.Max(b.Best, r.Rating), Won = r.Won, Lost = r.Lost });
+            var r = found.FirstOrDefault(x => x.Bracket == b.Slug);
+            //Shuffle and Blitz have no highest-rating statistic, so no XP
+            var xp = 0;
+            if (b.Type.StartsWith("ARENA"))
+            {
+                xp = Math.Max(b.Best, r.Rating);
+            }
+            var type = b.Type;
+            if (!string.IsNullOrEmpty(r.Type))
+            {
+                type = r.Type;
+            }
+            records.Add(new LfgBracketRecordDto { Bracket = b.Name, Type = type, SpecId = r.SpecId, Rating = r.Rating, Best = xp, Won = r.Won, Lost = r.Lost });
         }
         var faction = found.Select(x => x.Faction).FirstOrDefault(f => !string.IsNullOrEmpty(f));
         return (records, faction);
     }
+
+    //"Death Knight" → "deathknight", "Beast Mastery" → "beastmastery", as Blizzard's spec bracket slugs spell them
+    private static string Squash(string name)
+    {
+        return new string(name.Where(char.IsLetter).ToArray()).ToLowerInvariant();
+    }
+
+    private record struct BracketAnswer(string Bracket, int Rating, int Won, int Lost, string? Faction, int SpecId, string? Type = null);
 
     //the character's equipped item level and secondary stats, for the player card; cached for a few minutes
     public async Task<LfgGearDto?> Gear(LfgCharacter c)
@@ -542,32 +573,39 @@ public class LfgBlizzardService(LfgDbContext db, WarcraftClient warcraft, IMemor
         return gear;
     }
 
-    private async Task<(string Bracket, int Rating, int Won, int Lost, string? Faction)> Record(LfgCharacter c, string ns, string name, string bracket, int? season)
+    private async Task<BracketAnswer> Record(LfgCharacter c, string ns, string name, string bracket, int? season)
     {
         try
         {
             var result = await warcraft.GetCharacterPvpBracketStatisticsAsync(c.RealmSlug, name, bracket, ns, ToRegion(c.Region), ToLocale(c.Region));
             if (!result.Success || result.Value == null)
             {
-                return (bracket, 0, 0, 0, null);
+                return new BracketAnswer(bracket, 0, 0, 0, null, 0);
             }
             var faction = result.Value.Faction?.Type;
+            var specId = result.Value.Specialization?.Id ?? 0;
+            var type = result.Value.Bracket?.Type;
             //only played in an earlier season: the endpoint keeps answering with that one
             if (season != null && result.Value.Season?.Id != season)
             {
-                return (bracket, 0, 0, 0, faction);
+                return new BracketAnswer(bracket, 0, 0, 0, faction, specId, type);
             }
+            //Shuffle and Blitz count rounds, as the profile page shows them; a whole Shuffle lobby is six rounds
             var games = result.Value.SeasonMatchStatistics;
+            if (result.Value.Specialization != null && result.Value.SeasonRoundStatistics != null)
+            {
+                games = result.Value.SeasonRoundStatistics;
+            }
             if (games == null)
             {
-                return (bracket, result.Value.Rating, 0, 0, faction);
+                return new BracketAnswer(bracket, result.Value.Rating, 0, 0, faction, specId, type);
             }
-            return (bracket, result.Value.Rating, games.Won, games.Lost, faction);
+            return new BracketAnswer(bracket, result.Value.Rating, games.Won, games.Lost, faction, specId, type);
         }
         catch (Exception ex)
         {
             logger.LogWarning(ex, "LFG {Bracket} record failed for character {CharacterId}", bracket, c.Id);
-            return (bracket, 0, 0, 0, null);
+            return new BracketAnswer(bracket, 0, 0, 0, null, 0);
         }
     }
 

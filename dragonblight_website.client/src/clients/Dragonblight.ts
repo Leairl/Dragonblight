@@ -1329,6 +1329,62 @@ export class ForeverGuildClient {
     }
 }
 
+export class GuildClient {
+    private http: { fetch(url: RequestInfo, init?: RequestInit): Promise<Response> };
+    private baseUrl: string;
+    protected jsonParseReviver: ((key: string, value: any) => any) | undefined = undefined;
+
+    constructor(baseUrl?: string, http?: { fetch(url: RequestInfo, init?: RequestInit): Promise<Response> }) {
+        this.http = http ? http : window as any;
+        this.baseUrl = baseUrl ?? "";
+    }
+
+    getGuild(region: string | undefined, realmSlug: string | undefined, guildSlug: string | undefined): Promise<GuildPage> {
+        let url_ = this.baseUrl + "/api/Guild/GetGuild?";
+        if (region === null)
+            throw new globalThis.Error("The parameter 'region' cannot be null.");
+        else if (region !== undefined)
+            url_ += "region=" + encodeURIComponent("" + region) + "&";
+        if (realmSlug === null)
+            throw new globalThis.Error("The parameter 'realmSlug' cannot be null.");
+        else if (realmSlug !== undefined)
+            url_ += "realmSlug=" + encodeURIComponent("" + realmSlug) + "&";
+        if (guildSlug === null)
+            throw new globalThis.Error("The parameter 'guildSlug' cannot be null.");
+        else if (guildSlug !== undefined)
+            url_ += "guildSlug=" + encodeURIComponent("" + guildSlug) + "&";
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: RequestInit = {
+            method: "GET",
+            headers: {
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processGetGuild(_response);
+        });
+    }
+
+    protected processGetGuild(response: Response): Promise<GuildPage> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as GuildPage;
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<GuildPage>(null as any);
+    }
+}
+
 export class ForeverStatsClient {
     private http: { fetch(url: RequestInfo, init?: RequestInit): Promise<Response> };
     private baseUrl: string;
@@ -4480,6 +4536,26 @@ export interface ForeverGuildPageMember {
     specName: string;
 }
 
+export interface GuildPage {
+    name: string;
+    slug: string;
+    region: string;
+    realmSlug: string;
+    realmName: string;
+    faction: string;
+    achievementPoints: number;
+    members: GuildPageMember[];
+}
+
+export interface GuildPageMember {
+    name: string;
+    realmSlug: string;
+    rank: number;
+    level: number;
+    className: string;
+    raceName: string;
+}
+
 export interface ForeverStatsSummary {
     updatedAt?: Date | undefined;
     characters: number;
@@ -4636,6 +4712,8 @@ export interface LfgGearDto {
 
 export interface LfgBracketRecordDto {
     bracket: string;
+    type: string;
+    specId: number;
     rating: number;
     best: number;
     won: number;

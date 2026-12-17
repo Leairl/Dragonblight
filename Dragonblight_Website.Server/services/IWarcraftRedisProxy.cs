@@ -40,6 +40,9 @@ public interface IWarcraftRedisProxy
     Task<string?> GetForeverSpecName(string characterSlug, string region);
     Task<ForeverOptimizerCatalog?> GetForeverOptimizerCatalog(string region);
     Task<ForeverNameLists?> GetForeverNameLists(string region);
+    Task<Guild?> GetGuild(string realmSlug, string guildSlug, string region, GameFlavor flavor);
+    Task<GuildRoster?> GetGuildRoster(string realmSlug, string guildSlug, string region, GameFlavor flavor);
+    Task<ForeverNameLists?> GetNameLists(string region, GameFlavor flavor);
     Task SaveForeverStatsCharacters(IEnumerable<ForeverStatsCharacter> characters);
     Task<List<ForeverStatsCharacter>> GetForeverStatsCharacters();
     Task<ForeverStatsCharacter?> GetForeverStatsCharacter(string characterSlug, string region);
