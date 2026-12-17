@@ -145,13 +145,19 @@
   display: flex;
   flex-direction: row; 
   position: relative;
+  /* the 3D model is drawn behind the gear, so clicks and drags between the columns go through to it:
+     drag to turn the character, scroll to zoom */
+  pointer-events: none;
 }
 
 .paperdoll-column {
   max-width: calc(50% - .625rem);
   transition: opacity .2s;
   z-index: 1;
+  pointer-events: auto;
 }
+#model3d canvas { cursor: grab; }
+#model3d canvas:active { cursor: grabbing; }
 .center-column {
   flex-grow: 1;
 }
