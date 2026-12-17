@@ -7,6 +7,7 @@ import { classIcon } from "../../helpers/classIconHelper";
 import { battleName, classColor, errorMessage, lfgClient, publishMe, regionLabel, signInHref, useLfgCatalog } from "../lfg/lfg-helpers";
 import { DevSignIn } from "../lfg/lfg-page";
 import ProfileIcon from "./profile-icon";
+import { getFlavor } from "../../helpers/game-flavor";
 import { ClassColor } from "../../helpers/classColorHelper";
 import "../lfg/lfg.css";
 
@@ -77,7 +78,8 @@ export default function AccountPage() {
       {me && !me.signedIn && <SignedOut onSignedIn={setMe} />}
       {me?.signedIn && (
         <div className="flex flex-col gap-4">
-          <AltVisibility me={me} catalog={catalog} onChange={setMe} />
+          {/* alt lists are on retail and MoP Classic profiles */}
+          {getFlavor() !== "forever" && <AltVisibility me={me} catalog={catalog} onChange={setMe} />}
           <EmailSection me={me} onChange={setMe} />
         </div>
       )}
@@ -194,7 +196,7 @@ function SignedOut({ onSignedIn }: { onSignedIn: (me: Dragonblight.LfgMeDto) => 
       <Flex direction="column" gap="3" align="start">
         <Text size="4" weight="bold">Sign up or log in</Text>
         <Button size="3" asChild><a href={signInHref("account")}>Continue with Battle.net</a></Button>
-        {import.meta.env.DEV && <DevSignIn onSignedIn={onSignedIn} />}
+        {import.meta.env.DEV && getFlavor() !== "forever" && <DevSignIn onSignedIn={onSignedIn} />}
       </Flex>
     </section>
   );

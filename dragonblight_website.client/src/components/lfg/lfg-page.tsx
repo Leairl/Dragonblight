@@ -81,10 +81,7 @@ export default function LfgPage() {
   return (
     <div className="lfg-page lfg-page-tabs">
       <header className="lfg-header">
-        <div>
-          <h1 className="lfg-title">Find arena partners</h1>
-        </div>
-        <SignInBox me={me} onSignOut={signOut} />
+        <h1 className="lfg-title">Find arena partners</h1>
       </header>
 
       {signInError && (
@@ -117,11 +114,15 @@ export default function LfgPage() {
       )}
 
       <Tabs.Root value={tab} onValueChange={setTab}>
-        <Tabs.List>
-          <Tabs.Trigger value="board">Board</Tabs.Trigger>
-          <Tabs.Trigger value="mine">My LFG</Tabs.Trigger>
-          <Tabs.Trigger value="queue">Queue</Tabs.Trigger>
-        </Tabs.List>
+        {/* the tabs, with who's signed in at the row's right end */}
+        <div className="lfg-tabs-row">
+          <Tabs.List>
+            <Tabs.Trigger value="board">Board</Tabs.Trigger>
+            <Tabs.Trigger value="mine">My LFG</Tabs.Trigger>
+            <Tabs.Trigger value="queue">Queue</Tabs.Trigger>
+          </Tabs.List>
+          <SignInBox me={me} onSignOut={signOut} />
+        </div>
         <Tabs.Content value="board" className="pt-4">
           <LfgBoard catalog={catalog} me={me} onChange={setMe} />
         </Tabs.Content>

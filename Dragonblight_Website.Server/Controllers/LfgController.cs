@@ -245,10 +245,6 @@ namespace Dragonblight_Website.Server.Controllers
 
         private static string GameSegment(GameFlavor game)
         {
-            if (game == GameFlavor.Forever)
-            {
-                return "forever";
-            }
             return LfgCatalog.FlavorSegment(game);
         }
 
@@ -257,7 +253,7 @@ namespace Dragonblight_Website.Server.Controllers
         [HttpPost("SetAvatar")]
         public Task<ActionResult<LfgMeDto>> SetAvatar(LfgIdRequest request)
         {
-            return Run(async (userId, game) =>
+            return Run(lfgOnly: false, change: async (userId, game) =>
             {
                 string? url = null;
                 if (request.Id != 0)
@@ -305,14 +301,14 @@ namespace Dragonblight_Website.Server.Controllers
         [HttpPost("SetEmail")]
         public Task<ActionResult<LfgMeDto>> SetEmail(LfgEmailRequest request)
         {
-            return Run(async (userId, game) => await email.SetEmail(userId, request.Email));
+            return Run(lfgOnly: false, change: async (userId, game) => await email.SetEmail(userId, request.Email));
         }
 
         [Authorize]
         [HttpPost("RemoveEmail")]
         public Task<ActionResult<LfgMeDto>> RemoveEmail()
         {
-            return Run(async (userId, game) => await email.RemoveEmail(userId));
+            return Run(lfgOnly: false, change: async (userId, game) => await email.RemoveEmail(userId));
         }
 
         //the link in the confirmation email; anyone with the link can open it, signed in or not
@@ -353,6 +349,10 @@ namespace Dragonblight_Website.Server.Controllers
             if (flavor == "classic")
             {
                 game = GameFlavor.MistsClassic;
+            }
+            if (flavor == "forever")
+            {
+                game = GameFlavor.Forever;
             }
             //only the site's own pages, so the link can't send players somewhere else
             var page = "lfg";
@@ -466,7 +466,13 @@ namespace Dragonblight_Website.Server.Controllers
         }
 
         //runs a change for the signed-in player in this game, then answers with their LFG as it is now
-        private async Task<ActionResult<LfgMeDto>> Run(Func<long, GameFlavor, Task> change)
+        private Task<ActionResult<LfgMeDto>> Run(Func<long, GameFlavor, Task> change)
+        {
+            return Run(true, change);
+        }
+
+        //lfgOnly false: an account change (profile icon, email) that the Forever site makes too
+        private async Task<ActionResult<LfgMeDto>> Run(bool lfgOnly, Func<long, GameFlavor, Task> change)
         {
             var userId = LfgAccountService.UserId(User);
             if (userId == null)
@@ -474,7 +480,7 @@ namespace Dragonblight_Website.Server.Controllers
                 return Unauthorized();
             }
             var game = HttpContext.GetGameFlavor();
-            if (!LfgCatalog.HasLfg(game))
+            if (lfgOnly && !LfgCatalog.HasLfg(game))
             {
                 return Problem(detail: "LFG is on retail and MoP Classic.", statusCode: 400);
             }

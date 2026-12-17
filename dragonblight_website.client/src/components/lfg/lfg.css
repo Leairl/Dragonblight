@@ -29,6 +29,15 @@
   margin-bottom: 20px;
 }
 .lfg-title { font-size: 26px; font-weight: 700; }
+/* the tab list's underline runs under the sign-in box too */
+.lfg-tabs-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  box-shadow: inset 0 -1px 0 0 var(--gray-a5);
+}
+.lfg-tabs-row > .rt-BaseTabList { flex: 1; box-shadow: none; }
+.lfg-tabs-row > :last-child { margin-left: auto; }
 .lfg-subtitle { margin-top: 4px; max-width: 640px; font-size: 14px; color: var(--lfg-muted); }
 
 /* the filter bar above the board */
