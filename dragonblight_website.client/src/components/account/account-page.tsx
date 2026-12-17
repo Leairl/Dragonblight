@@ -11,6 +11,9 @@ import { getFlavor } from "../../helpers/game-flavor";
 import { ClassColor } from "../../helpers/classColorHelper";
 import "../lfg/lfg.css";
 
+//match emails stay hidden until the Resend domain is ready to send; true shows the section again
+const showEmail = false;
+
 //the player's Dragonblight account: signing up and in are both Battle.net sign-in. Signed in, they choose whether
 //to get LFG match emails and which of their characters show on the profiles' alt lists.
 export default function AccountPage() {
@@ -80,7 +83,7 @@ export default function AccountPage() {
         <div className="flex flex-col gap-4">
           {/* alt lists are on retail and MoP Classic profiles */}
           {getFlavor() !== "forever" && <AltVisibility me={me} catalog={catalog} onChange={setMe} />}
-          <EmailSection me={me} onChange={setMe} />
+          {showEmail && <EmailSection me={me} onChange={setMe} />}
         </div>
       )}
     </div>
