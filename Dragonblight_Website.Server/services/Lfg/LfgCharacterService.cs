@@ -37,6 +37,18 @@ public partial class LfgCharacterService(LfgDbContext db)
         return db.Characters.AsNoTracking().Where(c => set.Contains(c.Id)).ToListAsync();
     }
 
+    //one of the player's own characters in any game, not removed: profile icons can come from any of them
+    public async Task<LfgCharacter> OwnAnyGame(long userId, long characterId)
+    {
+        var row = await db.Characters.AsNoTracking()
+            .FirstOrDefaultAsync(c => c.Id == characterId && c.UserId == userId && c.Active);
+        if (row == null)
+        {
+            throw new LfgException("That character isn't on your Battle.net account. Sign in again to bring in new characters.");
+        }
+        return row;
+    }
+
     //one of the player's own characters in this game, not removed
     public async Task<LfgCharacter> Own(long userId, GameFlavor game, long characterId)
     {

@@ -572,6 +572,8 @@
 .account-avatar:focus-visible .account-avatar-edit { opacity: 1; }
 .account-avatar:focus-visible { outline: 2px solid var(--accent-9); outline-offset: 2px; }
 
+.account-avatar-game + .account-avatar-game { margin-top: 24px; }
+.account-avatar-game .lfg-section-title { margin-bottom: 12px; }
 .account-avatar-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));

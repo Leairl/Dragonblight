@@ -215,26 +215,41 @@ namespace Dragonblight_Website.Server.Controllers
             return Run(async (userId, game) => await characters.SetHiddenFromAlts(userId, game, request.Id, request.Hidden));
         }
 
-        //the portraits of the player's characters in this game, to pick a profile icon from; highest level first
+        //the portraits of the player's characters in every game (retail, MoP Classic, Forever), to pick a profile icon
+        //from; each game's highest level first
         [Authorize]
         [HttpGet("AvatarChoices")]
         public async Task<ActionResult<List<LfgAvatarChoiceDto>>> AvatarChoices()
         {
             var userId = LfgAccountService.UserId(User);
-            var game = HttpContext.GetGameFlavor();
-            if (userId == null || !LfgCatalog.HasLfg(game))
+            if (userId == null)
             {
                 return Ok(new List<LfgAvatarChoiceDto>());
             }
-            var list = (await characters.Characters(userId.Value, game)).OrderByDescending(c => c.Level).Take(40).ToList();
+            var games = new[] { GameFlavor.Retail, GameFlavor.MistsClassic, GameFlavor.Forever };
+            var list = new List<LfgCharacter>();
+            foreach (var game in games)
+            {
+                list.AddRange((await characters.Characters(userId.Value, game)).OrderByDescending(c => c.Level).ThenBy(c => c.Name).Take(40));
+            }
             var found = await Task.WhenAll(list.Select(async c => (c, await Portrait(c))));
             return Ok(found.Where(x => x.Item2 != null).Select(x => new LfgAvatarChoiceDto
             {
+                Game = GameSegment(x.c.Game),
                 CharacterId = x.c.Id,
                 Name = x.c.Name,
                 ClassName = x.c.ClassName,
                 AvatarUrl = x.Item2!,
             }).ToList());
+        }
+
+        private static string GameSegment(GameFlavor game)
+        {
+            if (game == GameFlavor.Forever)
+            {
+                return "forever";
+            }
+            return LfgCatalog.FlavorSegment(game);
         }
 
         //uses one of the player's characters' portrait as their profile icon; id 0 goes back to no icon
@@ -247,7 +262,7 @@ namespace Dragonblight_Website.Server.Controllers
                 string? url = null;
                 if (request.Id != 0)
                 {
-                    var character = await characters.Own(userId, game, request.Id);
+                    var character = await characters.OwnAnyGame(userId, request.Id);
                     url = await Portrait(character);
                     if (url == null)
                     {
@@ -265,7 +280,16 @@ namespace Dragonblight_Website.Server.Controllers
         {
             try
             {
-                var media = await warcraft.GetCharMedia(c.RealmSlug, c.Name.ToLowerInvariant(), c.Region, c.Game);
+                //Forever characters are looked up by their slug, kept in RealmSlug
+                ArgentPonyWarcraftClient.CharacterMediaSummary? media;
+                if (c.Game == GameFlavor.Forever)
+                {
+                    media = await warcraft.GetForeverMedia(c.RealmSlug, c.Region);
+                }
+                else
+                {
+                    media = await warcraft.GetCharMedia(c.RealmSlug, c.Name.ToLowerInvariant(), c.Region, c.Game);
+                }
                 var asset = media?.Assets?.FirstOrDefault(a => a.Key == "avatar");
                 return asset?.Value?.ToString();
             }

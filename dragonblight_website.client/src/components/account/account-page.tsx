@@ -7,6 +7,7 @@ import { classIcon } from "../../helpers/classIconHelper";
 import { battleName, classColor, errorMessage, lfgClient, publishMe, regionLabel, signInHref, useLfgCatalog } from "../lfg/lfg-helpers";
 import { DevSignIn } from "../lfg/lfg-page";
 import ProfileIcon from "./profile-icon";
+import { ClassColor } from "../../helpers/classColorHelper";
 import "../lfg/lfg.css";
 
 //the player's Dragonblight account: signing up and in are both Battle.net sign-in. Signed in, they choose whether
@@ -52,7 +53,7 @@ export default function AccountPage() {
   return (
     <div className="lfg-page account-page">
       <header className="account-header">
-        {me?.signedIn && <ProfileIconPicker me={me} catalog={catalog} onChange={setMe} />}
+        {me?.signedIn && <ProfileIconPicker me={me} onChange={setMe} />}
         <div className="min-w-0 flex-1">
           <h1 className="lfg-title truncate">{title}</h1>
           {me?.signedIn && <Text as="div" size="2" color="gray" className="tabular-nums">{me.battleTag}</Text>}
@@ -96,10 +97,16 @@ function Section({ title, aside, children }: { title: string; aside?: ReactNode;
   );
 }
 
+//the picker's sections, in this order; a game with no portraits is left out
+const avatarGames = [
+  { key: "retail", label: "Retail" },
+  { key: "classic", label: "Mists of Pandaria" },
+  { key: "forever", label: "Forever" },
+];
+
 //the header's profile icon: hovering shows a pencil, and clicking opens the portraits of the player's characters
-function ProfileIconPicker({ me, catalog, onChange }: {
+function ProfileIconPicker({ me, onChange }: {
   me: Dragonblight.LfgMeDto;
-  catalog: Dragonblight.LfgCatalogDto | null;
   onChange: (me: Dragonblight.LfgMeDto) => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -145,23 +152,32 @@ function ProfileIconPicker({ me, catalog, onChange }: {
         <Dialog.Title align="center" size="6" mb="5">Choose a profile icon</Dialog.Title>
         {!choices && !error && <Text as="div" align="center" color="gray">Loading…</Text>}
         {choices && choices.length === 0 && <Text as="div" align="center" color="gray">No portraits</Text>}
-        {choices && choices.length > 0 && (
-          <div className="account-avatar-grid">
-            {choices.map((c) => {
-              let className = "account-avatar-choice";
-              if (c.avatarUrl === me.avatarUrl) {
-                className += " on";
-              }
-              return (
-                <button key={c.characterId} type="button" className={className} disabled={busy} onClick={() => pick(c.characterId)}
-                  title={c.name} aria-label={`Use ${c.name}'s portrait`}>
-                  <img src={c.avatarUrl} alt="" />
-                  <span className="truncate" style={{ color: classColor(catalog, c.className) }}>{c.name}</span>
-                </button>
-              );
-            })}
-          </div>
-        )}
+        {choices && avatarGames.map((game) => {
+          const inGame = choices.filter((c) => c.game === game.key);
+          if (inGame.length === 0) {
+            return null;
+          }
+          return (
+            <section key={game.key} className="account-avatar-game">
+              <h3 className="lfg-section-title">{game.label}</h3>
+              <div className="account-avatar-grid">
+                {inGame.map((c) => {
+                  let className = "account-avatar-choice";
+                  if (c.avatarUrl === me.avatarUrl) {
+                    className += " on";
+                  }
+                  return (
+                    <button key={c.characterId} type="button" className={className} disabled={busy} onClick={() => pick(c.characterId)}
+                      title={c.name} aria-label={`Use ${c.name}'s portrait`}>
+                      <img src={c.avatarUrl} alt="" />
+                      <span className="truncate" style={{ color: ClassColor.get(c.className) }}>{c.name}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          );
+        })}
         {error && <Callout.Root color="red" size="1" mt="3"><Callout.Text>{error}</Callout.Text></Callout.Root>}
         <Flex justify="center" gap="3" mt="5">
           {me.avatarUrl && <Button variant="soft" color="gray" disabled={busy} onClick={() => pick(0)}>Remove</Button>}

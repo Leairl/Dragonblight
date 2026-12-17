@@ -55,7 +55,33 @@ public class LfgBlizzardService(LfgDbContext db, WarcraftClient warcraft, IMemor
             await Store(userId, game, byRegion);
             await RefreshRatings(userId, game);
         }
+        await SyncForever(userId, accessToken);
         return listed;
+    }
+
+    //the account's WoW: Forever characters, kept only as profile icon choices: no ratings and no LFG there.
+    //Forever characters have no realm; their slug ("name-surname") is stored as RealmSlug. Best effort: a
+    //failure here leaves the Forever list as it was and doesn't fail the sign-in.
+    private async Task SyncForever(long userId, string accessToken)
+    {
+        try
+        {
+            var regions = LfgCatalog.Regions.ToList();
+            var lists = await Task.WhenAll(regions.Select(r => AccountCharacters(accessToken, GameFlavor.Forever, r)));
+            var byRegion = new Dictionary<string, List<AccountEntry>>();
+            for (var i = 0; i < regions.Count; i++)
+            {
+                if (lists[i] != null)
+                {
+                    byRegion[regions[i]] = lists[i]!;
+                }
+            }
+            await Store(userId, GameFlavor.Forever, byRegion);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "LFG Forever characters failed for user {UserId}", userId);
+        }
     }
 
     //only on a local development run: one named character stands in for an account
@@ -101,6 +127,15 @@ public class LfgBlizzardService(LfgDbContext db, WarcraftClient warcraft, IMemor
             {
                 foreach (var c in account.Characters ?? [])
                 {
+                    if (game == GameFlavor.Forever)
+                    {
+                        var forever = ForeverEntry(c);
+                        if (forever != null)
+                        {
+                            entries.Add(forever);
+                        }
+                        continue;
+                    }
                     if (c.Level < MinLevel || c.Realm == null || string.IsNullOrEmpty(c.Name))
                     {
                         continue;
@@ -119,6 +154,23 @@ public class LfgBlizzardService(LfgDbContext db, WarcraftClient warcraft, IMemor
             logger.LogWarning(ex, "LFG account characters failed for {Namespace}", ns);
             return null;
         }
+    }
+
+    //a Forever character from the account list, its slug taken from the end of its profile link
+    //(.../profile/wow/character/{slug}?namespace=profile-forever-us); null when it can't be named
+    private static AccountEntry? ForeverEntry(AccountCharacter c)
+    {
+        var href = c.Character?.Href?.ToString();
+        if (string.IsNullOrEmpty(href) || string.IsNullOrEmpty(c.Name) || c.Level < MinLevel)
+        {
+            return null;
+        }
+        var slug = href.Split('?')[0].TrimEnd('/').Split('/').Last().ToLowerInvariant();
+        if (!ClassNames.TryGetValue(c.PlayableClass?.Id ?? 0, out var className))
+        {
+            return null;
+        }
+        return new AccountEntry(c.Id, c.Name, c.Realm?.Name ?? "", slug, className, c.Level);
     }
 
     //makes the player's rows match their account in the regions Blizzard answered for. Characters that left the

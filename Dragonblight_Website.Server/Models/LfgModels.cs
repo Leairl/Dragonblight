@@ -182,6 +182,8 @@ public class LfgMeDto
 //one of the player's characters they can use as their profile icon
 public class LfgAvatarChoiceDto
 {
+    //"retail", "classic" or "forever", as the site's paths spell them
+    public string Game { get; set; } = "";
     public long CharacterId { get; set; }
     public string Name { get; set; } = "";
     public string ClassName { get; set; } = "";
