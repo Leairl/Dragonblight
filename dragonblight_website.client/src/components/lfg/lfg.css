@@ -1,6 +1,7 @@
 /* LFG: the board of players looking for arena partners, and the player's own LFG */
-.lfg-page {
-  /* the Composition Viability Score's cards: dark gray, a black border, darker wells and lighter buttons */
+/* the Composition Viability Score's cards: dark gray, a black border, darker wells and lighter buttons.
+   The player card and the icon picker open outside the page, so they need the colors too */
+.lfg-page, .lfg-sheet, .account-avatar-dialog {
   --lfg-surface: #292c31;
   --lfg-surface-hover: #2f3237;
   --lfg-well: #17191c;
@@ -9,6 +10,8 @@
   --lfg-border: #000000;
   --lfg-muted: #9ca3af;
   --lfg-radius: 6px;
+}
+.lfg-page {
   /* a set width, not 100%: the page sits in a centered box that shrinks to its content, so a percentage
      made every tab (and every list length) a different width */
   width: min(1440px, calc(100vw - 32px));
