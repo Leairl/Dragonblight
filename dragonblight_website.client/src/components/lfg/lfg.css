@@ -123,7 +123,8 @@
 }
 
 /* the player card: a panel sliding in from the right */
-.lfg-sheet-overlay { position: fixed; inset: 0; z-index: 50; background: rgb(0 0 0 / 0.55); animation: lfg-fade 150ms ease-out; }
+/* clear: it only catches the click that closes the card, and leaves the board undimmed */
+.lfg-sheet-overlay { position: fixed; inset: 0; z-index: 50; background: transparent; }
 .lfg-sheet {
   position: fixed;
   z-index: 51;
@@ -139,7 +140,6 @@
   animation: lfg-slide 200ms ease-out;
   outline: none;
 }
-@keyframes lfg-fade { from { opacity: 0; } }
 @keyframes lfg-slide { from { transform: translateX(40px); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .lfg-sheet, .lfg-sheet-overlay { animation: none; } }
 .lfg-sheet-top {
