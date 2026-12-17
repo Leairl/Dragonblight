@@ -4647,6 +4647,7 @@ export interface LfgMeDto {
 }
 
 export interface LfgAvatarChoiceDto {
+    game: string;
     characterId: number;
     name: string;
     className: string;
