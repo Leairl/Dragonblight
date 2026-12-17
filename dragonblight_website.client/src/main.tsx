@@ -82,6 +82,8 @@ const foreverRoutes = (
     <Route path="character/:region/:characterSlug/:urlTab?" element={<ForeverCharacter />} />
     <Route path="stats" element={<ForeverStats />} />
     <Route path="guild/:region/:guildSlug" element={<ForeverGuild />} />
+    {/* the account is shared by every site: profile icon and match emails; LFG and alt tracking are retail and MoP's */}
+    <Route path="account" element={<AccountPage />} />
     <Route path="terms" element={<TermsPage />} />
     <Route path="cookies" element={<CookiePage />} />
     <Route path="privacy" element={<PrivacyPage />} />

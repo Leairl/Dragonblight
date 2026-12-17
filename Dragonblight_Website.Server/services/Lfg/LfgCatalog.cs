@@ -56,12 +56,16 @@ public static class LfgCatalog
         return game == GameFlavor.Retail || game == GameFlavor.MistsClassic;
     }
 
-    //the flavor as the site's paths spell it: /retail/lfg, /classic/lfg
+    //the flavor as the site's paths spell it: /retail/lfg, /classic/lfg, /forever/account
     public static string FlavorSegment(GameFlavor game)
     {
         if (game == GameFlavor.MistsClassic)
         {
             return "classic";
+        }
+        if (game == GameFlavor.Forever)
+        {
+            return "forever";
         }
         return "retail";
     }

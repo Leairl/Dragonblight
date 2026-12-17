@@ -124,8 +124,8 @@ function NavBar() {
           </NavigationMenu.List>
         </NavigationMenu.Root>
 
-        {/* signing up and in (Battle.net), match emails and alt tracking; accounts are on retail and MoP Classic */}
-        {!isForever && <AccountButton />}
+        {/* signing up and in (Battle.net), the profile icon, match emails, and on retail and MoP Classic alt tracking */}
+        <AccountButton />
 
         <a
           className="desktop-nav-menu flex-none btn-blue rounded-sm w-[38px] h-[38px] items-center justify-center ml-2"
@@ -289,22 +289,20 @@ function NavBar() {
               </div>
             </NavigationMenu.Item>
           )}
-          {!isForever && (
-            <NavigationMenu.Item>
-              <div className="px-3 py-2 w-full">
-              <a onClick={() => { window.location.href = flavorHref("/account") }}>
-              {/* acts as a button */}
-                <NavigationMenu.Trigger className=" h-12  w-full group flex select-none items-center gap-[2px] rounded-[4px] text-[15px] font-medium leading-none outline-hidden">
-                  <div className="mobile-nav-frame">
-                    <div className="mobile-nav-inner">
-                      <span className="nav-text text-white"><AccountLabel /></span>
-                    </div>
+          <NavigationMenu.Item>
+            <div className="px-3 py-2 w-full">
+            <a onClick={() => { window.location.href = flavorHref("/account") }}>
+            {/* acts as a button */}
+              <NavigationMenu.Trigger className=" h-12  w-full group flex select-none items-center gap-[2px] rounded-[4px] text-[15px] font-medium leading-none outline-hidden">
+                <div className="mobile-nav-frame">
+                  <div className="mobile-nav-inner">
+                    <span className="nav-text text-white"><AccountLabel /></span>
                   </div>
-                </NavigationMenu.Trigger>
-              </a>
-              </div>
-            </NavigationMenu.Item>
-          )}
+                </div>
+              </NavigationMenu.Trigger>
+            </a>
+            </div>
+          </NavigationMenu.Item>
           <NavigationMenu.Item>
             <div className="px-3 py-2 w-full">
             <a onClick={() => { window.location.href = "https://discord.gg/3P9em5bKQb" }}>
