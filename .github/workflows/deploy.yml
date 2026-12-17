@@ -53,6 +53,23 @@ jobs:
     - name: Check appsettings.json
       run: jq empty Dragonblight_Website.Server/appsettings.json
 
+    # LFG's Battle.net sign-in client (Lfg:ClientId / Lfg:ClientSecret); its redirect URLs include
+    # https://dragonblight.io/api/Lfg/BattleNetCallback. Left out when the secrets aren't set, and the site
+    # then signs in with the BattlenetApi client
+    - name: Fill in the LFG sign-in client
+      env:
+        LFG_CLIENT_ID: ${{ secrets.LFG_CLIENT_ID }}
+        LFG_CLIENT_SECRET: ${{ secrets.LFG_CLIENT_SECRET }}
+      run: |
+        if [ -n "$LFG_CLIENT_ID" ] && [ -n "$LFG_CLIENT_SECRET" ]; then
+          file=Dragonblight_Website.Server/appsettings.json
+          jq --arg id "$LFG_CLIENT_ID" --arg secret "$LFG_CLIENT_SECRET" \
+            '.Lfg.ClientId = $id | .Lfg.ClientSecret = $secret' "$file" > "$file.tmp"
+          mv "$file.tmp" "$file"
+        else
+          echo "LFG_CLIENT_ID / LFG_CLIENT_SECRET not set: LFG sign-in uses the BattlenetApi client"
+        fi
+
     - name: Publish
       run: >
         dotnet publish Dragonblight_Website.Server/Dragonblight_Website.Server.csproj

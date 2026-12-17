@@ -109,6 +109,8 @@ docker exec -i dragonblight_postgres_container \
 | `PROD_KNOWN_HOSTS` | Output of `ssh-keyscan -H <host>`. Check it against `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` on the server |
 
 The deploy also uses the existing `BATTLENETAPICLIENTS`, `TWITCHAPICLIENTID` and `TWITCHAPICLIENTSECRET`.
+`LFG_CLIENT_ID` and `LFG_CLIENT_SECRET` are LFG's Battle.net sign-in client; the deploy writes them into
+`Lfg:ClientId` and `Lfg:ClientSecret`. Without them, sign-in uses the `BattlenetApi` client.
 
 ## Useful commands on the server
 
