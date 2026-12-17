@@ -26,7 +26,7 @@ Release and deploys it over SSH. On the server, `deploy/remote-deploy.sh`:
    POSTGRES_PASSWORD='change-me'
    ConnectionStrings__Postgres='Host=localhost;Port=5432;Database=dragonblight;Username=dragonblight;Password=change-me'
    Redis__ConnectionString=localhost:6379
-   Lfg__PublicUrl='https://your-domain'
+   Lfg__PublicUrl='https://dragonblight.io'
    EOF
    sudo chmod 600 /etc/dragonblight/dragonblight.env
    ```
@@ -34,7 +34,8 @@ Release and deploys it over SSH. On the server, `deploy/remote-deploy.sh`:
    `Lfg__PublicUrl` is the site's address, without a trailing slash. LFG's Battle.net sign-in sends players back to
    `<Lfg__PublicUrl>/api/Lfg/BattleNetCallback`. Register that URL as a redirect URL on the Battle.net client in
    `BattlenetApi` (https://develop.battle.net/access/clients), along with `https://localhost:5173/api/Lfg/BattleNetCallback`
-   for local development. Without `Lfg__PublicUrl`, the LFG board still loads but nobody can sign in.
+   for local development. Without `Lfg__PublicUrl`, the site uses `https://dragonblight.io` (and `https://localhost:5173`
+   on a local development run).
    Sign-in asks for the `openid` and `wow.profile` scopes: the account's WoW characters are imported from it, and their
    ratings are read with the site's own API token.
    To sign in with a different Battle.net client than `BattlenetApi`, set `Lfg__ClientId` and `Lfg__ClientSecret`.

@@ -33,17 +33,20 @@ public class LfgAccountService(LfgDbContext db, LfgBlizzardService blizzard, ICo
         return configuration.GetSection("BattlenetApi")[battlenetKey] ?? "";
     }
 
-    //the site's address for links: Lfg:PublicUrl, or the Vite dev server locally
+    //the site's address for links and Battle.net's redirect: Lfg:PublicUrl when set, else https://dragonblight.io,
+    //or the Vite dev server on a local development run
+    public const string DefaultPublicUrl = "https://dragonblight.io";
+
     public string SiteUrl()
     {
         var publicUrl = configuration.GetSection("Lfg")["PublicUrl"];
         if (string.IsNullOrWhiteSpace(publicUrl))
         {
-            if (!environment.IsDevelopment())
+            publicUrl = DefaultPublicUrl;
+            if (environment.IsDevelopment())
             {
-                throw new LfgException("Battle.net sign-in isn't set up on this site yet.");
+                publicUrl = "https://localhost:5173";
             }
-            publicUrl = "https://localhost:5173";
         }
         return publicUrl.TrimEnd('/');
     }
