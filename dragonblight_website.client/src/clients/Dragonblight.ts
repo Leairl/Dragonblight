@@ -4975,6 +4975,7 @@ export interface PvpSeasonReward {
 
 export interface PvpSeasonRewardWithRank extends PvpSeasonReward {
     rank: number;
+    cutoff_change?: number | undefined;
 }
 
 export interface Bracket {

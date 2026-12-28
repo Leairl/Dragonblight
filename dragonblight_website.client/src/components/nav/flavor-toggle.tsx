@@ -45,11 +45,11 @@ function FlavorToggle() {
         <button
           type="button"
           aria-label="Game version"
-          className="group flex items-center gap-2 h-[38px] rounded-sm border border-white/10 bg-white/[0.06] pl-[5px] pr-2.5 cursor-pointer text-white/90 transition-colors hover:bg-white/[0.11] hover:border-white/20 hover:text-white data-[state=open]:bg-white/[0.11] data-[state=open]:border-white/20 outline-hidden focus-visible:border-[#4dc4fd] max-[500px]:pr-1.5"
+          className="group flex items-center gap-2 h-9 rounded-[var(--db-radius-sm)] border border-[color:var(--db-border-strong)] bg-white/[0.04] pl-[5px] pr-2.5 cursor-pointer text-white/90 transition-colors hover:bg-white/[0.08] hover:text-white data-[state=open]:bg-white/[0.08] outline-hidden focus-visible:border-[color:var(--db-aurora)] max-[500px]:pr-1.5"
         >
-          <FlavorIcon src={selected.icon} size="h-7 w-7" />
+          <FlavorIcon src={selected.icon} size="h-[26px] w-[26px]" />
           {/* on a phone the logo, this and the menu button all have to fit on one row */}
-          <span className="font-semibold text-sm max-[500px]:hidden">{selected.label}</span>
+          <span className="font-medium text-[13px] max-[500px]:hidden">{selected.label}</span>
           <ChevronDownIcon className="text-gray-400 transition-transform duration-200 group-data-[state=open]:rotate-180 motion-reduce:transition-none" />
         </button>
       </DropdownMenu.Trigger>
@@ -57,14 +57,14 @@ function FlavorToggle() {
         <DropdownMenu.Content
           align="start"
           sideOffset={8}
-          className="z-50 w-[280px] max-w-[calc(100vw-32px)] rounded-xl border border-gray-700 bg-[#1c1f24] p-2 shadow-[0_10px_38px_-10px_rgba(0,0,0,0.6)]"
+          className="z-50 font-display w-[280px] max-w-[calc(100vw-32px)] rounded-[var(--db-radius)] border border-[color:var(--db-border-strong)] bg-[var(--db-surface)] p-2 shadow-[0_10px_38px_-10px_rgba(0,0,0,0.6)]"
         >
           <DropdownMenu.Label className="px-3 pt-1 pb-2 text-xs font-semibold uppercase tracking-wider text-gray-400">
             Game version
           </DropdownMenu.Label>
           {options.map((option) => {
             const active = option.flavor === current;
-            let className = "flex items-center gap-3 rounded-lg px-3 py-2 cursor-pointer outline-hidden data-[highlighted]:bg-white/10";
+            let className = "flex items-center gap-3 rounded-[var(--db-radius-sm)] px-3 py-2 cursor-pointer outline-hidden data-[highlighted]:bg-white/10";
             if (active) {
               className += " bg-white/5";
             }
@@ -75,7 +75,7 @@ function FlavorToggle() {
                   <span className="font-semibold text-white">{option.label}</span>
                   <span className="text-sm text-gray-400">{option.subtitle}</span>
                 </div>
-                {active && <CheckIcon className="h-5 w-5 flex-none text-[#4dc4fd]" />}
+                {active && <CheckIcon className="h-5 w-5 flex-none text-[color:var(--db-aurora)]" />}
               </DropdownMenu.Item>
             );
           })}

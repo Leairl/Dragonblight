@@ -5,6 +5,9 @@
 
 @theme {
   --font-segoeFont: 'Segoe', sans-serif;
+  /* Montserrat for text, Poppins for headings, the nav, labels and big numbers (font-display) */
+  --font-sans: 'Montserrat', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Poppins', 'Montserrat', ui-sans-serif, system-ui, sans-serif;
 
   --animate-slideDown: slideDown 300ms cubic-bezier(0.87, 0, 0.13, 1);
   --animate-slideUp: slideUp 300ms cubic-bezier(0.87, 0, 0.13, 1);
@@ -89,6 +92,67 @@
   ::file-selector-button {
     border-color: var(--color-gray-200, currentcolor);
   }
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    font-family: var(--font-display);
+  }
+}
+
+/* The site's dark palette: a greyish near-black page, hairline cards and a red accent */
+:root {
+  --db-bg: #0e0f12;
+  --db-bg-rgb: 14, 15, 18;
+  --db-surface: #14161b;
+  --db-surface-2: #191c22;
+  --db-surface-hover: rgba(255, 255, 255, 0.03);
+  --db-border: rgba(255, 255, 255, 0.06);
+  --db-border-strong: rgba(255, 255, 255, 0.12);
+  --db-text: #f3f4f6;
+  --db-text-secondary: #9ca3af;
+  --db-text-muted: #7b8290;
+  --db-accent: #c92a37;
+  --db-accent-hover: #e03e4b;
+  --db-aurora: #63c99b; /* the green of the aurora in the hero artwork */
+  --db-radius: 8px;
+  --db-radius-sm: 6px;
+  --db-container: 1240px;
+  --db-hero-height: 460px;
+  --db-hero-drop: 56px; /* the artwork starts under the nav bar, and the page over it moves down with it */
+}
+
+body {
+  background-color: var(--db-bg);
+}
+
+/* Radix sets its own fonts on every theme, so it has to be given the site's */
+.radix-themes {
+  --default-font-family: var(--font-sans);
+  --heading-font-family: var(--font-display);
+}
+.rt-Button {
+  font-family: var(--font-display);
+}
+
+/* the page color under everything, in place of Radix's own */
+.radix-themes[data-is-root-theme='true'] {
+  background-color: var(--db-bg);
+}
+
+/* a panel on the home page */
+.db-card {
+  background: var(--db-surface);
+  border: 1px solid var(--db-border);
+  border-radius: var(--db-radius);
+}
+a.db-card {
+  transition: border-color 0.15s ease;
+}
+a.db-card:hover {
+  border-color: var(--db-border-strong);
 }
 
 .radix-themes:where([data-panel-background='translucent']) {

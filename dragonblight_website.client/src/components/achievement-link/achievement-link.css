@@ -1,0 +1,11 @@
+.achievement-link {
+  display: block;
+  text-decoration: none;
+}
+.achievement-link:hover {
+  text-decoration: underline;
+}
+/* Wowhead's script puts the achievement's icon into the link; these lists have their own */
+.achievement-link > .iconlarge {
+  display: none;
+}

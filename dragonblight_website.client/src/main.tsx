@@ -9,6 +9,7 @@ import HomePage from './components/home-page/home-page.tsx'
 import ProfilePage from './components/profile/profile.tsx'
 import RegisterPage from './components/register/register.tsx'
 import NavBar from './components/nav/nav-bar.tsx'
+import ScrollToTop from './components/scroll-to-top/scroll-to-top.tsx'
 import { Theme } from '@radix-ui/themes'
 import './index.css'
 import { ensureFlavorInPath, getFlavor, installFlavorHeader } from './helpers/game-flavor.ts'
@@ -103,6 +104,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
       {/* the flavor is the first path segment; basename keeps every Link and
           navigate() relative to it, so routes and links stay flavor-free */}
       <BrowserRouter basename={`/${getFlavor()}`}>
+        <ScrollToTop />
         <Routes>
           {routes}
         </Routes>

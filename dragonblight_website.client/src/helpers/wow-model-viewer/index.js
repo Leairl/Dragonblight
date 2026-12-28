@@ -54,7 +54,6 @@ async function generateModels(aspect, containerSelector, model, env=`live`) {
         container: jQuery(containerSelector),
         aspect: aspect,
         cls: 1,
-        background: "background-classic-181818.png",
         ...modelOptions
     }
     console.log(`Creating viewer with options`, models)

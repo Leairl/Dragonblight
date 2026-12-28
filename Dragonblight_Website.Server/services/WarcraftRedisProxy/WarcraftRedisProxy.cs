@@ -74,7 +74,7 @@ partial class WarcraftRedisProxy(WarcraftClient _warcraftClient, IConnectionMult
     //arrive while a call is running now wait on that call. Static because the proxy is scoped per request.
     private static readonly ConcurrentDictionary<string, object> InFlight = new();
 
-    private static async Task<T> FetchOnce<T>(string key, Func<Task<T>> fetch)
+    public static async Task<T> FetchOnce<T>(string key, Func<Task<T>> fetch)
     {
         //the type is part of the key so a cast below can never meet a call made for another type
         var flightKey = typeof(T).FullName + "|" + key;
@@ -90,9 +90,9 @@ partial class WarcraftRedisProxy(WarcraftClient _warcraftClient, IConnectionMult
         }
     }
 
-    //GetPvPRewards with each reward's rank on its ladder. Kept until the next sync, which deletes it.
+    //GetPvPRewards with each reward's rank on its ladder and its cutoff's change over the past day. Kept until the next sync, which deletes it.
     public static string RewardRanksKey(string region, GameFlavor flavor)
-        => VersionedKey(flavor.KeyPrefix() + "RewardRanks-" + region.ToLowerInvariant());
+        => VersionedKey(flavor.KeyPrefix() + "RewardRanksWithChange-" + region.ToLowerInvariant());
 
     public Region GetRegion(string region)
     {

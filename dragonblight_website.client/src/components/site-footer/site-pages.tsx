@@ -46,7 +46,7 @@ const DiscordLink: React.FC<{ children: React.ReactNode }> = (props) => {
 
 const PageLink: React.FC<{ to: string; children: React.ReactNode }> = (props) => {
   return (
-    <Link className="font-semibold text-[#4dc4fd] hover:underline" to={props.to} onClick={() => window.scrollTo(0, 0)}>
+    <Link className="font-semibold text-[#4dc4fd] hover:underline" to={props.to}>
       {props.children}
     </Link>
   );
@@ -577,7 +577,7 @@ export function SupportPage() {
           it means a lot.
         </p>
         <a
-          className="mt-3 inline-block rounded-sm bg-[#4fc6ff]/70 px-6 py-2 font-bold text-white hover:bg-[#4fc6ff]"
+          className="mt-3 inline-block rounded-sm bg-[#4fc6ff]/70 px-6 py-2 font-display font-bold text-white hover:bg-[#4fc6ff]"
           href={patreonUrl}
           target="_blank"
           rel="noopener noreferrer"

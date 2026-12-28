@@ -1,0 +1,128 @@
+/* the level above the icons; the icons, the name and the achievements on one row; the guild under the name */
+.nameplate {
+  display: grid;
+  grid-template-areas:
+    "level level level"
+    "icons name extras"
+    "guild guild guild";
+  grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr);
+  grid-template-rows: 22px minmax(36px, auto) minmax(24px, auto);
+  align-items: center;
+  column-gap: 12px;
+  width: 100%;
+}
+.nameplate-level {
+  grid-area: level;
+  color: rgba(226, 236, 243, 0.9);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  white-space: nowrap;
+  text-shadow: 0 1px 3px #000, 0 0 10px rgba(0, 0, 0, 0.7);
+}
+.nameplate-level > span + span::before {
+  content: "·";
+  margin: 0 8px;
+  color: rgba(226, 236, 243, 0.55);
+}
+.nameplate-side {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+}
+.nameplate-icons {
+  grid-area: icons;
+}
+.nameplate-extras {
+  grid-area: extras;
+  justify-content: flex-end;
+}
+.nameplate-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 5px;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.8), 0 2px 6px rgba(0, 0, 0, 0.5);
+}
+.nameplate-name-box {
+  grid-area: name;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+/* 60vw is the column's width and 390px what stands beside the name: a long name gets smaller to stay on one line */
+.nameplate-name.rt-Heading {
+  font-size: clamp(16px, min(1.9vw, (60vw - 390px) / (var(--name-length) * 0.6)), 28px);
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: center;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9), 0 0 10px rgba(0, 0, 0, 0.55);
+}
+.nameplate-guild {
+  grid-area: guild;
+  position: relative;
+  top: -3px;
+  color: #6be39b;
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 500;
+  line-height: 24px;
+  text-align: center;
+  text-shadow: 0 1px 3px #000, 0 0 10px rgba(0, 0, 0, 0.7);
+}
+.nameplate-guild > .rt-Skeleton {
+  margin-inline: auto;
+}
+/* narrower: no room for a name between the icons and achievements, so those two get a row of their own under the guild */
+@media only screen and (max-width: 1100px) {
+  .nameplate {
+    grid-template-areas:
+      "level name ."
+      "guild guild guild"
+      "icons icons icons";
+    grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(60px, 1fr);
+    grid-template-rows: minmax(36px, auto) minmax(24px, auto) 38px;
+  }
+  .nameplate-name.rt-Heading {
+    font-size: 20px;
+    line-height: 26px;
+  }
+  /* these span all three columns: counting as no width, they don't push the name's column narrower */
+  .nameplate-side {
+    width: 0;
+  }
+  .nameplate-side > * {
+    flex-shrink: 0;
+    max-width: none;
+  }
+  .nameplate-guild {
+    width: 0;
+    min-width: 100%;
+  }
+  .nameplate-extras {
+    grid-area: icons;
+    justify-self: end;
+  }
+}
+/* Forever's level and item level under each other, to leave the name its room */
+@media only screen and (max-width: 1000px) {
+  .nameplate-level {
+    display: flex;
+    flex-direction: column;
+  }
+  .nameplate-level > span + span::before {
+    display: none;
+  }
+}
+@media only screen and (max-width: 500px) {
+  .nameplate {
+    grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(0, 1fr);
+  }
+}
+@media only screen and (max-width: 800px) {
+  .nameplate-icons {
+    justify-self: center;
+    justify-content: center;
+  }
+}

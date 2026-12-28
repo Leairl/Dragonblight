@@ -196,7 +196,7 @@ const EstimateDialog: FC<EstimateDialogProps> = (props) => {
           </button>
         )}
       </Dialog.Trigger>
-      <Dialog.Content maxWidth={{ initial: "95vw", md: "75vw" }}>
+      <Dialog.Content maxWidth={{ initial: "95vw", lg: "75vw" }}>
         <Dialog.Title className={"text-shadow-md text-shadow-black " + TitleColors(props.title)}>{props.title}</Dialog.Title>
         <Dialog.Description size="2" color="gray">
           {description}
@@ -231,7 +231,7 @@ const EstimateDialog: FC<EstimateDialogProps> = (props) => {
           </ResponsiveContainer>
         </div>
 
-        <Table.Root variant="ghost" size="1" className="estimate-table">
+        <Table.Root variant="ghost" size="1" className="estimate-table tabular-nums">
           <Table.Header>
             <Table.Row>
               <Table.ColumnHeaderCell>Rank</Table.ColumnHeaderCell>

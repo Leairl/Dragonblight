@@ -1,0 +1,121 @@
+/* The character's feet and the middle of the platform meet on one line, --stage-ground above the card's bottom.
+   helpers/plant-model.ts reads it too */
+.stage-card {
+  --stage-ground: 165px;
+  --platform-width: min(560px, 34vw);
+  --render-height: min(790px, 56vw);
+  /* Radix cards cut off whatever runs past their edge, which would end the snow in a straight line */
+  contain: none;
+}
+/* room under the feet for the front of the platform */
+.stage-card .paperdoll {
+  min-height: 680px;
+}
+.class-stage {
+  position: absolute;
+  inset: 0;
+  /* the snow and light may run past the card's sides and bottom, but not over the name card above */
+  clip-path: inset(0 -120px -90px);
+  pointer-events: none;
+  user-select: none;
+}
+.stage-platform-layer {
+  --w: calc(var(--platform-width) * var(--platform-scale));
+  position: absolute;
+  left: 50%;
+  bottom: var(--stage-ground);
+  width: 0;
+  height: 0;
+}
+/* the artwork is 4:3. Its surface line sits on the layer's origin */
+.stage-platform {
+  position: absolute;
+  left: calc(var(--w) / -2);
+  top: calc(var(--w) * -0.75 * var(--surface));
+  width: var(--w);
+  height: calc(var(--w) * 0.75);
+  max-width: none;
+  /* its base sinks into the snow */
+  mask-image: linear-gradient(to top, transparent var(--base), #000 calc(var(--base) + 34%)), linear-gradient(to right, transparent, #000 14%, #000 86%, transparent);
+  mask-composite: intersect;
+}
+/* everything below is drawn flat on the ground, so each is a wide, low ellipse around the platform */
+.stage-shadow,
+.stage-light,
+.stage-mist,
+.stage-feet {
+  position: absolute;
+  left: calc(var(--ground-w) / -2);
+  width: var(--ground-w);
+  height: var(--ground-h);
+}
+.stage-shadow {
+  --ground-w: calc(var(--w) * 1.35);
+  --ground-h: calc(var(--w) * 0.5);
+  top: calc(var(--w) * -0.13);
+  background: radial-gradient(closest-side, rgba(4, 8, 13, 0.85), rgba(4, 8, 13, 0.55) 55%, transparent);
+}
+/* the class's color, thrown onto the snow */
+.stage-light {
+  --ground-w: calc(var(--w) * 1.7);
+  --ground-h: calc(var(--w) * 0.62);
+  top: calc(var(--w) * -0.24);
+  background: radial-gradient(closest-side, var(--class-light), transparent);
+  opacity: 0.2;
+  mix-blend-mode: screen;
+}
+/* drifting snow over the platform's base, in the artwork's own blue-grey. Every bank ends inside the box */
+.stage-mist {
+  --ground-w: calc(var(--w) * 1.9);
+  --ground-h: calc(var(--w) * 0.5);
+  top: calc(var(--w) * -0.02);
+  background:
+    radial-gradient(24% 26% at 25% 42%, rgba(126, 154, 174, 0.42), transparent),
+    radial-gradient(23% 24% at 76% 46%, rgba(126, 154, 174, 0.4), transparent),
+    radial-gradient(20% 18% at 39% 68%, rgba(120, 148, 168, 0.4), transparent),
+    radial-gradient(21% 17% at 62% 71%, rgba(120, 148, 168, 0.42), transparent),
+    radial-gradient(48% 32% at 50% 64%, rgba(92, 118, 138, 0.42), transparent);
+}
+/* under the character */
+.stage-feet {
+  --ground-w: calc(var(--w) * 0.42);
+  --ground-h: calc(var(--w) * 0.09);
+  top: calc(var(--ground-h) / -2);
+  background: radial-gradient(closest-side, rgba(0, 0, 0, 0.6), transparent);
+}
+/* Blizzard draws every race standing 20% above the bottom of a 4:3 picture */
+.stage-render {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--stage-ground) - var(--render-height) * 0.195);
+  height: var(--render-height);
+  width: auto;
+  max-width: none;
+  transform: translateX(-50%);
+  /* weapon glows reach the picture's edge, which would show as a straight cut */
+  mask-image: linear-gradient(to top, transparent, #000 9%), linear-gradient(to right, transparent, #000 12%, #000 88%, transparent);
+  mask-composite: intersect;
+}
+.stage-render-tauren {
+  --render-height: min(690px, 48vw);
+}
+/* a phone's card is all gear text: no platform, and a picture (only Forever has one there) is faded behind the text */
+@media only screen and (max-width: 800px) {
+  .stage-card {
+    --stage-ground: 100px;
+    --render-height: 700px;
+  }
+  /* the picture is wider than the screen, which would let the page scroll sideways */
+  .class-stage {
+    overflow: hidden;
+  }
+  .stage-platform-layer {
+    display: none;
+  }
+  .stage-render {
+    opacity: 0.3;
+  }
+  .stage-card .paperdoll {
+    min-height: 0;
+  }
+}

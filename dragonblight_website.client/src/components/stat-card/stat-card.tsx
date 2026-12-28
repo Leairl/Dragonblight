@@ -5,7 +5,8 @@ import { Card } from "@radix-ui/themes";
 // one bar per class, spec or race, sized against the top row. Shared with the Forever stats page.
 
 //the header and every row share these columns so they line up: name, player count, percentage
-const statColumns = "grid grid-cols-[minmax(0,1fr)_3.5rem_3.5rem] gap-2 items-center";
+//on phones the text and number columns shrink a little, so the longest spec names fit
+const statColumns = "grid grid-cols-[minmax(0,1fr)_3.5rem_3.5rem] gap-2 items-center text-sm tabular-nums max-[430px]:grid-cols-[minmax(0,1fr)_3rem_3rem] max-[430px]:text-xs";
 
 export interface StatRow {
   name: string;
@@ -37,7 +38,7 @@ const StatCard: React.FC<StatCardProps> = ({ title, nameHeader, rows, total, cla
     <Card className={`w-full self-start [--card-background-color:#292c31] ${className ?? ""}`}>
       <h2 className="text-center text-sm font-bold text-white pb-2">{title}</h2>
       {/* px-[10px] matches a row's border plus its padding, which keeps these headers over their columns */}
-      <div className={`${statColumns} px-[10px] pb-1 text-sm font-bold text-white`}>
+      <div className={`${statColumns} px-[10px] pb-1 font-bold text-white`}>
         <span>{nameHeader}</span>
         <span className="text-right">Players</span>
         <span className="text-right">%</span>
@@ -63,7 +64,7 @@ const StatCard: React.FC<StatCardProps> = ({ title, nameHeader, rows, total, cla
                 style={{ width: `${barWidth}%`, backgroundColor: row.barColor }}
               />
               {/* the outline keeps the text readable on both the bar color and the dark background */}
-              <div className={`${statColumns} relative h-full px-2 text-sm font-bold text-white [text-shadow:0_0_3px_black,0_0_3px_black]`}>
+              <div className={`${statColumns} relative h-full px-2 font-bold text-white [text-shadow:0_0_3px_black,0_0_3px_black]`}>
                 <span className="flex items-center gap-2 min-w-0">
                   {/* an icon that doesn't exist, like a race new to Forever, falls back to the unknown icon */}
                   <img
@@ -76,7 +77,7 @@ const StatCard: React.FC<StatCardProps> = ({ title, nameHeader, rows, total, cla
                       }
                     }}
                   />
-                  <span className="truncate" title={row.name}>{row.name}</span>
+                  <span className="truncate max-[430px]:whitespace-normal max-[430px]:leading-tight" title={row.name}>{row.name}</span>
                 </span>
                 <span className="text-right">{row.count}</span>
                 <span className="text-right">{percent.toFixed(1)}%</span>

@@ -94,6 +94,8 @@
   .cutoff-ranks-col { width: 70px; }
   .label-full { display: none; }
   .label-short { display: inline; }
+  .cutoff-spec-table .rt-TableCell { padding-inline: 5px; font-size: 13px; }
+  .cutoff-spec-table .ranks-col { white-space: nowrap; }
 }
 
 .cutoffs-footnote { font-size: 12px; color: var(--cutoff-muted); }

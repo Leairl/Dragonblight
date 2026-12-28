@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
-import { Callout, IconButton, Card, Flex, Heading, SegmentedControl, Separator, Skeleton } from "@radix-ui/themes";
+import { Callout, IconButton, Card, Flex, SegmentedControl, Skeleton } from "@radix-ui/themes";
 import { InfoCircledIcon, ReloadIcon } from "@radix-ui/react-icons";
 import { Dragonblight } from "../../clients/Dragonblight";
 import { ClassColor } from "../../helpers/classColorHelper";
@@ -21,6 +21,8 @@ import WowheadStyleTooltip from "./wowhead-style-tooltip";
 import TapPopover from "../tap-popover/tap-popover";
 import ForeverTalents from "./forever-talents";
 import "../profile/profile-equipment/profile-equipment.css";
+import Nameplate, { NameplateSkeleton } from "../profile/nameplate";
+import ClassStage from "../class-stage/class-stage";
 import "./forever-character.css";
 declare const $WowheadPower: { refreshLinks: () => void } | undefined;
 
@@ -62,7 +64,6 @@ const emptySlotIcons: Record<number, string> = {
   19: slotIconPath + "tabard.webp",
 };
 
-const headerIconStyle = { maxHeight: "34px", maxWidth: "34px" };
 
 function mainRender(page: Dragonblight.ForeverCharacterPage | undefined): string | undefined {
   const asset = page?.media?.assets?.find((a) => a.key === "main-raw");
@@ -173,20 +174,6 @@ function SkeletonSlotRow(props: { slot: number; right: boolean }) {
   );
 }
 
-// The header's icon placeholders, as the retail and classic profile draws them. Forever's header
-// has three icons (class, race, faction) where retail has a fourth for spec.
-function SkeletonIconCards() {
-  return (
-    <div className="flex flex-row shrink-0">
-      {[0, 1, 2].map((i) => (
-        <Skeleton key={"SkeletonIcon" + i}>
-          <Card className={"w-[34px] h-[34px] m-1"}></Card>
-        </Skeleton>
-      ))}
-    </div>
-  );
-}
-
 // The guild's slug, e.g. "olympus-iv". Profiles cached before guilds carried their slug don't
 // have it, but the guild's link always ends in it: .../data/wow/guild/olympus-iv?namespace=...
 function guildSlugOf(guild: Dragonblight.GuildReference | null | undefined): string {
@@ -270,53 +257,26 @@ function RefreshButton() {
   );
 }
 
-// The header's right end: "Level 31 │ Item Level 26", then the Refresh icon. Item level is left out
-// when it isn't known (characters only seen in a guild roster).
-function HeaderStats({ level, itemLevel }: { level?: number; itemLevel?: number }) {
-  return (
-    <Flex align="center" gap="3" className="ml-auto pr-2">
-      <Flex align="center" gap="2">
-        <Flex align="baseline" gap="2">
-          <Heading size="1" color="gray" weight="regular">Level</Heading>
-          <Heading size="3">{level}</Heading>
-        </Flex>
-        {itemLevel != null && (
-          <>
-            <Separator orientation="vertical" size="1" />
-            <Flex align="baseline" gap="2">
-              <Heading size="1" color="gray" weight="regular">Item Level</Heading>
-              <Heading size="3">{itemLevel}</Heading>
-            </Flex>
-          </>
-        )}
-      </Flex>
-      <RefreshButton />
-    </Flex>
-  );
+// The header's class, spec, race and faction icons. The spec is the talent tree the character has put
+// the most points in, and is left out when they've spent none or Blizzard didn't say.
+function headerIcons(className: string, specName: string | null | undefined, raceAndGender: string, faction: string | undefined): string[] {
+  const icons = [`/ProfileClassIcons/${className.toLowerCase().replace(" ", "")}.png`];
+  if (specName && className) {
+    icons.push(specIcon(specDisplayName(specName), className));
+  }
+  icons.push(`/RaceIcons/${raceAndGender.toLowerCase().split(" ").join("")}.png`);
+  icons.push(`/ProfileFactions/${faction}.png`);
+  return icons;
 }
 
-// The header's spec icon, next to the class icon: the talent tree the character has put the most
-// points in. Nothing when they've spent none, or Blizzard didn't say.
-function HeaderSpecIcon({ specName, className }: { specName?: string | null; className: string }) {
-  if (!specName || !className) {
+function guildLink(region: string | undefined, guildSlug: string, guildName: string | undefined) {
+  if (!guildName || guildSlug === "") {
     return null;
   }
-  const shown = specDisplayName(specName);
   return (
-    <img
-      className="my-1 mr-1"
-      src={specIcon(shown, className)}
-      alt={shown}
-      title={shown}
-      onError={(e) => {
-        if (!e.currentTarget.src.endsWith("/unknown.png")) {
-          e.currentTarget.src = "/unknown.png";
-        }
-      }}
-      height="34px"
-      width="34px"
-      style={headerIconStyle}
-    ></img>
+    <Link to={`/guild/${region}/${encodeURIComponent(guildSlug)}`} className="hover:underline">
+      {`<${guildName}>`}
+    </Link>
   );
 }
 
@@ -363,53 +323,15 @@ function RosterOnlyCharacter(props: { character: Dragonblight.ForeverStatsCharac
           <div className="page-container">
             <div className="center-column">
               <Card className="mb-3 header-card border-card">
-                {/* one row when it fits; when it doesn't, the level block wraps under the name. It sits right after the name, not at the card's far end */}
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                  <div className="flex-initial min-w-0">
-                    <div className="flex flex-row px[1px]">
-                      <img
-                        className="m-1"
-                        src={`/ProfileClassIcons/${c.className.toLowerCase().replace(" ", "")}.png`}
-                        height="34px"
-                        width="34px"
-                        style={headerIconStyle}
-                      ></img>
-                      <HeaderSpecIcon specName={c.specName} className={c.className} />
-                      <img
-                        className="my-1"
-                        src={`/RaceIcons/${c.raceName.toLowerCase().split(" ").join("")}-m.png`}
-                        onError={(e) => {
-                          if (!e.currentTarget.src.endsWith("/unknown.png")) {
-                            e.currentTarget.src = "/unknown.png";
-                          }
-                        }}
-                        height="34px"
-                        width="34px"
-                        style={headerIconStyle}
-                      ></img>
-                      <img
-                        className="m-1"
-                        src={`/ProfileFactions/${factionName}.png`}
-                        height="34px"
-                        width="34px"
-                        style={headerIconStyle}
-                      ></img>
-                      <div className="pl-2 flex flex-col justify-center min-w-0">
-                        <Heading className="character-text" size="3" style={{ color: `${ClassColor.get(c.className)}` }}>
-                          {fullName} - {c.rulesetName}
-                        </Heading>
-                        <Heading size="2" className="guild-text">
-                          {c.guildName !== "" && (
-                            <Link to={`/guild/${c.region}/${encodeURIComponent(c.guildSlug)}`} className="hover:underline">
-                              {`<${c.guildName}>`}
-                            </Link>
-                          )}{" "}
-                        </Heading>
-                      </div>
-                    </div>
-                  </div>
-                  <HeaderStats level={c.level} />
-                </div>
+                <Nameplate
+                  name={`${fullName} - ${c.rulesetName}`}
+                  color={ClassColor.get(c.className)}
+                  guild={guildLink(c.region, c.guildSlug, c.guildName)}
+                  level={c.level}
+                  icons={headerIcons(c.className, c.specName, `${c.raceName}-m`, factionName)}
+                >
+                  <RefreshButton />
+                </Nameplate>
               </Card>
               <Card className="talent-row border-card">
                 {urlTab === "professions" ? <ForeverProfessions key={`${c.region}/${c.slug}`} /> : urlTab === "reputations" ? <ForeverReputations key={`${c.region}/${c.slug}`} /> : urlTab === "achievements" ? <ForeverAchievements key={`${c.region}/${c.slug}`} /> : urlTab === "collections" ? <ForeverCollections key={`${c.region}/${c.slug}`} /> : (
@@ -518,10 +440,6 @@ function ForeverCharacter() {
     gender = "-f";
   }
   const guildSlug = guildSlugOf(profile?.guild);
-  let renderClass = "character-render forever-character-render";
-  if (profile?.race?.name === "Tauren") {
-    renderClass = "character-render character-render-tauren forever-character-render";
-  }
 
   return (
     <div className="profile-page grid">
@@ -531,61 +449,18 @@ function ForeverCharacter() {
           <div className="page-container">
             <div className="center-column">
               <Card className="mb-3 header-card border-card">
-                {state === "loading" && (
-                  <div className="header-row flex items-center">
-                    <div className="header-main flex flex-row">
-                      <SkeletonIconCards />
-                      <div className="flex flex-col m-1 flex-1 min-w-0">
-                        <Skeleton height="15px" width="250px" maxWidth="100%"></Skeleton>
-                        <Skeleton className="mt-1.5" height="12px" width="125px" maxWidth="100%"></Skeleton>
-                      </div>
-                    </div>
-                  </div>
-                )}
+                {state === "loading" && <NameplateSkeleton />}
                 {state === "loaded" && profile && (
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                    {/* one row when it fits; when it doesn't, the level block wraps under the name. It sits right after the name, not at the card's far end */}
-                    <div className="flex-initial min-w-0">
-                      <div className="flex flex-row px[1px]">
-                        <img
-                          className="m-1"
-                          src={`/ProfileClassIcons/${className.toLowerCase().replace(" ", "")}.png`}
-                          height="34px"
-                          width="34px"
-                          style={headerIconStyle}
-                        ></img>
-                        <HeaderSpecIcon specName={page?.specName} className={className} />
-                        <img
-                          className="my-1"
-                          src={`/RaceIcons/${(profile.race?.name ?? "").toLowerCase().split(" ").join("")}${gender}.png`}
-                          height="34px"
-                          width="34px"
-                          style={headerIconStyle}
-                        ></img>
-                        <img
-                          className="m-1"
-                          src={`/ProfileFactions/${profile.faction?.name}.png`}
-                          height="34px"
-                          width="34px"
-                          style={headerIconStyle}
-                        ></img>
-                        <div className="pl-2 flex flex-col justify-center min-w-0">
-                          {/* the ruleset stands where retail and classic show the realm */}
-                          <Heading className="character-text" size="3" style={{ color: `${ClassColor.get(className)}` }}>
-                            {profile.name} {profile.surname} - {profile.ruleset?.name}
-                          </Heading>
-                          <Heading size="2" className="guild-text">
-                            {profile.guild?.name && guildSlug !== "" && (
-                              <Link to={`/guild/${region}/${encodeURIComponent(guildSlug)}`} className="hover:underline">
-                                {`<${profile.guild.name}>`}
-                              </Link>
-                            )}{" "}
-                          </Heading>
-                        </div>
-                      </div>
-                    </div>
-                    <HeaderStats level={profile.level} itemLevel={profile.equipped_item_level} />
-                  </div>
+                  <Nameplate
+                    name={`${profile.name} ${profile.surname} - ${profile.ruleset?.name}`}
+                    color={ClassColor.get(className)}
+                    guild={guildLink(region, guildSlug, profile.guild?.name)}
+                    level={profile.level}
+                    itemLevel={profile.equipped_item_level}
+                    icons={headerIcons(className, page?.specName, `${profile.race?.name ?? ""}${gender}`, profile.faction?.name)}
+                  >
+                    <RefreshButton />
+                  </Nameplate>
                 )}
               </Card>
               {tab === "professions" ? (
@@ -609,7 +484,8 @@ function ForeverCharacter() {
                   <ForeverCollections key={requestKey} />
                 </Card>
               ) : <>
-              <Card className="paperdoll-card overflow-visible border-card">
+              <Card className="paperdoll-card stage-card overflow-visible border-card">
+                {state === "loaded" && <ClassStage className={className} raceName={profile?.race?.name} render={render} />}
                 {/* while loading, the same layout the retail and classic profile shows */}
                 {state === "loading" && (
                   <div>
@@ -639,9 +515,7 @@ function ForeverCharacter() {
                         <SlotRow key={slot} slot={slot} right={false} equipment={equipment} />
                       ))}
                     </div>
-                    <div className="model3dx">
-                      {render && <img src={render} alt="" className={renderClass} />}
-                    </div>
+                    <div className="model3dx"></div>
                     <div className="paperdoll-column">
                       {rightSlots.map((slot) => (
                         <SlotRow key={slot} slot={slot} right={true} equipment={equipment} />

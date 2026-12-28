@@ -1,8 +1,9 @@
 import { FC, useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router";
 import "./profile-equipment.css";
-import { Button, Callout, Card, ChevronDownIcon, DropdownMenu, Flex, Heading, Skeleton } from "@radix-ui/themes";
+import { Button, Callout, Card, ChevronDownIcon, DropdownMenu, Flex, Skeleton } from "@radix-ui/themes";
 import TapPopover from "../../tap-popover/tap-popover";
+import AchievementLink from "../../achievement-link/achievement-link";
 import { customAchievementTiers, numberedIcon } from "../../../helpers/achievement-icons";
 import { Dragonblight } from "../../../clients/Dragonblight";
 import { RandEnchant } from "../../../helpers/randomEnchantHelper";
@@ -23,6 +24,10 @@ import { findSlotItem, getEmbellishments, slotName, stripWowMarkup } from "../..
 import LoadingSpinner from "../../loading-spinner/loading-spinner";
 import { useItemLevelMode } from "../../../helpers/itemLevelMode";
 import { secondaryStatsAttr } from "../../../helpers/wowhead-item-stats";
+import Nameplate, { NameplateSkeleton } from "../nameplate";
+import ClassStage from "../../class-stage/class-stage";
+import { plantModel } from "../../../helpers/plant-model";
+import { installViewerBlending } from "../../../helpers/viewer-blending";
 
 interface profileEquipmentProps {
   characterProfileSummary: Dragonblight.CharacterProfileSummary | undefined;
@@ -75,6 +80,15 @@ const slots: number[] = [
   17,
 ];
 let wow_model_viewer: WowModelViewer | undefined;
+//stops the platform following the current model's camera
+let stopPlanting: (() => void) | undefined;
+
+function destroyModel() {
+  stopPlanting?.();
+  stopPlanting = undefined;
+  wow_model_viewer?.destroy();
+  wow_model_viewer = undefined;
+}
 const default_icon_path: string = "/slot-icons/Ui-paperdoll-slot-";
 const defaultIcons: string[] = [
   default_icon_path + "", // ammo
@@ -186,7 +200,9 @@ function guildLink(guild: Dragonblight.GuildReference | null | undefined, region
 const ProfileEquipment: FC<profileEquipmentProps> = (props) => {
   const [loading, setLoading] = useState<boolean>(true);
   const [modelLoading, setModelLoading] = useState<boolean>(true);
+  const [modelFailed, setModelFailed] = useState<boolean>(false);
   const buildNumber = useRef(0);
+  const paperdollCard = useRef<HTMLDivElement>(null);
   const [tiers, setTiers] = useState<Dragonblight.TierAchievements[]>([]);
   const [ilvlMode] = useItemLevelMode();
 
@@ -203,6 +219,10 @@ const ProfileEquipment: FC<profileEquipmentProps> = (props) => {
         }, 300);
         m.setAnimation("DressingRoom");
         m.setDistance(zoom);
+        if (paperdollCard.current != null && m === wow_model_viewer) {
+          stopPlanting?.();
+          stopPlanting = plantModel(m, paperdollCard.current);
+        }
       } else {
         setAnimationAfterLoad(m, zoom);
       }
@@ -211,10 +231,8 @@ const ProfileEquipment: FC<profileEquipmentProps> = (props) => {
   function SetupModelViewer() {
     const build = ++buildNumber.current;
     setModelLoading(true);
-    if (wow_model_viewer != undefined) {
-      wow_model_viewer.destroy();
-      wow_model_viewer = undefined;
-    }
+    setModelFailed(false);
+    destroyModel();
     //The character's own appearance choices. Blizzard reports these with the same option and choice
     //ids the model viewer uses, so they can be handed straight over; a failure here is not worth
     //losing the model for, and the viewer falls back to a generic look for the race.
@@ -261,6 +279,7 @@ const ProfileEquipment: FC<profileEquipmentProps> = (props) => {
       if (model === null) {
         //a race the viewer cannot draw. Stopping here leaves the paperdoll in place instead of
         //loading whatever model that race's number happens to point at.
+        setModelFailed(true);
         setModelLoading(false);
         return;
       }
@@ -281,8 +300,14 @@ const ProfileEquipment: FC<profileEquipmentProps> = (props) => {
         type: modelingType.CHARACTER,
       };
 
+      //the viewer's canvas takes the card's shape
+      let aspect = 1.6;
+      if (paperdollCard.current != null) {
+        aspect = paperdollCard.current.clientWidth / paperdollCard.current.clientHeight;
+      }
+      installViewerBlending();
       //"classic" selects the MoP viewer options; anything else is retail
-      generateModels(2, `#model3d`, character, getFlavor() === "retail" ? "live" : "classic")
+      generateModels(aspect, `#model3d`, character, getFlavor() === "retail" ? "live" : "classic")
         .then((m) => {
           if (build !== buildNumber.current) {
             m.destroy();
@@ -295,6 +320,7 @@ const ProfileEquipment: FC<profileEquipmentProps> = (props) => {
           //a race the viewer has no data for would otherwise spin forever, hiding the paperdoll
           //behind a model that is never coming
           console.warn(`Model viewer unavailable for race ${race}:`, error);
+          setModelFailed(true);
           setModelLoading(false);
         });
     });
@@ -314,9 +340,10 @@ const ProfileEquipment: FC<profileEquipmentProps> = (props) => {
       if (props.showModelViewer) {
         SetupModelViewer();
       }
-      else if (wow_model_viewer != undefined) {
-        wow_model_viewer.destroy();
-        wow_model_viewer = undefined;
+      else {
+        //a model still on its way is dropped when it arrives
+        buildNumber.current++;
+        destroyModel();
       }
     }
   }, [props.showModelViewer, props.currTab, props.characterNotFound]);
@@ -374,10 +401,10 @@ const ProfileEquipment: FC<profileEquipmentProps> = (props) => {
   }, [region, server, characterName]);
   //only Gladiator and Rank 1 have custom icons
   const customAchievements = customAchievementTiers(tiers);
-  //the level takes the row's free space to sit at the right end; the developer badge already does when shown
-  let levelClass = "header-level ml-auto pl-4 pr-2";
-  if (isDeveloper) {
-    levelClass = "header-level pl-4 pr-2";
+  //the picture stands in when the viewer has no model for the character
+  let stageRender = props.characterImage;
+  if (props.showModelViewer && !modelFailed) {
+    stageRender = undefined;
   }
 
   return (
@@ -397,39 +424,19 @@ const ProfileEquipment: FC<profileEquipmentProps> = (props) => {
       )}
       <div className="center-column">
         <Card className={props.characterNotFound ? "mb-3 header-card" :"mb-3 header-card border-card"}>
-          {(loading || props.characterNotFound) && (
-            <div className="header-row flex items-center">
-              <div className="header-main flex flex-row">
-                {getSkeletonIconCards()}
-                <div className="flex flex-col m-1 flex-1 min-w-0">
-                  <Skeleton height="15px" width="250px" maxWidth="100%"></Skeleton>
-                  <Skeleton className='mt-1.5' height="12px" width="125px" maxWidth="100%"></Skeleton>
-                </div>
-              </div>
-            </div>
-          )}
-          {!loading && !props.characterNotFound && (
-            <div className="header-row flex items-center">
-              <div className="header-main"> {getCharacterHeader()} </div>
-              {customAchievements.length > 0 && (
-                <div className="header-achievements pl-4 flex items-center pr-1">
-                  {customAchievements.map(getAchievementIcon)}
-                </div>
-              )}
-              {isDeveloper && <div className="header-developer ml-auto flex items-center pr-1">{getDeveloperBadge()}</div>}
-              {/* last in the row, at the card's right end */}
-              {props.characterProfileSummary?.level != null && (
-                <Flex align="baseline" gap="2" className={levelClass}>
-                  <Heading size="1" color="gray" weight="regular">Level</Heading>
-                  <Heading size="3">{props.characterProfileSummary.level}</Heading>
-                </Flex>
-              )}
-            </div>
-          )}
+          {(loading || props.characterNotFound) && <NameplateSkeleton />}
+          {!loading && !props.characterNotFound && getNameplate()}
         </Card>
         {
           (props.currTab == "gear" || props?.currTab == undefined) && (
-            <Card className= {props.characterNotFound ? "paperdoll-card overflow-visible": "paperdoll-card overflow-visible border-card"}>
+            <Card ref={paperdollCard} className= {props.characterNotFound ? "paperdoll-card stage-card overflow-visible": "paperdoll-card stage-card overflow-visible border-card"}>
+              {!loading && !props.characterNotFound && (
+                <ClassStage
+                  className={props.characterProfileSummary?.character_class?.name}
+                  raceName={props.characterProfileSummary?.race?.name}
+                  render={stageRender}
+                />
+              )}
               {(loading || props.characterNotFound) && (
                 <div>
                   <Flex className="flex-row items-center">
@@ -460,18 +467,14 @@ const ProfileEquipment: FC<profileEquipmentProps> = (props) => {
                   <div
                     id="model3d"
                     className={
-                      modelLoading || !props.showModelViewer
+                      modelLoading || modelFailed || !props.showModelViewer
                         ? "invisible model3d"
                         : "model3d"
                     }
                   ></div>
                   <div className="paperdoll pt-2">
                     <div className="paperdoll-column"> {getSlotIcons(0, 9)} </div>
-                    <div id="model3d" className="model3dx">
-                      {!props.showModelViewer && props.characterImage && (
-                        <img src={props.characterImage} alt="" className={characterRenderClass()} />
-                      )}
-                    </div>
+                    <div className="model3dx"></div>
                     <div className="paperdoll-column"> {getSlotIcons(9, 19)} </div>
                   </div>
                 </div>
@@ -531,13 +534,13 @@ const ProfileEquipment: FC<profileEquipmentProps> = (props) => {
       </div >
     </div >
   );
-  //Tauren have the largest models, which run off the card at the size other races are drawn
-  function characterRenderClass(): string {
-    const race = props.characterProfileSummary?.race?.name;
-    if (race === "Tauren" || race === "Highmountain Tauren") {
-      return "character-render character-render-tauren";
+  //retail doesn't say which item an enchant came from, so there is nothing to link to
+  function enchantUrl(slot: number): string | undefined {
+    const sourceItem = getEnchant(slot)?.source_item?.id;
+    if (sourceItem == null) {
+      return undefined;
     }
-    return "character-render";
+    return wowheadUrl(`item=${sourceItem}`);
   }
 
   function getSlotSkeleton(skip: number, end: number) {
@@ -548,7 +551,7 @@ const ProfileEquipment: FC<profileEquipmentProps> = (props) => {
       //and pulls element 15 out, allowing the user to see the unique gear id of slot_id 15.
       <div
         className={
-          i + skip > 9 ? "right-itemslot-row itemSlotRow" : "itemSlotRow"
+          i + skip > 8 ? "right-itemslot-row itemSlotRow" : "itemSlotRow"
         }
         key={s}
       >
@@ -594,90 +597,70 @@ const ProfileEquipment: FC<profileEquipmentProps> = (props) => {
     ));
   }
 
-  function getCharacterHeader() {
+  function getNameplate() {
+    const summary = props.characterProfileSummary;
+    const className = summary?.character_class?.name?.toLowerCase();
+    let specIcon = "/unknown.png";
+    if (props.specName) {
+      specIcon = `/Specs/${props.specName.toLowerCase()}_${className}.png`;
+    }
+    let gender = "m";
+    if (summary?.gender?.name == "Female") {
+      gender = "f";
+    }
     return (
-      <div className="flex flex-row px[1px]">
-        <img
-          className="m-1"
-          src={`/ProfileClassIcons/${props.characterProfileSummary?.character_class?.name
-            ?.toLowerCase()
-            .replace(" ", "")}.png`}
-          height="34px"
-          width="34px"
-          style={{ maxHeight: "34px", maxWidth: "34px" }}
-        ></img>
-        <img
-          className="my-1"
-          src={props.specName == "" || props.specName == undefined ? `/unknown.png` : `/Specs/${props.specName
-            ?.toLowerCase()}_${props.characterProfileSummary?.character_class?.name
-              ?.toLowerCase()}.png`}
-          height="34px"
-          width="34px"
-          style={{ maxHeight: "34px", maxWidth: "34px" }}
-        ></img>
-        <img
-          className="my-1 ml-1"
-          src={`/RaceIcons/${props.characterProfileSummary?.race?.name
-            ?.toLowerCase()
-            .replace(" ", "")}${props.characterProfileSummary?.gender?.name == "Female"
-              ? "-f"
-              : "-m"
-            }.png`}
-          height="34px"
-          width="34px"
-          style={{ maxHeight: "34px", maxWidth: "34px" }}
-        ></img>
-        <img
-          className="m-1"
-          src={`/ProfileFactions/${props.characterProfileSummary?.faction?.name}.png`}
-          height="34px"
-          width="34px"
-          style={{ maxHeight: "34px", maxWidth: "34px" }}
-        ></img>
-        <div className="pl-2 flex flex-col justify-center min-w-0">
-          <Heading
-            className="character-text"
-            size="3"
-            style={{
-              color: `${ClassColor.get(
-                props.characterProfileSummary?.character_class?.name ?? ""
-              )}`,
-            }}
-          >
-            <span className="hide-">
-              {getTitledName() +
-                " - " +
-                getRealmName()}{" "}
-            </span>
-            {props.previousNames && props.previousNames.length > 0 && (
-              <DropdownMenu.Root modal={false}>
-                <DropdownMenu.Trigger>
-                  <Button variant="ghost" size="1" color="gray" className="former-names-trigger">
-                    <ChevronDownIcon className="former-names-chevron" />
-                  </Button>
-                </DropdownMenu.Trigger>
-                <DropdownMenu.Content size="1">
-                  <DropdownMenu.Label>Previously known as</DropdownMenu.Label>
-                  {props.previousNames.map((p) => (
-                    <DropdownMenu.Item key={p.name + p.realm}>
-                      {p.realm === props.characterProfileSummary?.realm?.slug
-                        ? p.name
-                        : p.name + " - " + realmDisplayName(p.realm)}
-                      <span className="former-name-date">
-                        {new Date(p.changed_at).toLocaleDateString()}
-                      </span>
-                    </DropdownMenu.Item>
-                  ))}
-                </DropdownMenu.Content>
-              </DropdownMenu.Root>
-            )}
-          </Heading>
-          <Heading size="2" className="guild-text">
-            {guildLink(props.characterProfileSummary?.guild, region)}{" "}
-          </Heading>
-        </div>
-        <div className="flex-1"></div>
-      </div>
+      <Nameplate
+        name={getTitledName() + " - " + getRealmName()}
+        afterName={getFormerNames()}
+        color={ClassColor.get(summary?.character_class?.name ?? "")}
+        guild={guildLink(summary?.guild, region)}
+        level={summary?.level}
+        icons={[
+          `/ProfileClassIcons/${className?.replace(" ", "")}.png`,
+          specIcon,
+          `/RaceIcons/${summary?.race?.name?.toLowerCase().replace(" ", "")}-${gender}.png`,
+          `/ProfileFactions/${summary?.faction?.name}.png`,
+        ]}
+      >
+        {customAchievements.length > 0 && (
+          <div className="header-achievements flex items-center">
+            {customAchievements.map(getAchievementIcon)}
+          </div>
+        )}
+        {isDeveloper && getDeveloperBadge()}
+      </Nameplate>
+    );
+  }
+
+  function getFormerNames() {
+    if (!props.previousNames || props.previousNames.length === 0) {
+      return null;
+    }
+    return (
+      <DropdownMenu.Root modal={false}>
+        <DropdownMenu.Trigger>
+          <Button variant="ghost" size="1" color="gray" className="former-names-trigger" aria-label="Former names">
+            <ChevronDownIcon className="former-names-chevron" />
+          </Button>
+        </DropdownMenu.Trigger>
+        <DropdownMenu.Content size="1">
+          <DropdownMenu.Label>Previously known as</DropdownMenu.Label>
+          {props.previousNames.map((p) => {
+            let formerName = p.name + " - " + realmDisplayName(p.realm);
+            if (p.realm === props.characterProfileSummary?.realm?.slug) {
+              formerName = p.name ?? "";
+            }
+            return (
+              <DropdownMenu.Item key={p.name + p.realm}>
+                {formerName}
+                <span className="former-name-date">
+                  {new Date(p.changed_at).toLocaleDateString()}
+                </span>
+              </DropdownMenu.Item>
+            );
+          })}
+        </DropdownMenu.Content>
+      </DropdownMenu.Root>
     );
   }
 
@@ -749,8 +732,7 @@ const ProfileEquipment: FC<profileEquipmentProps> = (props) => {
                     ? "align-right-name item-enchant"
                     : "item-enchant"
                 }
-                href={wowheadUrl(`item=${getEnchant(s)?.source_item?.id
-                  }`)}
+                href={enchantUrl(s)}
               >
                 <div className="green_text">
                   {" "}
@@ -1002,13 +984,6 @@ const ProfileEquipment: FC<profileEquipmentProps> = (props) => {
     return 0;
   }
 
-  function getSkeleton(i: number) {
-    return (
-      <Skeleton key={"SkeletonRating" + i}>
-        <Card className={"w-[34px] h-[34px] m-1"}></Card>
-      </Skeleton>
-    );
-  }
   //pushes the correct achievement icon onto the page; it opens on hover, or on tap on a phone
   function getAchievementIcon(a: Dragonblight.TierAchievements) {
     return (
@@ -1034,7 +1009,7 @@ const ProfileEquipment: FC<profileEquipmentProps> = (props) => {
         }
       >
         {a.achievements?.map((x) => (
-          <div key={x.id}>{x.name}</div>
+          <AchievementLink key={x.id} id={x.id}>{x.name}</AchievementLink>
         ))}
       </TapPopover>
     );
@@ -1059,14 +1034,6 @@ const ProfileEquipment: FC<profileEquipmentProps> = (props) => {
         Developer of Dragonblight
       </TapPopover>
     );
-  }
-
-  function getSkeletonIconCards() {
-    const SkeletonIconCards = [];
-    for (let i = 0; i < 4; i++) {
-      SkeletonIconCards.push(getSkeleton(i));
-    }
-    return <div className="flex flex-row shrink-0">{SkeletonIconCards}</div>;
   }
 };
 export default ProfileEquipment;

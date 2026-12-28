@@ -131,7 +131,7 @@ const ProfileRating: FC<ProfileRatingProps> = ({ characterNotFound, characterCla
       BracketStatistics?.rating ?? 0,
       BracketStatistics?.specialization?.id) +
       " " +
-      "rating-value font-bold text-3xl flex justify-center text-shadow-md text-shadow-black";
+      "rating-value font-display font-bold text-3xl flex justify-center text-shadow-md text-shadow-black";
     let ratingText = "0";
     if (BracketStatistics?.rating) {
       ratingText = String(BracketStatistics.rating);
@@ -209,7 +209,7 @@ const ProfileRating: FC<ProfileRatingProps> = ({ characterNotFound, characterCla
               />
             )}
             {highestFor(BracketStatistics, index) > 0 && (
-              <span className="text-xs text-center text-gray-400 mt-1">
+              <span className="text-xs max-[800px]:text-[11px] text-center text-gray-400 mt-1">
                 Highest Rating: {highestFor(BracketStatistics, index)}
               </span>
             )}

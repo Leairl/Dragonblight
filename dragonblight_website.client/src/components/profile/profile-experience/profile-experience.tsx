@@ -5,6 +5,7 @@ import { useParams } from "react-router";
 import * as Accordion from "@radix-ui/react-accordion";
 import { Card, Heading, Skeleton } from "@radix-ui/themes";
 import { ChevronDownIcon } from "@radix-ui/react-icons";
+import AchievementLink from "../../achievement-link/achievement-link";
 import { seasonalIcon } from "../../../helpers/seasonal-icons";
 import { TitleColors } from "../../../helpers/ratingTierHelper";
 
@@ -85,8 +86,7 @@ const ProfileExperience: FC<ProfileExperienceProps> = ({ characterNotFound }) =>
                 const seasonalTitle = s.name?.split(":")[0];
                 const icon = seasonalIcon(s);
                 return (
-                  <div key={s.id}>
-
+                  <AchievementLink key={s.id} id={s.id} className="experience-row">
                     <div className="experience-season text-shadow-md text-shadow-black">
                       {s.season}
                     </div>
@@ -104,7 +104,7 @@ const ProfileExperience: FC<ProfileExperienceProps> = ({ characterNotFound }) =>
                         {seasonalTitle}
                       </div>
                     </div>
-                  </div>
+                  </AchievementLink>
                 );
               })}
             </Accordion.Content>

@@ -49,6 +49,12 @@ partial class WarcraftRedisProxy
         return false;
     }
 
+    //classic RBG's title, "[DNT] Hero of the Faction - Season 14". It isn't estimated, only its published cutoff is kept
+    private static bool IsClassicHeroTitle(PvpSeasonReward reward, GameFlavor flavor)
+        => flavor == GameFlavor.MistsClassic
+            && reward.Bracket?.Type == "BATTLEGROUNDS"
+            && (reward.Achievement?.Name ?? "").Contains("Hero of the ");
+
     //the ladder a reward is earned on: 3v3, rbg, or the spec's own Shuffle or Blitz ladder
     public async Task<string> RewardLadder(string bracketType, string region, int? specId, GameFlavor flavor)
     {
@@ -178,8 +184,6 @@ partial class WarcraftRedisProxy
     // shows 300 syncs on the timeline graph at a maximum and expires after 30 days.
     private async Task AddEstimateHistory(EstimatedCutoff estimate, string region, GameFlavor flavor)
     {
-        var db = redis.GetDatabase();
-        var key = HistoryKey(estimate.Bracket, estimate.AchievementId, region, flavor);
         var point = new EstimateHistoryPoint
         {
             Time = DateTimeOffset.UtcNow,
@@ -189,9 +193,51 @@ partial class WarcraftRedisProxy
             Spots = estimate.Spots,
             AltsInside = estimate.AltsInside
         };
+        await AddHistoryPoint(HistoryKey(estimate.Bracket, estimate.AchievementId, region, flavor), point);
+    }
+
+    private async Task AddHistoryPoint(string key, EstimateHistoryPoint point)
+    {
+        var db = redis.GetDatabase();
         await db.ListRightPushAsync(key, JsonSerializer.Serialize(point));
         await db.ListTrimAsync(key, -300, -1);
         await db.KeyExpireAsync(key, TimeSpan.FromDays(30));
+    }
+
+    private async Task<List<EstimateHistoryPoint>> ReadHistory(string key)
+    {
+        var history = new List<EstimateHistoryPoint>();
+        foreach (var point in await redis.GetDatabase().ListRangeAsync(key))
+        {
+            var parsed = JsonSerializer.Deserialize<EstimateHistoryPoint>(point.ToString());
+            if (parsed != null)
+            {
+                history.Add(parsed);
+            }
+        }
+        return history;
+    }
+
+    //how far a title's published cutoff moved in the past day, or null when that isn't known
+    public async Task<int?> GetCutoffChange(PvpSeasonReward reward, string region, GameFlavor flavor)
+    {
+        if (!IsEstimatedTitle(reward, flavor) && !IsClassicHeroTitle(reward, flavor))
+        {
+            return null;
+        }
+        var recorded = reward;
+        if (reward.Bracket.Type == "BLITZ")
+        {
+            //only the first faction's title is recorded, so the other one reads that history
+            var rewards = await GetPvPRewards(region, flavor);
+            recorded = rewards?.Rewards?.FirstOrDefault(r => IsEstimatedTitle(r, flavor)
+                && r.Bracket.Type == "BLITZ"
+                && r.Specialization?.Id == reward.Specialization?.Id
+                && r.RatingCutoff == reward.RatingCutoff) ?? reward;
+        }
+        var ladder = await RewardLadder(reward.Bracket.Type, region, reward.Specialization?.Id, flavor);
+        var history = await ReadHistory(HistoryKey(ladder, recorded.Achievement?.Id ?? 0, region, flavor));
+        return CutoffHistory.ChangeOverDay(reward.RatingCutoff, history, DateTimeOffset.UtcNow);
     }
 
     //historykey holds data for each sync and each point is the data from that bracket at a specific timestamp
@@ -207,16 +253,7 @@ partial class WarcraftRedisProxy
     {
         var detail = new EstimateDetail();
         detail.Estimate = await GetRedisData<EstimatedCutoff>(EstimateKey(bracket, achievementId, region, flavor));
-        var db = redis.GetDatabase();
-        var points = await db.ListRangeAsync(HistoryKey(bracket, achievementId, region, flavor));
-        foreach (var point in points)
-        {
-            var parsed = JsonSerializer.Deserialize<EstimateHistoryPoint>(point.ToString());
-            if (parsed != null)
-            {
-                detail.History.Add(parsed);
-            }
-        }
+        detail.History = await ReadHistory(HistoryKey(bracket, achievementId, region, flavor));
         if (detail.Estimate != null)
         {
             var leaderboard = await GetLeaderboard(region, bracket, flavor);
@@ -281,13 +318,20 @@ partial class WarcraftRedisProxy
         foreach (var reward in rewards?.Rewards ?? [])
         {
             // only titles we want
-            if (!IsEstimatedTitle(reward, flavor))
+            var isHero = IsClassicHeroTitle(reward, flavor);
+            if (!isHero && !IsEstimatedTitle(reward, flavor))
             {
                 continue;
             }
             // makes sure we are only doing the estimate for that bracket
             if (await RewardLadder(reward.Bracket.Type, region, reward.Specialization?.Id, flavor) != bracket)
             {
+                continue;
+            }
+            if (isHero)
+            {
+                await AddHistoryPoint(HistoryKey(bracket, reward.Achievement?.Id ?? 0, region, flavor),
+                    new EstimateHistoryPoint { Time = DateTimeOffset.UtcNow, RatingCutoff = reward.RatingCutoff });
                 continue;
             }
             //blitz has two cutoffs for each faction, so we only do one estimate

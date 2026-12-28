@@ -68,18 +68,18 @@ const MetaCard: React.FC<{ team: SpecProfile[]; flavor: GameFlavor; winRates?: D
         <p className="mb-2 text-xs text-gray-400">
           {windowText} Each team game counts once per player. Win rates feed the score's live data, pulled toward 50% when there are few games; tuning doesn't change it yet.
         </p>
-        <table className="w-full table-fixed text-left text-sm">
+        <table className="w-full table-fixed text-left text-sm tabular-nums">
           <thead className="text-gray-300">
             <tr className="border-b border-black">
-              <th className="w-[34%] py-2 font-semibold">Spec</th>
-              <th className="w-[28%] py-2 font-semibold">Recent win rate</th>
+              <th className="w-[37%] py-2 font-semibold">Spec</th>
+              <th className="w-[27%] py-2 font-semibold">Recent win rate</th>
               <th className="py-2 font-semibold">Latest tuning</th>
             </tr>
           </thead>
           <tbody>
             {props.team.map((spec, slot) => (
               <tr key={slot} className="border-b border-black/40 align-top">
-                <td className="py-2 pr-2 font-semibold" style={{ color: ClassColor.get(spec.className) }}>{spec.specName} {spec.className}</td>
+                <td className="py-2 pr-1 font-semibold" style={{ color: ClassColor.get(spec.className) }}>{spec.specName} {spec.className}</td>
                 <td className="py-2 pr-2 text-gray-300">{winRateCell(spec)}</td>
                 <td className="py-2 text-gray-300">{tuningCell(spec)}</td>
               </tr>

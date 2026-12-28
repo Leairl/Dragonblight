@@ -27,7 +27,7 @@ function SummaryTile({ label, collected, total }: { label: string; collected: nu
   return (
     <div className="forever-collection-tile">
       <Text as="div" size="1" color="gray">{label}</Text>
-      <Text as="div" size="5" weight="bold">
+      <Text as="div" size="5" weight="bold" className="font-display">
         {collected.toLocaleString()}
         {progress && <Text size="2" weight="regular" color="gray"> / {progress.max.toLocaleString()}</Text>}
       </Text>

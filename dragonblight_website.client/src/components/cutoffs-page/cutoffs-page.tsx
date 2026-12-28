@@ -59,7 +59,7 @@ function CutoffsSkeleton() {
       {[0, 1, 2].map((section) => (
         <section key={section} className="w-full mb-6">
           <Heading size="4" className="mb-2"><Skeleton>Rated Battlegrounds</Skeleton></Heading>
-          <Table.Root variant="surface" size="1" className="cutoff-bracket-table">
+          <Table.Root variant="surface" size="1" className="cutoff-bracket-table tabular-nums">
             <Table.Header>
               <Table.Row>
                 <Table.ColumnHeaderCell>Title</Table.ColumnHeaderCell>
@@ -216,7 +216,7 @@ const CutoffsPage: FC = () => {
       {!loading && [...tables].filter(([type]) => !soloTypes.includes(type)).sort(([a], [b]) => bracketPosition(a) - bracketPosition(b)).map(([type, rows]) => (
         <section key={type} className="w-full mb-6">
           <Heading size="4" className="mb-2">{bracketNames[type] ?? type}</Heading>
-          <Table.Root variant="surface" size="1" className="cutoff-bracket-table">
+          <Table.Root variant="surface" size="1" className="cutoff-bracket-table tabular-nums">
             <Table.Header>
               <Table.Row>
                 <Table.ColumnHeaderCell>Title</Table.ColumnHeaderCell>
@@ -258,7 +258,7 @@ const CutoffsPage: FC = () => {
             )}
           </div>
           <ClassFilter region={region} showSpecs={false} onChange={(classes) => setSelectedClasses(classes)} />
-          <Table.Root variant="surface" size="1" className="cutoff-spec-table" style={{ borderColor: specTableBorder }}>
+          <Table.Root variant="surface" size="1" className="cutoff-spec-table tabular-nums" style={{ borderColor: specTableBorder }}>
             <Table.Header>
               <Table.Row>
                 <Table.ColumnHeaderCell>Spec</Table.ColumnHeaderCell>

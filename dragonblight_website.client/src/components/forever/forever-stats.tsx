@@ -335,14 +335,14 @@ function ForeverStats() {
 
             <div className="grid grid-cols-3 gap-2 max-[700px]:grid-cols-1">
               <SummaryTile label="Characters sampled">
-                <Text size="5" weight="bold">{charactersText}</Text>
+                <Text size="5" weight="bold" className="font-display">{charactersText}</Text>
               </SummaryTile>
               <SummaryTile label="Guilds scanned">
-                <Text size="5" weight="bold">{guildsText}</Text>
+                <Text size="5" weight="bold" className="font-display">{guildsText}</Text>
               </SummaryTile>
               <SummaryTile label="Specs resolved">
                 <Flex align="baseline" gap="2">
-                  <Text size="5" weight="bold">{specsPercentText}</Text>
+                  <Text size="5" weight="bold" className="font-display">{specsPercentText}</Text>
                   {specsPendingText !== "" && <Text size="1" color="gray">{specsPendingText}</Text>}
                 </Flex>
                 <div className="mt-1 h-0.5 w-full rounded-full bg-gray-800 overflow-hidden">
@@ -391,7 +391,7 @@ function ForeverStats() {
         <Card className="[--card-background-color:#292c31]">
           <Flex direction="column" gap="2" className="p-1">
             <Heading size="4">Horde and Alliance by ruleset</Heading>
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto tabular-nums">
               <Table.Root size="1">
                 <Table.Header>
                   <Table.Row>
