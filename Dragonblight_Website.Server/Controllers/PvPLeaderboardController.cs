@@ -105,65 +105,8 @@ namespace Dragonblight_Website.Server.Controllers
                 {
                     return Ok(cached);
                 }
-                var pvpRewards = await _warcraftCachedData.GetPvPRewards(region, flavor);
-                if (pvpRewards?.Rewards == null || !pvpRewards.Rewards.Any())
-                {
-                    //not cached: an empty answer is usually Blizzard failing, and the next request should ask again
-                    return Ok(new List<PvpSeasonRewardWithRank>());
-                }
-                var rewards = pvpRewards.Rewards;
-                var ranks = new int[rewards.Length];
-                var complete = true;
-                //Retail has a reward per Shuffle and Blitz spec (two per spec for Blitz), so this is 80+ ladders.
-                //Each ladder is read once for all of its rewards, and one at a time, so only one is held in memory.
-                var byLadder = new Dictionary<string, List<int>>();
-                for (var i = 0; i < rewards.Length; i++)
-                {
-                    var ladder = await _warcraftCachedData.RewardLadder(rewards[i].Bracket.Type, region, rewards[i].Specialization?.Id, flavor);
-                    if (!byLadder.TryGetValue(ladder, out var indexes))
-                    {
-                        byLadder[ladder] = indexes = [];
-                    }
-                    indexes.Add(i);
-                }
-                foreach (var (ladder, indexes) in byLadder)
-                {
-                    try
-                    {
-                        var entries = (await _warcraftCachedData.GetLeaderboard(region, ladder, flavor))?.Entries;
-                        if (entries == null)
-                        {
-                            complete = false;
-                            continue;
-                        }
-                        foreach (var i in indexes)
-                        {
-                            //the rank of the last player at or above the cutoff; 0 when nobody has reached it
-                            ranks[i] = entries.LastOrDefault(p => p.Rating >= rewards[i].RatingCutoff)?.Rank ?? 0;
-                        }
-                    }
-                    catch (Exception ex)
-                    {
-                        _logger.LogError(ex, "An error occurred while fetching the rank from cutoffs for " + ladder);
-                        complete = false;
-                    }
-                }
-                var result = rewards.Select((r, i) => new PvpSeasonRewardWithRank
-                {
-                    Bracket = r.Bracket,
-                    Achievement = r.Achievement,
-                    RatingCutoff = r.RatingCutoff,
-                    Faction = r.Faction,
-                    Specialization = r.Specialization,
-                    rank = ranks[i]
-                }).ToList();
-                //a ladder that failed to load would show rank 0 until the next sync, so a partial answer is not kept.
-                //The expiry is only a backstop in case a sync dies before clearing it.
-                if (complete)
-                {
-                    await _warcraftCachedData.SaveToRedis(key, result, TimeSpan.FromHours(6));
-                }
-                return Ok(result);
+                //the home page asks for this on every visit, so visitors arriving while it's worked out share one answer
+                return Ok(await WarcraftRedisProxy.FetchOnce(key, () => BuildRewardRanks(key, region, flavor)));
             }
             catch (Exception ex)
             {
@@ -171,12 +114,98 @@ namespace Dragonblight_Website.Server.Controllers
                 return StatusCode(500, "An error occurred while processing your request.");
             }
         }
+
+        private async Task<List<PvpSeasonRewardWithRank>> BuildRewardRanks(string key, string region, GameFlavor flavor)
+        {
+            var pvpRewards = await _warcraftCachedData.GetPvPRewards(region, flavor);
+            if (pvpRewards?.Rewards == null || !pvpRewards.Rewards.Any())
+            {
+                //not cached: an empty answer is usually Blizzard failing, and the next request should ask again
+                return [];
+            }
+            var rewards = pvpRewards.Rewards;
+            var ranks = new int[rewards.Length];
+            var complete = true;
+            //Retail has a reward per Shuffle and Blitz spec (two per spec for Blitz), so this is 80+ ladders.
+            //Each ladder is read once for all of its rewards, and one at a time, so only one is held in memory.
+            var byLadder = new Dictionary<string, List<int>>();
+            for (var i = 0; i < rewards.Length; i++)
+            {
+                var ladder = await _warcraftCachedData.RewardLadder(rewards[i].Bracket.Type, region, rewards[i].Specialization?.Id, flavor);
+                if (!byLadder.TryGetValue(ladder, out var indexes))
+                {
+                    byLadder[ladder] = indexes = [];
+                }
+                indexes.Add(i);
+            }
+            foreach (var (ladder, indexes) in byLadder)
+            {
+                try
+                {
+                    var entries = (await _warcraftCachedData.GetLeaderboard(region, ladder, flavor))?.Entries;
+                    if (entries == null)
+                    {
+                        complete = false;
+                        continue;
+                    }
+                    foreach (var i in indexes)
+                    {
+                        //the rank of the last player at or above the cutoff; 0 when nobody has reached it
+                        ranks[i] = entries.LastOrDefault(p => p.Rating >= rewards[i].RatingCutoff)?.Rank ?? 0;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex, "An error occurred while fetching the rank from cutoffs for " + ladder);
+                    complete = false;
+                }
+            }
+            var changes = new int?[rewards.Length];
+            //how long the answer is kept if no sync clears it first. A pass over every ladder can take hours,
+            //and the change over the past day would drift if it were kept much longer than this.
+            var expiry = TimeSpan.FromHours(2);
+            for (var i = 0; i < rewards.Length; i++)
+            {
+                try
+                {
+                    //null without reading Redis for titles that have no recorded history
+                    changes[i] = await _warcraftCachedData.GetCutoffChange(rewards[i], region, flavor);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex, "An error occurred while fetching the cutoff change for " + rewards[i].Achievement?.Name);
+                    //tried again soon, but not on every request: working out the ranks reads every ladder
+                    expiry = TimeSpan.FromMinutes(5);
+                }
+            }
+            var result = rewards.Select((r, i) => new PvpSeasonRewardWithRank
+            {
+                Bracket = r.Bracket,
+                Achievement = r.Achievement,
+                RatingCutoff = r.RatingCutoff,
+                Faction = r.Faction,
+                Specialization = r.Specialization,
+                rank = ranks[i],
+                CutoffChange = changes[i]
+            }).ToList();
+            //a ladder that failed to load shows rank 0, so that answer is only kept long enough to spare
+            //every visitor from reading all the ladders again
+            if (!complete)
+            {
+                expiry = TimeSpan.FromMinutes(1);
+            }
+            await _warcraftCachedData.SaveToRedis(key, result, expiry);
+            return result;
+        }
         // generates an instance to compare data with (using record) as opposed to checking the instance of that class
         public record PvpSeasonRewardWithRank : PvpSeasonReward
 
         {
             [JsonPropertyName("rank")]
             public int rank { get; set; }
+            //how far the cutoff moved over the past day, null when that isn't known
+            [JsonPropertyName("cutoff_change")]
+            public int? CutoffChange { get; set; }
         }
 
         [HttpGet("GetEstimatedCutoffs")]

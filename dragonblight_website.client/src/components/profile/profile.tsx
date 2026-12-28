@@ -147,7 +147,7 @@ const Profile: FC = () => {
     // uses loading useState in profile.tsx, but is affected by useEffect in child profile components to allow change in display.
     <div className={characterNotFound ? "profile-page not-found grid" : "profile-page grid"}>
       <div className="button-row">
-        <Text as="label" size="2">
+        <Text as="div" size="2">
           <Flex className='button-row' gap="2">
             {/* when setShowModelViewer changes, calls useEffect to use the correct ShowModelViewer on cookies*/}
             <div className={loading ? "div-disabled" : ""}>
@@ -191,31 +191,33 @@ const Profile: FC = () => {
               </SegmentedControl.Root>
             </div>
             <div className='flex grow'></div>
-            <div className="self-center"><ItemLevelToggle /></div>
-            {refreshMessage && <span className="self-center text-sm text-red-300">{refreshMessage}</span>}
-            <Button className="self-center" variant="soft" color="gray" size="1"
-              disabled={loading || characterNotFound}
-              onClick={() => navigate(`/compare/${region}/${server}/${characterName}`)}>
-              <ColumnsIcon /> Compare
-            </Button>
-            <Button className="self-center" variant="soft" color="gray" size="1"
-              disabled={refreshing || loading} onClick={RefreshCharacter}>
-              <ReloadIcon className={refreshing ? "animate-spin" : ""} /> Refresh
-            </Button>
-            {!isMobile && (
-              <div className='self-center'>
-                <Switch className='self-center'
-                  onCheckedChange={(checked) => {
-                    setShowModelViewer(checked);
-                  }}
-                  color="gray"
-                  size="1"
-                  radius="large"
-                  checked={showModelViewer}
-                />
-                <span className="w-[160px] self-center"> Character Model Viewer </span>
-              </div>
-            )}
+            <div className="profile-tools flex flex-wrap items-center gap-x-4 gap-y-1">
+              <ItemLevelToggle />
+              {refreshMessage && <span className="self-center text-sm text-red-300">{refreshMessage}</span>}
+              <Button className="self-center" variant="soft" color="gray" size="1"
+                disabled={loading || characterNotFound}
+                onClick={() => navigate(`/compare/${region}/${server}/${characterName}`)}>
+                <ColumnsIcon /> Compare
+              </Button>
+              <Button className="self-center" variant="soft" color="gray" size="1"
+                disabled={refreshing || loading} onClick={RefreshCharacter}>
+                <ReloadIcon className={refreshing ? "animate-spin" : ""} /> Refresh
+              </Button>
+              {!isMobile && (
+                <label className="flex items-center gap-2 self-center cursor-pointer">
+                  <Switch
+                    onCheckedChange={(checked) => {
+                      setShowModelViewer(checked);
+                    }}
+                    color="jade"
+                    size="2"
+                    radius="full"
+                    checked={showModelViewer}
+                  />
+                  Character Model Viewer
+                </label>
+              )}
+            </div>
           </Flex>
 
         </Text>

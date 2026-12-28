@@ -40,6 +40,11 @@ Check((await controller.Post("us", 1)) is NotFoundResult, "Reject non-Blizzard a
 Check((await controller.Post("us", 2)) is OkObjectResult, "Render a Blizzard post for the current flavor");
 controller.HttpContext.Request.Headers[GameFlavorRequest.HeaderName] = "retail";
 Check((await controller.Post("us", 2)) is NotFoundResult, "Reject post detail from the other flavor");
+var avatar = typeof(BlueTrackerController).GetMethod("Avatar", BindingFlags.NonPublic | BindingFlags.Static)!;
+string Avatar(string json) => (string)avatar.Invoke(null, [JsonSerializer.Deserialize<JsonElement>(json), "eu"])!;
+Check(Avatar("""{"avatar_template":"/en/wow/user_avatar/x/{size}/1_2.png"}""") == "https://eu.forums.blizzard.com/en/wow/user_avatar/x/144/1_2.png", "Forum paths must become full picture URLs");
+Check(Avatar("""{"avatar_template":"//cdn.example/{size}.png"}""") == "https://cdn.example/144.png", "Protocol-relative pictures must keep their host");
+Check(Avatar("{}") == "" && Avatar("""{"avatar_template":"javascript:alert(1)"}""") == "", "Missing or unsafe pictures must be empty");
 var count = factory.Paths.Count;
 await controller.Post("us", 2);
 Check(factory.Paths.Count == count, "Repeated requests must use cached upstream responses");

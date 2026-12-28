@@ -114,6 +114,7 @@ public interface IWarcraftRedisProxy
     Task<string> RewardLadder(string bracketType, string region, int? specId, GameFlavor flavor);
     Task UpdateEstimatedCutoffs(string bracket, string region, PvpLeaderboardEntry[] ladder, GameFlavor flavor);
     Task<List<EstimatedCutoff>> GetEstimatedCutoffs(string region, GameFlavor flavor);
+    Task<int?> GetCutoffChange(PvpSeasonReward reward, string region, GameFlavor flavor);
     Task<EstimateDetail> GetEstimateDetail(string bracket, int achievementId, string region, GameFlavor flavor);
 
 }

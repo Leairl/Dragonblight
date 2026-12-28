@@ -226,7 +226,7 @@ export default function LfgBoard({ catalog, me, onChange }: {
 
       {/* posting without leaving the board; on narrower screens it's on My LFG */}
       {canPost && me && (
-        <aside className="hidden xl:block sticky top-4">
+        <aside className="hidden xl:block sticky top-[72px]">
           <NewPosting characters={postCharacters} catalog={catalog} onChange={onChange} compact />
         </aside>
       )}

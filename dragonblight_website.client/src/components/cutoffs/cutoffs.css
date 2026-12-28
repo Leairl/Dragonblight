@@ -72,7 +72,7 @@
 
 .cutoff-tier,
 .cutoff-rating {
-  font-family: "Poppins", sans-serif;
+  font-family: var(--font-display);
   font-style: italic;
   font-weight: 800;
   
@@ -98,7 +98,7 @@
   align-items: baseline;
 }
 .cutoff-label {
-  font-family: "Inter", sans-serif;
+  font-family: var(--font-display);
   font-weight: 600;
   font-size: 10px;
   letter-spacing: 0.14em;
@@ -106,7 +106,8 @@
   color: var(--cutoff-label);
 }
 .cutoff-top {
-  font-family: "Inter", sans-serif;
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
   font-weight: 600;
   font-size: 12px;
   color: var(--cutoff-muted);
@@ -115,7 +116,7 @@
 /* graph button on the card and Close in the popup */
 .cutoff-estimate-button {
   align-self: flex-start;
-  font-family: "Inter", sans-serif;
+  font-family: var(--font-display);
   font-weight: 600;
   font-size: 11px;
   letter-spacing: 0.08em;
@@ -144,6 +145,7 @@
 
 .estimate-chart {
   margin: 16px 0;
+  font-variant-numeric: tabular-nums;
 }
 .estimate-readout {
   display: flex;
@@ -169,4 +171,10 @@
 /* alts don't take a spot, so they read quieter than the mains */
 .estimate-table .estimate-alt {
   color: #8f857c;
+}
+/* phones: keeps the Details button inside the popup */
+@media only screen and (max-width: 430px) {
+  .estimate-table .rt-TableCell {
+    padding-inline: 5px;
+  }
 }

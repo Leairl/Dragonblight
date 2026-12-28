@@ -69,6 +69,17 @@ public class BlueTrackerController(IHttpClientFactory clients, IMemoryCache cach
         if (mop || Regex.IsMatch(title + " " + categoryNames, @"\b(Classic|Hardcore|Season of Discovery|Forever)\b", RegexOptions.IgnoreCase)) return false;
         return names.Any(n => new[] { "Community", "Gameplay", "Classes", "PVP", "PvP", "In Development" }.Contains(n));
     }
+    // The author's forum picture. Discourse sends a path with a {size} placeholder; empty when there's none,
+    // and the page shows the forum's default picture instead.
+    private static string Avatar(JsonElement post, string region)
+    {
+        var template = Text(post, "avatar_template").Replace("{size}", "144");
+        if (template != "" && Uri.TryCreate(new Uri(Root(region)), template, out var url) && url.Scheme == Uri.UriSchemeHttps)
+        {
+            return url.ToString();
+        }
+        return "";
+    }
     private object Summary(JsonElement post, Dictionary<int, JsonElement> categories, string region)
     {
         var id = Number(post, "category_id");
@@ -77,7 +88,7 @@ public class BlueTrackerController(IHttpClientFactory clients, IMemoryCache cach
         var topicId = Number(post, "topic_id");
         var postNumber = Number(post, "post_number");
         return new { id = Number(post, "id"), title = Text(post, "topic_title"), author = string.IsNullOrEmpty(name) ? Text(post, "username") : name,
-            authorTitle = Text(post, "user_title"), createdAt = Text(post, "created_at"), category,
+            authorTitle = Text(post, "user_title"), avatar = Avatar(post, region), createdAt = Text(post, "created_at"), category,
             excerpt = WebUtility.HtmlDecode(Regex.Replace(Text(post, "excerpt"), "<[^>]*>", "")),
             sourceUrl = $"{Root(region)}/t/{topicId}/{postNumber}", postNumber };
     }
@@ -127,7 +138,7 @@ public class BlueTrackerController(IHttpClientFactory clients, IMemoryCache cach
             if (!Matches(categories, Number(topic, "category_id"), Text(topic, "title"), flavor)) return NotFound();
             if (flavor == GameFlavor.Forever && !await StartedByBlizzard(region, Number(post, "topic_id"), Number(post, "post_number"))) return NotFound();
             return Ok(new { title = Text(topic, "title"), author = Text(post, "name") is { Length: > 0 } name ? name : Text(post, "username"),
-                authorTitle = Text(post, "user_title"), createdAt = Text(post, "created_at"), updatedAt = Text(post, "updated_at"),
+                authorTitle = Text(post, "user_title"), avatar = Avatar(post, region), createdAt = Text(post, "created_at"), updatedAt = Text(post, "updated_at"),
                 html = Text(post, "cooked"), sourceUrl = $"{Root(region)}/t/{Number(post, "topic_id")}/{Number(post, "post_number")}" });
         }
         catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.NotFound) { return NotFound(); }

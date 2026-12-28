@@ -6,7 +6,7 @@ import { specIcon } from "../../helpers/classIconHelper";
 import { specsForFlavor } from "../../helpers/composition-score";
 import { getFlavor } from "../../helpers/game-flavor";
 
-const compositionColumns = "grid grid-cols-[1.5rem_minmax(0,1fr)_3.5rem_3.5rem] gap-2 items-center";
+const compositionColumns = "grid grid-cols-[1.5rem_minmax(0,1fr)_3.5rem_3.5rem] gap-2 items-center tabular-nums";
 const barColor = "#4dc4fd33";
 const shownCompositions = 25;
 

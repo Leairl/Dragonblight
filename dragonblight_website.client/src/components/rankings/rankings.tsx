@@ -268,7 +268,7 @@ function Rankings() {
       <Container className="desktopWidth justify-center">
         {/* <Flex direction="column" gap="5" maxWidth="950px"> */}
         <Card className="p-0">
-          <Table.Root className="" size="1" variant="ghost" style={{ tableLayout: "fixed", width: "100%" }}>
+          <Table.Root className="tabular-nums" size="1" variant="ghost" style={{ tableLayout: "fixed", width: "100%" }}>
             <Table.Header>
               <Table.Row align="start">
                 <Table.ColumnHeaderCell width="90px">Rank</Table.ColumnHeaderCell>

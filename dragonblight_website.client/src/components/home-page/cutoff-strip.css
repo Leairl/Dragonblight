@@ -1,0 +1,68 @@
+.home-cutoffs {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  width: 100%;
+}
+
+.home-cutoff {
+  display: block;
+  padding: 16px;
+  font-family: var(--font-display);
+  color: var(--db-text);
+  text-decoration: none;
+}
+
+.home-cutoff:focus-visible {
+  outline: 2px solid var(--db-accent-hover);
+  outline-offset: 2px;
+}
+
+.home-cutoff-label {
+  display: block;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  color: var(--db-text-secondary);
+}
+
+/* a fixed height, so the skeleton and cards with or without a change match */
+.home-cutoff-values {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  height: 32px;
+  margin-top: 6px;
+}
+
+.home-cutoff-rating {
+  font-size: 24px;
+  line-height: 32px;
+  font-weight: 600;
+}
+
+.home-cutoff-change {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.home-cutoff-up {
+  color: #34d399;
+}
+
+/* lighter than --db-accent, which is too dark for text this small */
+.home-cutoff-down {
+  color: #f87171;
+}
+
+/* a column per card, so a missing bracket leaves no hole. */
+@media (min-width: 720px) {
+  .home-cutoffs {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+  }
+}

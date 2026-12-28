@@ -79,7 +79,7 @@ const GlyphViewer: React.FC<GlyphViewerProps> = (props) => {
                                                         >
                                                         </a>
             </div>
-            <span className='w-[200px] text-wrap'> {getActiveGlyphName(i, glyphType)} </span>
+            <span className='w-[220px] text-wrap'> {getActiveGlyphName(i, glyphType)} </span>
           </Card>
       )
     }

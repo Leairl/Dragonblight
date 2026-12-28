@@ -308,7 +308,7 @@ function Record({ record, spec, icons, historyOpen, onHistory }: {
         )}
       </div>
       <div className="mt-3 flex items-baseline gap-1.5 whitespace-nowrap">
-        <span className="text-[28px] leading-none font-bold tabular-nums">{ratingText}</span>
+        <span className="font-display text-[28px] leading-none font-bold">{ratingText}</span>
         <span className="text-xs font-semibold text-white/50">CR</span>
         {record.best > 0 && (
           <span className="ml-auto text-xs text-white/45 tabular-nums">XP <b className="text-white/75 font-semibold">{record.best.toLocaleString()}</b></span>

@@ -1,0 +1,69 @@
+/* positioned against the Radix Theme root, whose top is the nav bar's top */
+.hero-backdrop {
+  position: absolute;
+  top: var(--db-hero-drop);
+  left: 0;
+  width: 100%;
+  height: var(--db-hero-height);
+  z-index: -10;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+}
+
+.hero-backdrop-img {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  /* ends before the fade does: at some browser zooms its last row would show under it as a line */
+  height: calc(100% - 2px);
+  max-width: none;
+  object-fit: cover;
+  /* wide screens crop top and bottom, phones crop the sides: 70% keeps the temple in frame there */
+  object-position: 70% 25%;
+}
+
+/* oversized just enough to push the temple past the right end of the centered 640px search bar */
+@media (min-width: 1024px) {
+  .hero-backdrop-img {
+    width: max(100%, calc(84% + 570px));
+  }
+}
+
+/* eased stops, solid before the bottom edge so no seam shows */
+.hero-backdrop-fade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to bottom,
+    rgba(var(--db-bg-rgb), 0.12) 0%,
+    rgba(var(--db-bg-rgb), 0.08) 30%,
+    rgba(var(--db-bg-rgb), 0.24) 48%,
+    rgba(var(--db-bg-rgb), 0.52) 64%,
+    rgba(var(--db-bg-rgb), 0.8) 79%,
+    rgba(var(--db-bg-rgb), 0.95) 90%,
+    var(--db-bg) 97%,
+    var(--db-bg) 100%
+  );
+}
+
+/* the whole picture, on character pages, tall enough for its snowfield to lie under the class platform */
+.hero-backdrop-full {
+  height: max(56.25vw, 1400px);
+}
+.hero-backdrop-full .hero-backdrop-img {
+  width: 100%;
+  object-position: 56% 0;
+}
+.hero-backdrop-full .hero-backdrop-fade {
+  background: linear-gradient(
+    to bottom,
+    rgba(var(--db-bg-rgb), 0.14) 0%,
+    rgba(var(--db-bg-rgb), 0.1) 60%,
+    rgba(var(--db-bg-rgb), 0.24) 74%,
+    rgba(var(--db-bg-rgb), 0.62) 87%,
+    rgba(var(--db-bg-rgb), 0.93) 95%,
+    var(--db-bg) 99%
+  );
+}

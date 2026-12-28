@@ -22,8 +22,10 @@ const healerSlot = 2;
 const emptySlotColor = "#3a3e45";
 //The URL keeps each slot's pick, like ?dps1=Death+Knight:Unholy, so a refresh or a shared link shows the same team
 const slotParams = ["dps1", "dps2", "healer"];
+//wraps rather than cutting the spec off, since three slots side by side are narrow on a tablet
+const pickerTitle = "font-bold leading-tight md:max-lg:text-sm";
 //label | bar | value, the column layout of every breakdown line
-const breakdownGrid = "mt-2 grid grid-cols-[minmax(0,8.5rem)_minmax(0,1fr)_2.75rem] items-start gap-x-3";
+const breakdownGrid = "mt-2 grid grid-cols-[minmax(0,9rem)_minmax(0,1fr)_2.75rem] items-start gap-x-3 tabular-nums";
 const region = "us";
 const bracket = "3v3";
 
@@ -98,14 +100,14 @@ const SpecPicker: React.FC<{ options: SpecProfile[]; selected?: SpecProfile; slo
   if (props.slotLabel === "Healer") {
     placeholder = "Choose a healer";
   }
-  let title = <div className="truncate font-bold text-gray-400">{placeholder}</div>;
+  let title = <div className={`${pickerTitle} text-gray-400`}>{placeholder}</div>;
   let subtitle = props.slotLabel;
   let buttonLabel = `Choose ${props.slotLabel}`;
   if (selected !== undefined) {
     borderColor = ClassColor.get(selected.className) ?? emptySlotColor;
     icon = <img className="h-10 w-10 shrink-0 rounded border border-black" src={specIcon(selected.className, selected.specName)} alt="" />;
     title = (
-      <div className="truncate font-bold" style={{ color: ClassColor.get(selected.className) }}>
+      <div className={pickerTitle} style={{ color: ClassColor.get(selected.className) }}>
         {selected.specName} {selected.className}
       </div>
     );
@@ -116,7 +118,7 @@ const SpecPicker: React.FC<{ options: SpecProfile[]; selected?: SpecProfile; slo
   }
   return (
     <Card className={`${cardClass} border-l-[3px]!`} style={{ borderLeftColor: borderColor }}>
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-3 md:max-lg:gap-2">
         {icon}
         <div className="min-w-0 flex-1">
           {title}
@@ -258,7 +260,7 @@ const ScoreResults: React.FC<{
                   />
                 </svg>
                 <div className="absolute inset-0 flex flex-col items-center justify-center text-white">
-                  <span className="text-3xl font-bold leading-none">{result.score}</span>
+                  <span className="font-display text-3xl font-bold leading-none">{result.score}</span>
                   <span className="text-xs text-gray-300">/ 100</span>
                 </div>
               </div>

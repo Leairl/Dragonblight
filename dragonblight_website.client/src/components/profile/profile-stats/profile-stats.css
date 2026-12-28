@@ -17,6 +17,7 @@
 
 .profile-stats {
     width: 12.5rem;
+    font-variant-numeric: tabular-nums;
     padding-left: 10px;
   --color-panel: #292c31;
   

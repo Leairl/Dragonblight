@@ -207,14 +207,8 @@
     min-height: 20px;
     position: absolute;
     box-shadow: 0 14px 8px 0 rgba(0, 0, 0, 0.2), 0 6px 20px 0 rgba(0, 0, 0, 0.19);
-    background-color: #d8f4f609;
-    -webkit-backdrop-filter: blur(64px);
-    backdrop-filter: blur(64px);
-
-    // phones don't always draw the blur, and the page then shows straight through the results
-    @media only screen and (max-width: 800px) {
-      background-color: #1d1f23;
-    }
+    // solid, or the cards under the search show through the results
+    background-color: #1d1f23;
 
     &-hidden {
       display: none;
@@ -401,5 +395,18 @@
   }
   100% {
     transform: rotate(360deg);
+  }
+}
+
+// a character page's search: the input fills its card, so the results open right under the card at its full width
+.profile-search.rt-Card {
+  padding: 0;
+
+  .@{select-prefix} {
+    display: block;
+  }
+  .@{select-prefix}-selection-search-input {
+    height: 48px;
+    padding: 0 14px;
   }
 }

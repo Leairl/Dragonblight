@@ -1,5 +1,6 @@
+import { ReactNode } from "react";
 import * as NavigationMenu from "@radix-ui/react-navigation-menu";
-import { Card, Theme } from "@radix-ui/themes";
+import { Theme } from "@radix-ui/themes";
 import * as Dialog from "@radix-ui/react-dialog";
 import { DiscordLogoIcon } from "@radix-ui/react-icons";
 import ProfileIcon from "../account/profile-icon";
@@ -62,18 +63,33 @@ function AccountButton() {
   return (
     <Link
       to="/account"
-      className="desktop-nav-menu flex-none items-center gap-2.5 h-[38px] rounded-sm pl-[5px] pr-3.5 text-sm font-semibold leading-none text-white/90 bg-white/[0.06] border border-white/10 hover:bg-white/[0.11] hover:border-white/20 hover:text-white transition-colors"
+      className="desktop-nav-menu min-w-0 items-center gap-2 h-9 rounded-[var(--db-radius-sm)] pl-[5px] pr-3 text-[13px] font-medium leading-none text-white/90 bg-white/[0.04] border border-[color:var(--db-border-strong)] hover:bg-white/[0.08] hover:text-white transition-colors"
       aria-label={title}
       title={title}
     >
-      <ProfileIcon url={me?.avatarUrl} size={28} />
-      <span className="max-w-[12rem] truncate"><AccountLabel /></span>
+      <ProfileIcon url={me?.avatarUrl} size={26} />
+      <span className="max-w-[10rem] truncate leading-normal"><AccountLabel /></span>
     </Link>
   );
 }
 
-//One row: the logo and version slider with the page tabs right after them, and the Discord button on the far right.
-//Narrow screens swap the tabs and button for the menu button.
+//One link in the phone menu. A plain link, so the page reloads and the menu closes with it
+function MobileLink({ href, active, children }: { href: string; active?: boolean; children: ReactNode }) {
+  let current: "page" | undefined;
+  if (active) {
+    current = "page";
+  }
+  return (
+    <li>
+      <a className="mobile-nav-link" href={href} aria-current={current}>
+        <span className="nav-label">{children}</span>
+      </a>
+    </li>
+  );
+}
+
+//One row: the logo and version slider with the page tabs right after them, and the account and Discord buttons on
+//the far right. Narrow screens swap the tabs and buttons for the menu button.
 function NavBar() {
   //basename has already stripped the flavor, so this is the page's own path
   const { pathname } = useLocation();
@@ -85,247 +101,100 @@ function NavBar() {
     shownTabs = foreverTabs;
   }
   return (
-    <Theme radius="none">
-    <Card className="w-full">
-      <div className="flex items-center gap-4 h-16">
-        <div className="flex flex-none items-center">
-          <Link
-            to="/"
-            className="flex-none flex h-[45px] w-[240px] max-[500px]:h-auto max-[500px]:w-[130px]"
+    //asChild: the header has to be the page wrapper's own child, or sticky would stop at the theme's box
+    <Theme radius="none" asChild>
+      <header className="site-nav">
+        <div className="site-nav-row">
+          <div className="flex flex-none items-center">
+            <Link to="/" className="flex-none" aria-label="Dragonblight home">
+              <img className="block h-11 w-11" src="/Nav/dragon.png" alt="" />
+            </Link>
+            {/* on a phone the logo, this and the menu button all have to fit on one row */}
+            <div className="flex flex-none items-center ml-4 max-[500px]:ml-2">
+              <FlavorToggle />
+            </div>
+          </div>
+
+          <NavigationMenu.Root className="desktop-nav-menu flex-1 justify-start">
+            <NavigationMenu.List className="flex gap-1 list-none">
+              {shownTabs.map((tab) => (
+                <NavigationMenu.Item key={tab.to}>
+                  <NavigationMenu.Link asChild active={isActive(tab, pathname)}>
+                    <Link to={tab.to} className="nav-tab">
+                      <span className="nav-label">{tab.label}</span>
+                      {tab.isNew && <span className="nav-new-badge">New</span>}
+                    </Link>
+                  </NavigationMenu.Link>
+                </NavigationMenu.Item>
+              ))}
+            </NavigationMenu.List>
+          </NavigationMenu.Root>
+
+          {/* signing up and in (Battle.net), the profile icon, match emails, and on retail and MoP Classic alt tracking */}
+          <AccountButton />
+
+          <a
+            className="desktop-nav-menu flex-none items-center justify-center w-9 h-9 rounded-[var(--db-radius-sm)] text-[color:var(--db-text-secondary)] bg-white/[0.04] border border-[color:var(--db-border-strong)] hover:bg-white/[0.08] hover:text-white transition-colors"
+            href={discordUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Join our Discord"
+            title="Join our Discord"
           >
-              <img src={`/Nav/db_io.webp`}></img>
-          </Link>
-          {/* on a phone the logo, this and the menu button all have to fit on one row */}
-          <div className="flex flex-none items-center ml-4 max-[500px]:ml-2">
-            <FlavorToggle />
+            <DiscordLogoIcon width={19} height={19} aria-hidden />
+          </a>
+
+          <div className="mobile-nav ml-auto">
+            <Dialog.Root>
+              <Dialog.Trigger asChild>
+                <button type="button" aria-label="Menu" className="flex-none flex items-center justify-center p-2 -mr-2 cursor-pointer text-white">
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    className="h-6 w-6"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                    aria-hidden
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={2}
+                      d="M4 6h16M4 12h16M4 18h16"
+                    />
+                  </svg>
+                </button>
+              </Dialog.Trigger>
+              <Dialog.Portal>
+                <Dialog.Overlay className="bg-black/60 backdrop-blur-sm data-[state=open]:animate-overlayShow fixed inset-0" />
+                <Dialog.Content aria-describedby={undefined} className="mobile-nav-dialog data-[state=open]:animate-contentShow">
+                  <Dialog.Title className="sr-only">Menu</Dialog.Title>
+                  <DialogCloseButton />
+                  <nav aria-label="Menu">
+                    <ul className="flex flex-col gap-2 list-none px-4 pt-4">
+                      <MobileLink href={flavorHref("/")} active={pathname === "/"}>Home</MobileLink>
+                      {isForever && <MobileLink href={flavorHref("/stats")} active={pathname.startsWith("/stats")}>Stats</MobileLink>}
+                      {/* the ladder pages have no Forever data yet */}
+                      {!isForever && (<>
+                        <MobileLink href={flavorHref("/rankings")} active={pathname.startsWith("/rankings")}>Rankings</MobileLink>
+                        <MobileLink href={flavorHref("/activity")} active={pathname.startsWith("/activity")}>Activity</MobileLink>
+                        <MobileLink href={flavorHref("/cutoffs")} active={pathname.startsWith("/cutoffs")}>Cutoffs</MobileLink>
+                        <MobileLink href={flavorHref("/class-stats")} active={pathname.startsWith("/class-stats")}>Stats</MobileLink>
+                      </>)}
+                      {/* Comp Score is retail only for now */}
+                      {isRetail && <MobileLink href={flavorHref("/composition-score")} active={pathname.startsWith("/composition-score")}>Comp Score</MobileLink>}
+                      {/* LFG is on retail and MoP Classic */}
+                      {!isForever && <MobileLink href={flavorHref("/lfg")} active={pathname.startsWith("/lfg")}>LFG</MobileLink>}
+                      <MobileLink href={flavorHref("/account")} active={pathname.startsWith("/account")}><AccountLabel /></MobileLink>
+                      <MobileLink href={discordUrl}>Discord</MobileLink>
+                    </ul>
+                  </nav>
+                </Dialog.Content>
+              </Dialog.Portal>
+            </Dialog.Root>
           </div>
         </div>
-
-        <NavigationMenu.Root className="desktop-nav-menu flex-1 justify-start ml-6">
-          <NavigationMenu.List className="flex gap-7 list-none">
-            {shownTabs.map((tab) => {
-              let tabClass = "blue-bottom-border cls-1";
-              if (isActive(tab, pathname)) {
-                tabClass += " nav-tab-active";
-              }
-              return (
-                <NavigationMenu.Item key={tab.to}>
-                  <Link to={tab.to}>
-                    <NavigationMenu.Trigger className="group flex select-none items-center gap-[2px] rounded-[4px] text-[15px] font-medium leading-none outline-hidden">
-                      <div className={tabClass}>
-                        <span className="nav-text">{tab.label}</span>
-                        {tab.isNew && <span className="nav-new-badge">New</span>}
-                      </div>
-                    </NavigationMenu.Trigger>
-                  </Link>
-                </NavigationMenu.Item>
-              );
-            })}
-          </NavigationMenu.List>
-        </NavigationMenu.Root>
-
-        {/* signing up and in (Battle.net), the profile icon, match emails, and on retail and MoP Classic alt tracking */}
-        <AccountButton />
-
-        <a
-          className="desktop-nav-menu flex-none btn-blue rounded-sm w-[38px] h-[38px] items-center justify-center ml-2"
-          href={discordUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          aria-label="Join our Discord"
-          title="Join our Discord"
-        >
-          <DiscordLogoIcon width={22} height={22} aria-hidden />
-        </a>
-
-      <div className="mobile-nav ml-auto">
-        <Dialog.Root>
-          <Dialog.Trigger asChild>
-            <button className="self-center flex-none flex items-center justify-center p-2 ml-auto cursor-pointer text-white">
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                className="h-6 w-6"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M4 6h16M4 12h16M4 18h16"
-                />
-              </svg>
-            </button>
-          </Dialog.Trigger>
-          <Dialog.Portal>
-            <Dialog.Overlay className="backdrop-blur-sm data-[state=open]:animate-overlayShow fixed inset-0" />
-            <Dialog.Content className="pb-5 mt-[40px] data-[state=open]:animate-contentShow fixed top-[50%] left-[50%] w-[90vw] h-auto translate-x-[-50%] translate-y-[-50%] rounded-[6px] shadow-[hsl(206_22%_7%/35%)_0px_10px_38px_-10px,hsl(206_22%_7%/20%)_0px_10px_20px_-15px] bg-[#292c31] focus:outline-hidden">
-              <DialogCloseButton />
-              <div>
-              <NavigationMenu.Root className="justify-left w-full">
-        <NavigationMenu.List className="center flex flex-col items-left list-none rounded-[6px] mt-10 ">
-          
-          <NavigationMenu.Item>
-            <div className="px-3 py-2 w-full">
-            <a onClick={() => { window.location.href = flavorHref("/") }}>
-            {/* acts as a button */}
-              <NavigationMenu.Trigger className=" h-12  w-full group flex select-none items-center gap-[2px] rounded-[4px] text-[15px] font-medium leading-none outline-hidden">
-                <div className="mobile-nav-frame">
-                  <div className="mobile-nav-inner">
-                    <span className="nav-text text-white">Home</span>
-                  </div>
-                </div>
-              </NavigationMenu.Trigger>
-            </a>
-            </div>
-          </NavigationMenu.Item>
-          {isForever && (
-            <NavigationMenu.Item>
-              <div className="px-3 py-2 w-full">
-              <a onClick={() => { window.location.href = flavorHref("/stats") }}>
-              {/* acts as a button */}
-                <NavigationMenu.Trigger className=" h-12  w-full group flex select-none items-center gap-[2px] rounded-[4px] text-[15px] font-medium leading-none outline-hidden">
-                  <div className="mobile-nav-frame">
-                    <div className="mobile-nav-inner">
-                      <span className="nav-text text-white">Stats</span>
-                    </div>
-                  </div>
-                </NavigationMenu.Trigger>
-              </a>
-              </div>
-            </NavigationMenu.Item>
-          )}
-          {/* the ladder pages have no Forever data yet */}
-          {!isForever && (<>
-          <NavigationMenu.Item>
-            <div className="px-3 py-2 w-full">
-            <a onClick={() => { window.location.href = flavorHref("/rankings") }}>
-            {/* acts as a button */}
-              <NavigationMenu.Trigger className=" h-12  w-full group flex select-none items-center gap-[2px] rounded-[4px] text-[15px] font-medium leading-none outline-hidden">
-                <div className="mobile-nav-frame">
-                  <div className="mobile-nav-inner">
-                    <span className="nav-text text-white">Rankings</span>
-                  </div>
-                </div>
-              </NavigationMenu.Trigger>
-            </a>
-            </div>
-          </NavigationMenu.Item>
-          <NavigationMenu.Item>
-            <div className="px-3 py-2 w-full">
-            <a onClick={() => { window.location.href = flavorHref("/activity") }}>
-            {/* acts as a button */}
-              <NavigationMenu.Trigger className=" h-12  w-full group flex select-none items-center gap-[2px] rounded-[4px] text-[15px] font-medium leading-none outline-hidden">
-                <div className="mobile-nav-frame">
-                  <div className="mobile-nav-inner">
-                    <span className="nav-text text-white">Activity</span>
-                  </div>
-                </div>
-              </NavigationMenu.Trigger>
-            </a>
-            </div>
-          </NavigationMenu.Item>
-          <NavigationMenu.Item>
-            <div className="px-3 py-2 w-full">
-            <a onClick={() => { window.location.href = flavorHref("/cutoffs") }}>
-            {/* acts as a button */}
-              <NavigationMenu.Trigger className=" h-12  w-full group flex select-none items-center gap-[2px] rounded-[4px] text-[15px] font-medium leading-none outline-hidden">
-                <div className="mobile-nav-frame">
-                  <div className="mobile-nav-inner">
-                    <span className="nav-text text-white">Cutoffs</span>
-                  </div>
-                </div>
-              </NavigationMenu.Trigger>
-            </a>
-            </div>
-          </NavigationMenu.Item>
-          <NavigationMenu.Item>
-            <div className="px-3 py-2 w-full">
-            <a onClick={() => { window.location.href = flavorHref("/class-stats") }}>
-            {/* acts as a button */}
-              <NavigationMenu.Trigger className=" h-12  w-full group flex select-none items-center gap-[2px] rounded-[4px] text-[15px] font-medium leading-none outline-hidden">
-                <div className="mobile-nav-frame">
-                  <div className="mobile-nav-inner">
-                    <span className="nav-text text-white">Stats</span>
-                  </div>
-                </div>
-              </NavigationMenu.Trigger>
-            </a>
-            </div>
-          </NavigationMenu.Item>
-          </>)}
-          {/* Comp Score is retail only for now */}
-          {isRetail && (
-            <NavigationMenu.Item>
-              <div className="px-3 py-2 w-full">
-              <a onClick={() => { window.location.href = flavorHref("/composition-score") }}>
-              {/* acts as a button */}
-                <NavigationMenu.Trigger className=" h-12  w-full group flex select-none items-center gap-[2px] rounded-[4px] text-[15px] font-medium leading-none outline-hidden">
-                  <div className="mobile-nav-frame">
-                    <div className="mobile-nav-inner">
-                      <span className="nav-text text-white">Comp Score</span>
-                    </div>
-                  </div>
-                </NavigationMenu.Trigger>
-              </a>
-              </div>
-            </NavigationMenu.Item>
-          )}
-          {/* LFG is on retail and MoP Classic */}
-          {!isForever && (
-            <NavigationMenu.Item>
-              <div className="px-3 py-2 w-full">
-              <a onClick={() => { window.location.href = flavorHref("/lfg") }}>
-              {/* acts as a button */}
-                <NavigationMenu.Trigger className=" h-12  w-full group flex select-none items-center gap-[2px] rounded-[4px] text-[15px] font-medium leading-none outline-hidden">
-                  <div className="mobile-nav-frame">
-                    <div className="mobile-nav-inner">
-                      <span className="nav-text text-white">LFG</span>
-                    </div>
-                  </div>
-                </NavigationMenu.Trigger>
-              </a>
-              </div>
-            </NavigationMenu.Item>
-          )}
-          <NavigationMenu.Item>
-            <div className="px-3 py-2 w-full">
-            <a onClick={() => { window.location.href = flavorHref("/account") }}>
-            {/* acts as a button */}
-              <NavigationMenu.Trigger className=" h-12  w-full group flex select-none items-center gap-[2px] rounded-[4px] text-[15px] font-medium leading-none outline-hidden">
-                <div className="mobile-nav-frame">
-                  <div className="mobile-nav-inner">
-                    <span className="nav-text text-white"><AccountLabel /></span>
-                  </div>
-                </div>
-              </NavigationMenu.Trigger>
-            </a>
-            </div>
-          </NavigationMenu.Item>
-          <NavigationMenu.Item>
-            <div className="px-3 py-2 w-full">
-            <a onClick={() => { window.location.href = "https://discord.gg/3P9em5bKQb" }}>
-            {/* acts as a button */}
-              <NavigationMenu.Trigger className=" h-12  w-full group flex select-none items-center gap-[2px] rounded-[4px] text-[15px] font-medium leading-none outline-hidden">
-                <div className="mobile-nav-frame">
-                  <div className="mobile-nav-inner">
-                    <span className="nav-text text-white">Discord</span>
-                  </div>
-                </div>
-              </NavigationMenu.Trigger>
-            </a>
-            </div>
-          </NavigationMenu.Item>
-        </NavigationMenu.List>
-      </NavigationMenu.Root>
-              </div>
-            </Dialog.Content>
-          </Dialog.Portal>
-        </Dialog.Root>
-      </div>
-      </div>
-    </Card>
+      </header>
     </Theme>
   );
 }

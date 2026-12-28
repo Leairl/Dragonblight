@@ -86,3 +86,266 @@
   align-items: center;
   justify-content: center;
 }
+
+/* character pages: plain dark cards with a thin edge, over the artwork */
+.profile-page {
+  --profile-card: rgba(20, 22, 27, 0.92);
+}
+.profile-page .rt-Card {
+  --color-panel: var(--profile-card);
+  --card-background-color: var(--profile-card);
+  --backdrop-filter-panel: none;
+  border: 1px solid var(--db-border);
+  border-radius: var(--db-radius);
+}
+.profile-page .paperdoll-card,
+.profile-page .header-card {
+  background-color: transparent;
+}
+/* the name and the gear have no box: they stand in the artwork */
+.profile-page .stage-card,
+.profile-page .header-card {
+  --color-panel: transparent;
+  --card-background-color: transparent;
+  border-color: transparent;
+}
+/* every slot has the same plate, whatever its text: a sheet of slate-blue glass that fades out towards the character */
+.stage-card .paperdoll {
+  justify-content: space-between;
+}
+.stage-card .paperdoll-column {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  flex: none;
+  width: clamp(305px, 38%, 350px);
+}
+@media only screen and (max-width: 1100px) {
+  .stage-card .paperdoll-column {
+    width: 45%;
+  }
+}
+@media only screen and (max-width: 800px) {
+  .stage-card .paperdoll-column {
+    width: calc(50% - 3px);
+  }
+}
+.stage-card .itemSlotRow {
+  height: 50px;
+  align-items: center;
+}
+/* the icon in Wowhead's metal frame, which is exactly as tall as the plate and joins it without a gap */
+.stage-card .slot-icon-background {
+  z-index: 1;
+  width: 50px;
+  min-width: 50px;
+  max-width: 50px;
+  height: 50px;
+  min-height: 50px;
+  max-height: 50px;
+  padding: 0;
+  background-size: 50px 50px;
+}
+.stage-card .slot-icon-background .iconlarge {
+  top: 0;
+  left: 0;
+  width: 50px;
+  height: 50px;
+  margin: 0;
+  padding: 0;
+}
+.stage-card .slot-icon-background .iconlarge ins {
+  top: 2px;
+  left: 2px;
+  width: 46px;
+  height: 46px;
+}
+.stage-card .slot-icon-background .iconlarge del {
+  top: -2px;
+  left: -2px;
+  width: 54px;
+  height: 54px;
+}
+.stage-card .item-details {
+  --plate-direction: to right;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  height: 50px;
+  /* runs under the icon, or the artwork shows through the cut corners of its frame */
+  margin-left: -8px;
+  padding: 0 8px 0 10px;
+  border-radius: 0 var(--db-radius) var(--db-radius) 0;
+  background: linear-gradient(var(--plate-direction), rgba(24, 33, 45, 0.86), rgba(24, 33, 45, 0.76) 72%, rgba(24, 33, 45, 0));
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
+}
+.stage-card .right-itemslot-row .item-details {
+  --plate-direction: to left;
+  margin-left: 0;
+  margin-right: -8px;
+  padding: 0 10px 0 8px;
+  border-radius: var(--db-radius) 0 0 var(--db-radius);
+}
+.stage-card .item-details > * {
+  max-width: 100%;
+  padding-top: 0;
+}
+/* even, whole-pixel lines: on a half pixel the browser smears thin letters, and that name looks darker than the next */
+.stage-card .item-details .item-name {
+  font-weight: 500;
+  line-height: 16px;
+}
+.stage-card .item-details .item-enchant {
+  font-weight: 500;
+  line-height: 14px;
+}
+.stage-card .item-details .item-gems {
+  align-items: center;
+  height: 16px;
+}
+.stage-card .gem-icon,
+.stage-card .gem-icon > .iconlarge,
+.stage-card .gem-icon > .iconlarge > ins,
+.stage-card .gem-empty {
+  width: 16px;
+  height: 16px;
+}
+
+/* tabs and tools: plain capitals over a hairline, the open tab lit from below */
+.profile-page > .button-row {
+  margin-bottom: 14px;
+  border-bottom: 1px solid rgba(170, 205, 225, 0.22);
+}
+.profile-page > .button-row .button-row {
+  margin-bottom: 0;
+}
+.profile-page .button-row .rt-SegmentedControlRoot {
+  background: none;
+  font-family: var(--font-display);
+}
+.profile-page .button-row .rt-SegmentedControlIndicator,
+.profile-page .button-row .rt-SegmentedControlItemSeparator {
+  display: none;
+}
+.profile-page .button-row .rt-SegmentedControlItem {
+  position: relative;
+  color: rgba(222, 234, 242, 0.72);
+  text-shadow: 0 1px 3px #000;
+}
+.profile-page .button-row .rt-SegmentedControlItem:hover,
+.profile-page .button-row .rt-SegmentedControlItem[data-state="on"] {
+  color: #fff;
+}
+.profile-page .button-row .rt-SegmentedControlItemLabel {
+  background: none;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+.profile-page .button-row .rt-SegmentedControlItem[data-state="on"]::before {
+  display: none;
+}
+.profile-page .button-row .rt-SegmentedControlItem[data-state="on"]::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 -1px;
+  height: 2px;
+  background: linear-gradient(to right, transparent, #8fdcff 25%, #d9f4ff 50%, #8fdcff 75%, transparent);
+  box-shadow: 0 0 10px 1px rgba(110, 205, 255, 0.55);
+}
+.profile-page .button-row .profile-tools {
+  color: rgba(222, 234, 242, 0.85);
+  font-family: var(--font-display);
+  font-size: 12px;
+  text-shadow: 0 1px 3px #000;
+  text-transform: uppercase;
+}
+.profile-page .profile-tools .rt-Button {
+  padding: 0;
+  background: none;
+  color: inherit;
+  font-size: inherit;
+  text-transform: inherit;
+}
+.profile-page .profile-tools .rt-Button:hover {
+  color: #fff;
+}
+.profile-page .profile-tools .rt-Button:disabled {
+  opacity: 0.5;
+}
+.profile-page .profile-tools .rt-SegmentedControlItemLabel {
+  padding-inline: 8px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.profile-page .button-row .profile-tools .rt-SegmentedControlItem::after {
+  display: none;
+}
+
+/* Radix draws its own light edge just inside the border */
+.profile-page .rt-Card::after {
+  box-shadow: none;
+}
+
+/* every card on the page is the same slate-blue glass as the gear plates, lit along its top */
+.profile-page .border-card:not(.stage-card, .header-card) {
+  --profile-card: rgba(31, 43, 57, 0.84);
+  border-color: rgba(160, 200, 225, 0.2);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+}
+.profile-page .border-card:not(.stage-card, .header-card)::before {
+  background-image: linear-gradient(to bottom, rgba(150, 195, 222, 0.14), rgba(150, 195, 222, 0) 70px);
+}
+.profile-page .profile-stats .rt-Skeleton {
+  max-width: 100%;
+}
+/* while loading: the bars sit by their icon, and the scene stays clear in the middle */
+.stage-card .right-itemslot-row .item-details {
+  align-items: flex-end;
+}
+.stage-card .item-details .rt-Skeleton {
+  max-width: 100%;
+}
+.stage-card .model-skeleton {
+  visibility: hidden;
+}
+/* General starts level with the first gear slot */
+@media only screen and (min-width: 801px) {
+  .profile-page .profile-stats,
+  .profile-page .forever-character-stats {
+    margin-top: calc(var(--nameplate-height, 82px) + 59px);
+  }
+  .profile-page:not(:has(.stage-card)) .profile-stats,
+  .profile-page:not(:has(.stage-card)) .forever-character-stats {
+    margin-top: calc(var(--nameplate-height, 82px) + 38px + var(--header-drop));
+  }
+}
+/* the header stands right above the gear. The gear is pulled up by as much, so it keeps its place, and the guild
+   reaches into the empty middle between its two columns */
+.profile-page {
+  --header-drop: 54px;
+}
+@media only screen and (max-width: 1100px) {
+  .profile-page {
+    --header-drop: 30px;
+  }
+}
+.profile-page .header-card {
+  z-index: 2;
+  padding-top: calc(var(--space-3) + var(--header-drop));
+  contain: none;
+  pointer-events: none;
+}
+.profile-page .header-card :is(a, button) {
+  pointer-events: auto;
+}
+.profile-page .stage-card {
+  margin-top: calc(-1 * var(--header-drop));
+}
+/* a character only known from a guild roster has no stat cards, so the search is as wide as the name's column */
+@media only screen and (min-width: 801px) {
+  .rt-Container:has(.profile-page):not(:has(.forever-character-stats, .profile-stats)) .rt-Card:has(.rc-select) {
+    max-width: 60vw;
+  }
+}
