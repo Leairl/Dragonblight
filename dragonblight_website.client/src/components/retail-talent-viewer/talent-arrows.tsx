@@ -32,6 +32,8 @@ interface TalentArrowsProps {
   //icon size; arrows start and stop this far from each centre, at the icon's edge
   icon: number;
   arrows: TalentArrow[];
+  //plain lines from centre to centre, without arrowheads
+  plain?: boolean;
 }
 
 const GAP = 2; //px of air between an icon's edge and the arrow
@@ -45,6 +47,17 @@ function toEdge(dx: number, dy: number, half: number): number {
 
 const TalentArrows: FC<TalentArrowsProps> = (props) => {
   const half = props.icon / 2;
+  if (props.plain) {
+    //taken lines go last, so an untaken one never crosses over them
+    const lines = [...props.arrows].sort((a, b) => Number(a.kind == "taken") - Number(b.kind == "taken"));
+    return (
+      <svg className="talentArrows" width={props.width} height={props.height} aria-hidden="true">
+        {lines.map((a) => (
+          <line key={a.key} x1={a.x1} y1={a.y1} x2={a.x2} y2={a.y2} className={`talentArrow ${a.kind}`} />
+        ))}
+      </svg>
+    );
+  }
   return (
     <svg className="talentArrows" width={props.width} height={props.height}>
       <defs>

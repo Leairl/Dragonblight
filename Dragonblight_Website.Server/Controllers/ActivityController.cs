@@ -11,19 +11,30 @@ namespace Dragonblight_Website.Server.Controllers
     {
         private readonly ILogger<ActivityController> _logger;
         private readonly IWarcraftRedisProxy _warcraftCachedData; //underscore is syntax to global variable
-        public ActivityController(ILogger<ActivityController> logger, IWarcraftRedisProxy warcraftCachedData)
+        private readonly ActivityHistoryService _activityHistory;
+        public ActivityController(ILogger<ActivityController> logger, IWarcraftRedisProxy warcraftCachedData, ActivityHistoryService activityHistory)
         {
+            _activityHistory = activityHistory;
             _logger = logger;
             _warcraftCachedData = warcraftCachedData; //dependency injection to IWarcraftRedisProxy cs file
         }
-        //view "day" (the default) adds up each player's last 24 hours, highest rating first; "recent" lists every
-        //change on its own, latest first
+        //view "day" (the default) adds up each player's last 24 hours, highest rating first, and "3days", "7days" and "14days"
+        //do the same for longer; "recent" lists every change of the last 24 hours on its own, latest first
         [HttpGet("LadderHistory")]
         public async Task<ActionResult<List<ActivityCharacterSummary>>> GetLadderHistory(string bracket, string region, int skip, int take, string view = "day")
         {
             try
             {
                 var flavor = HttpContext.GetGameFlavor();
+                if (ActivityWindow.LongPeriods.TryGetValue(view, out var period))
+                {
+                    var longRows = await _activityHistory.Rows(bracket, region, null, period, flavor);
+                    return Ok(await Summaries(longRows.Skip(skip).Take(take), region, flavor));
+                }
+                if (view != "day" && view != "recent")
+                {
+                    return BadRequest("Unknown view.");
+                }
                 var changes = await _warcraftCachedData.GetBracketActivityPage(bracket, region, flavor);
                 var rows = await Rows(changes, bracket, region, view, flavor);
                 return Ok(await Summaries(rows.Skip(skip).Take(take), region, flavor));
@@ -41,6 +52,15 @@ namespace Dragonblight_Website.Server.Controllers
             try
             {
                 var flavor = HttpContext.GetGameFlavor();
+                if (ActivityWindow.LongPeriods.TryGetValue(view, out var period))
+                {
+                    var longRows = await _activityHistory.Rows(bracket, region, classes, period, flavor);
+                    return Ok(await Summaries(longRows.Skip(skip).Take(take), region, flavor));
+                }
+                if (view != "day" && view != "recent")
+                {
+                    return BadRequest("Unknown view.");
+                }
                 var changes = new List<PlayerActivity?>();
                 foreach (var className in classes.Select(c => c.Split(':')[0]).Distinct())
                 {

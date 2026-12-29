@@ -1,13 +1,13 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Button, Callout, SegmentedControl, Select, Text } from "@radix-ui/themes";
+import { Callout, Select } from "@radix-ui/themes";
 import { useSearchParams } from "react-router";
-import { CheckIcon, CopyIcon, InfoCircledIcon } from "@radix-ui/react-icons";
+import { InfoCircledIcon } from "@radix-ui/react-icons";
 import './retail-talent-viewer.css';
 import { Dragonblight } from "../../clients/Dragonblight";
 import { ClassColor } from '../../helpers/classColorHelper';
 import { wowheadUrl } from "../../helpers/game-flavor";
 import { loadTree } from "../../helpers/talentTreeHelper";
-import TalentArrows, { TALENT_CELL, TALENT_ICON } from "./talent-arrows";
+import TalentArrows, { TALENT_CELL } from "./talent-arrows";
 import { capstoneNodeId, heroTreeOf, maxRankOf, normalizePicks, spellIdOf, splitTree } from "../compare/talent-diff";
 declare const $WowheadPower: { refreshLinks: () => void };
 
@@ -22,9 +22,44 @@ declare const $WowheadPower: { refreshLinks: () => void };
 //
 // MoP Classic has a fixed 6x3 grid per class and is handled by talent-viewer.tsx instead.
 
-// spacing shared with the compare page; see talent-arrows.tsx
-const CELL = TALENT_CELL;
-const ICON = TALENT_ICON;
+// px of air on each side of a tree when the three share a row, and the edge padding when stacked
+const ROW_GUTTER = 20;
+const STACKED_PADDING = 14;
+// below this spacing the icons are too small to read, so the trees are stacked instead
+const MIN_ROW_CELL = 34;
+const MAX_STACKED_CELL = 50;
+
+interface TreeLayout {
+  stacked: boolean
+  // px between neighbouring talents, and the size of their icons
+  cell: number
+  icon: number
+}
+
+// The largest spacing at which trees this many columns wide fit the space: side by side if they
+// can be, otherwise one under the other. All trees share it, so their icons are the same size.
+function treeLayout(columns: number[], space: number): TreeLayout {
+  const steps = columns.reduce((t, c) => t + c - 1, 0);
+  const free = space - columns.length * (2 * ROW_GUTTER + 1);
+  const rowCell = Math.min(TALENT_CELL, Math.floor(free / (steps + columns.length * 0.65)));
+  if (rowCell >= MIN_ROW_CELL) {
+    return { stacked: false, cell: rowCell, icon: Math.round(rowCell * 0.65) };
+  }
+  const widest = Math.max(1, ...columns);
+  const cell = Math.max(1, Math.min(MAX_STACKED_CELL, Math.floor((space - 2 * STACKED_PADDING) / (widest - 1 + 0.68))));
+  return { stacked: true, cell, icon: Math.round(cell * 0.68) };
+}
+
+// A handful of nodes are published with no talent on them at all, out at the edge of a tree.
+// They have nothing to draw, and counted in they would pad the panel with empty columns.
+function drawnNodes(nodes?: Dragonblight.TalentNode[]): Dragonblight.TalentNode[] {
+  return (nodes ?? []).filter(n => spellIdOf(n) != undefined);
+}
+
+function columnsOf(nodes: Dragonblight.TalentNode[]): number {
+  const cols = nodes.map(n => n.display_col);
+  return Math.max(...cols) - Math.min(...cols) + 1;
+}
 
 interface RetailTalentViewerProps {
   charName: string
@@ -43,14 +78,16 @@ const RetailTalentViewer: React.FC<RetailTalentViewerProps> = (props) => {
   // spec's loadout in use is shown
   const [picked, setPicked] = useState<{ specId: number; index: number }>();
   const [copied, setCopied] = useState(false);
-  // the width a tree has to fit in. A class tree is about 450px wide, more than a phone has, and
-  // the page can't be swiped sideways to see the rest of it, so a wider tree is scaled down to fit
+  // the width the trees have to fit in; the page can't be swiped sideways to see the rest of a
+  // tree, so they are drawn at the size that fits
   const [treesWidth, setTreesWidth] = useState(0);
   const treesObserver = useRef<ResizeObserver | undefined>(undefined);
   const treesRef = useCallback((el: HTMLDivElement | null) => {
     treesObserver.current?.disconnect();
     if (el == null) { return; }
-    treesObserver.current = new ResizeObserver(([entry]) => setTreesWidth(entry.contentRect.width));
+    // measured before the first paint, so the trees never show at another size first
+    setTreesWidth(el.clientWidth);
+    treesObserver.current = new ResizeObserver(() => setTreesWidth(el.clientWidth));
     treesObserver.current.observe(el);
   }, []);
   // the spec on screen lives in the url (?spec=261), so a link opens on it
@@ -142,68 +179,90 @@ const RetailTalentViewer: React.FC<RetailTalentViewerProps> = (props) => {
   const specName = specTree.playable_specialization?.name ?? spec?.specialization?.name ?? "";
   const specIcon = (name: string) => `/Specs/${name.toLowerCase()}_${className.toLowerCase()}.png`;
 
+  const classTree = drawnNodes(classNodes);
+  const heroNodes = drawnNodes(heroTree?.hero_talent_nodes);
+  const specNodesDrawn = drawnNodes(specNodes);
+  const layout = treeLayout([classTree, heroNodes, specNodesDrawn].filter(t => t.length > 0).map(columnsOf), treesWidth);
+  let treesClass = "retailTalentTrees";
+  if (layout.stacked) {
+    treesClass += " stacked";
+  }
+
+  let importClass = "";
+  if (copied) {
+    importClass = "invisible";
+  }
+
   return (
     <div className="retailTalentViewer">
       <div className="retailTalentToolbar">
-        {specs.length > 1 ? (
-          <SegmentedControl.Root size="1" value={String(specId)} onValueChange={v => pickSpec(Number(v))}>
-            {specs.map(s => (
-              <SegmentedControl.Item key={s.specialization!.id} value={String(s.specialization!.id)}>
-                <span className="flex items-center gap-1"
-                  title={s.specialization!.id === activeSpecId ? "The spec they logged out as" : undefined}>
-                  <img src={specIcon(s.specialization?.name ?? "")} width="16" height="16" alt="" />
-                  {s.specialization?.name}
-                  {s.specialization!.id === activeSpecId && <span className="retailTalentCurrentDot" />}
-                </span>
-              </SegmentedControl.Item>
-            ))}
-          </SegmentedControl.Root>
-        ) : (
-          <>
-            <img src={specIcon(specName)} width="24" height="24" alt="" />
-            <Text size="3" weight="bold">{specName}</Text>
-          </>
-        )}
-        <div className="grow" />
-        {loadouts.length > 1 && (
-          <Select.Root size="1" value={String(index)} onValueChange={v => setPicked({ specId, index: Number(v) })}>
-            <Select.Trigger variant="soft" color="gray" />
-            <Select.Content>
-              {loadouts.map((l, i) => (
-                <Select.Item key={i} value={String(i)}>
-                  Loadout {i + 1}{l.is_active ? " (current)" : ""}
-                </Select.Item>
-              ))}
-            </Select.Content>
-          </Select.Root>
-        )}
-        {loadout.talent_loadout_code && (
-          <Button size="1" variant="soft" color="gray" title="Copy talent import string"
-            onClick={() => {
-              navigator.clipboard?.writeText(loadout.talent_loadout_code!).then(() => setCopied(true)).catch(() => undefined);
-              setTimeout(() => setCopied(false), 1500);
-            }}>
-            {copied ? <CheckIcon /> : <CopyIcon />} Import string
-          </Button>
-        )}
+        <div className="retailTalentSpecs">
+          {specs.length > 1 && specs.map(s => SpecTab(s.specialization!.id, s.specialization?.name ?? ""))}
+          {specs.length <= 1 && (
+            <span className="retailTalentSpec selected">
+              <img src={specIcon(specName)} alt="" />
+              {specName}
+            </span>
+          )}
+        </div>
+        <div className="retailTalentActions">
+          {loadouts.length > 1 && (
+            <Select.Root size="1" value={String(index)} onValueChange={v => setPicked({ specId, index: Number(v) })}>
+              <Select.Trigger className="retailTalentAction" variant="ghost" color="gray" aria-label="Loadout" />
+              <Select.Content>
+                {loadouts.map((l, i) => (
+                  <Select.Item key={i} value={String(i)}>
+                    Loadout {i + 1}{l.is_active && " (current)"}
+                  </Select.Item>
+                ))}
+              </Select.Content>
+            </Select.Root>
+          )}
+          {loadout.talent_loadout_code && (
+            <button type="button" className="retailTalentAction retailTalentCopy" title="Copy talent import string"
+              onClick={() => {
+                navigator.clipboard?.writeText(loadout.talent_loadout_code!).then(() => setCopied(true)).catch(() => undefined);
+                setTimeout(() => setCopied(false), 1500);
+              }}>
+              <span className={importClass}>Import string</span>
+              <span role="status">{copied && "Copied"}</span>
+            </button>
+          )}
+        </div>
       </div>
       {/* class, then hero, then spec - the order the in-game talent screen puts them in */}
-      <div className="retailTalentTrees" ref={treesRef}>
-        {Panel(className, classNodes, loadout.selected_class_talents)}
-        {Panel(heroTree?.name ?? "Hero", heroTree?.hero_talent_nodes, loadout.selected_hero_talents)}
-        {Panel(specName || "Specialization", specNodes, loadout.selected_spec_talents, capstoneNodeId(specNodes))}
+      <div className={treesClass} ref={treesRef}>
+        {Panel(className, classTree, loadout.selected_class_talents)}
+        {Panel(heroTree?.name ?? "Hero", heroNodes, loadout.selected_hero_talents)}
+        {Panel(specName || "Specialization", specNodesDrawn, loadout.selected_spec_talents, capstoneNodeId(specNodes))}
       </div>
     </div>
   );
 
-  // One tree: its nodes placed on the grid Blizzard gives them, with the arrows between them,
+  function SpecTab(id: number, name: string) {
+    let tabClass = "retailTalentSpec";
+    if (id === specId) {
+      tabClass += " selected";
+    }
+    let title: string | undefined;
+    if (id === activeSpecId) {
+      title = "The spec they logged out as";
+    }
+    return (
+      <button key={id} type="button" className={tabClass} aria-pressed={id === specId} title={title} onClick={() => pickSpec(id)}>
+        <img src={specIcon(name)} alt="" />
+        {name}
+        {id === activeSpecId && <span className="retailTalentCurrentDot" />}
+      </button>
+    );
+  }
+
+  // One tree: its nodes placed on the grid Blizzard gives them, with the lines between them,
   // under a heading that sits level with the other trees' headings.
   // `capstoneId` is the spec tree's capstone, which takes more points than Blizzard publishes
-  function Panel(title: string, all?: Dragonblight.TalentNode[], loadoutPicks?: Dragonblight.LoadoutTalent[], capstoneId?: number) {
-    // A handful of nodes are published with no talent on them at all, out at the edge of a tree.
-    // They have nothing to draw, and counted in they would pad the panel with empty columns.
-    const nodes = all?.filter(n => spellIdOf(n) != undefined);
-    if (nodes == undefined || nodes.length === 0) { return null; }
+  function Panel(title: string, nodes: Dragonblight.TalentNode[], loadoutPicks?: Dragonblight.LoadoutTalent[], capstoneId?: number) {
+    if (nodes.length === 0) { return null; }
+    const { cell, icon } = layout;
     // one pick per node: a capstone's several entries summed, and the free nodes saved loadouts
     // leave out added back
     const picks = normalizePicks(nodes, loadoutPicks);
@@ -213,18 +272,11 @@ const RetailTalentViewer: React.FC<RetailTalentViewerProps> = (props) => {
     // Gaps inside a tree are left alone, because they are part of its shape.
     const minRow = Math.min(...nodes.map(n => n.display_row));
     const minCol = Math.min(...nodes.map(n => n.display_col));
-    const width = (Math.max(...nodes.map(n => n.display_col)) - minCol) * CELL + ICON;
-    const height = (Math.max(...nodes.map(n => n.display_row)) - minRow) * CELL + ICON;
+    const width = (Math.max(...nodes.map(n => n.display_col)) - minCol) * cell + icon;
+    const height = (Math.max(...nodes.map(n => n.display_row)) - minRow) * cell + icon;
 
-    // shrinks a tree wider than the space it has, keeping its shape; the frame takes the shrunk size
-    // so the page lays out around what is actually drawn
-    let scale = 1;
-    if (treesWidth > 0 && width > treesWidth) {
-      scale = treesWidth / width;
-    }
-
-    const x = (n: Dragonblight.TalentNode) => (n.display_col - minCol) * CELL;
-    const y = (n: Dragonblight.TalentNode) => (n.display_row - minRow) * CELL;
+    const x = (n: Dragonblight.TalentNode) => (n.display_col - minCol) * cell;
+    const y = (n: Dragonblight.TalentNode) => (n.display_row - minRow) * cell;
     const pickOf = (n: Dragonblight.TalentNode) => picks?.find(p => p.id === n.id);
     // points the character spent. Free points are left out, since saved loadouts list them only
     // sometimes and the count would otherwise shift by one between loadouts.
@@ -235,14 +287,13 @@ const RetailTalentViewer: React.FC<RetailTalentViewerProps> = (props) => {
 
     return (
       <div className="retailTalentPanel">
-        <div className="retailTalentPanelHead">
-          <Text size="2" weight="bold">{title}</Text>
-          <Text size="1" color="gray">{spent} points</Text>
-        </div>
+        <h3 className="retailTalentPanelHead">
+          {title}{" "}
+          <span className="retailTalentPoints"><b>{spent}</b> points</span>
+        </h3>
         <div className="retailTalentPanelBody">
-          <div style={{ width: width * scale, height: height * scale }}>
-          <div className="retailTalentGrid" style={{ width, height, transform: `scale(${scale})`, transformOrigin: "top left" }}>
-            <TalentArrows width={width} height={height} icon={ICON}
+          <div className="retailTalentGrid" style={{ width, height, "--talent-icon": `${icon}px` } as React.CSSProperties}>
+            <TalentArrows plain width={width} height={height} icon={icon}
               arrows={nodes.flatMap(from => (from.unlocks ?? []).flatMap(id => {
                 const to = nodes.find(n => n.id === id);
                 // a tree's outermost nodes unlock gates in the next tree, which this panel has no
@@ -251,13 +302,12 @@ const RetailTalentViewer: React.FC<RetailTalentViewerProps> = (props) => {
                 const taken = pickOf(from) != undefined && pickOf(to) != undefined;
                 return [{
                   key: `${from.id}-${id}`,
-                  x1: x(from) + ICON / 2, y1: y(from) + ICON / 2,
-                  x2: x(to) + ICON / 2, y2: y(to) + ICON / 2,
+                  x1: x(from) + icon / 2, y1: y(from) + icon / 2,
+                  x2: x(to) + icon / 2, y2: y(to) + icon / 2,
                   kind: taken ? "taken" as const : "untaken" as const,
                 }];
               }))} />
             {nodes.map(node => Node(node, pickOf(node), x(node), y(node), maxRankOf(node, capstoneId)))}
-          </div>
           </div>
         </div>
       </div>

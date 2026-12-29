@@ -8,6 +8,10 @@ import { Dragonblight } from "../../clients/Dragonblight";
 import { UsRealms, EuRealms } from "../../clients/ServerNames";
 import { flavorHref, getFlavor } from "../../helpers/game-flavor";
 import { realmDisplayName } from "../../helpers/realmNameHelper";
+import TypingInput from "./typing-input";
+
+//typed out in the empty search box
+const exampleSearches = ["Awakenx-Stormrage", "Dopaminex-Dalaran", "Jax-Tichondrius"];
 
 function GetRegionImage(characterSummary: Dragonblight.CharacterProfileSummary) {
   if (characterSummary._links?.self?.href?.includes("us.api")) {
@@ -67,7 +71,6 @@ function findRealmSlug(realms: Dragonblight.RealmReference[] | undefined, search
 //Used by the home page and the nav bar.
 function CharacterSearch(props: { placeholder: string; className?: string }) {
   const [searchResults, setSearchResults] = useState<React.ReactElement[]>();
-  const inputRef = React.createRef<HTMLInputElement>();
   const delayedSearch = useMemo(
     () =>
       debounce(async (searchTerm) => {
@@ -178,14 +181,14 @@ function CharacterSearch(props: { placeholder: string; className?: string }) {
       defaultActiveFirstOption={true}
       className={className}
       getInputElement={() => (
-        <input
+        <TypingInput
           style={{
             outline: "none",
             background: "transparent",
             width: "100%",
           }}
           placeholder={props.placeholder}
-          ref={inputRef}
+          examples={exampleSearches}
         />
       )}
       //value of element is changing (text field is changing per character, and is called)

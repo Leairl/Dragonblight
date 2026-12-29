@@ -4,22 +4,10 @@
 
 /* the heading is centered over the cards, with the regions at the row's right end */
 .cutoffs-header {
-  position: relative;
   display: flex;
-  align-items: center;
-  justify-content: center;
+  justify-content: flex-end;
   min-height: 32px;
   margin-bottom: 18px;
-}
-.cutoffs-title {
-  font-family: var(--font-display);
-  font-size: 24px;
-  line-height: 32px;
-  font-weight: 600;
-}
-.cutoffs-region {
-  position: absolute;
-  right: 0;
 }
 
 /* one card per bracket, two in a row */
@@ -79,8 +67,8 @@
   display: flex;
   align-items: center;
   gap: 16px;
-  min-height: 104px;
-  padding: 18px 20px;
+  min-height: 84px;
+  padding: 16px 20px;
 }
 .cutoff-bracket.single > :nth-last-child(2) {
   flex: 1;
@@ -88,8 +76,8 @@
 }
 .cutoff-icon {
   flex: none;
-  width: 50px;
-  height: 50px;
+  width: 44px;
+  height: 44px;
 }
 .cutoff-bracket-head {
   display: flex;
@@ -99,32 +87,134 @@
 }
 .cutoff-bracket.single .cutoff-bracket-name {
   margin-bottom: 2px;
+  font-size: 15px;
+  line-height: 21px;
 }
 .cutoff-bracket.single .cutoff-tier-title {
   font-family: var(--font-display);
-  font-size: 24px;
-  line-height: 29px;
+  font-size: 21px;
+  line-height: 26px;
   font-weight: 600;
   text-wrap: balance;
 }
 .cutoff-bracket.single .cutoff-value {
   flex: none;
-  font-size: 46px;
-  line-height: 48px;
+  font-size: 44px;
+  line-height: 42px;
 }
 .cutoff-bracket.single .cutoff-value .cutoff-rating-glow {
-  font-weight: 800;
+  font-size: inherit;
 }
 .cutoff-bracket.single .cutoff-ranks {
-  font-size: 16px;
-  line-height: 22px;
+  font-size: 14px;
+  line-height: 20px;
   font-weight: 500;
+}
+
+/* MoP: a list of titles per bracket straight on the artwork, with the bracket's name beside it */
+.cutoff-titles section {
+  display: grid;
+  grid-template-columns: 250px minmax(0, 1fr);
+  gap: 28px;
+  padding: 24px 0;
+}
+.cutoff-titles section + section {
+  border-top: 1px solid var(--db-border-strong);
+}
+.cutoff-titles section:first-child {
+  padding-top: 0;
+}
+.cutoff-titles h2 {
+  font-size: 26px;
+  line-height: 32px;
+  font-weight: 600;
+  text-shadow: 0 2px 6px #000;
+  padding-top: 11px;
+}
+.cutoff-titles li {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr) auto 88px 82px;
+  align-items: center;
+  column-gap: 12px;
+  padding: 9px 0;
+}
+.cutoff-titles li + li {
+  border-top: 1px solid var(--db-border);
+}
+.cutoff-titles li > .cutoff-value {
+  grid-column: 4;
+}
+.cutoff-titles li > .cutoff-ranks {
+  grid-column: 5;
+}
+.cutoff-row-icon,
+.cutoff-row-icon .cutoff-icon {
+  width: 26px;
+  height: 26px;
+}
+.cutoff-titles .cutoff-tier-title {
+  font-family: var(--font-display);
+  font-size: 17px;
+  line-height: 26px;
+  font-weight: 600;
+}
+.cutoff-titles .cutoff-rating-glow {
+  white-space: nowrap;
+  font-size: 24px;
+  line-height: 26px;
+  text-shadow: 0 1px 3px #000;
+}
+.cutoff-titles li:first-child .cutoff-tier-title {
+  font-size: 21px;
+}
+.cutoff-titles li:first-child .cutoff-rating-glow {
+  font-size: 38px;
+  line-height: 36px;
+}
+.cutoff-titles .cutoff-ranks {
+  font-size: 14px;
+  color: #bcc3ce;
+  text-shadow: 0 1px 3px #000;
+}
+/* the title colors, light enough to read on the artwork */
+.cutoff-titles .text-orange-500 {
+  color: #ff7a1f;
+}
+.cutoff-titles .text-purple-500 {
+  color: #b96dff;
+}
+.cutoff-titles .text-blue-500 {
+  color: #4a94ff;
+}
+.cutoff-titles .text-neutral-500 {
+  color: #a8a8a8;
+}
+.cutoff-change {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-shadow: 0 1px 3px #000;
+}
+.cutoff-change.up {
+  color: #34d399;
+}
+.cutoff-change.down {
+  color: #f87171;
+}
+/* the artwork gets darker behind the list, which has no cards to sit on */
+body:has(.cutoff-titles) .hero-backdrop::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to bottom, transparent 40%, rgba(var(--db-bg-rgb), 0.7) 66%);
 }
 
 /* a cutoff rating is in its title's color, and opens its graph when it has one */
 .cutoff-rating-glow {
+  font-family: var(--font-rating);
+  font-size: 18px;
   font-weight: 700;
-  text-shadow: 0 2px 4px #000;
 }
 .cutoff-rating-open {
   cursor: pointer;
@@ -139,24 +229,38 @@
   border-radius: 2px;
 }
 
-/* the panel of specs */
+/* Shuffle and Blitz, a panel each. Both list the same specs, so their rows line up */
+.cutoff-spec-tables {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
 .cutoff-specs {
   overflow: hidden;
 }
-.cutoff-spec-titles {
+.cutoff-specs-head {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 4px 32px;
-  padding: 14px 16px;
-  font-size: 13px;
+  align-items: center;
+  gap: 14px;
+  min-height: 76px;
+  padding: 12px 16px;
+  font-size: 14px;
   line-height: 20px;
+  font-weight: 500;
 }
-.cutoff-spec-titles b {
-  margin-right: 8px;
+.cutoff-specs-head > div {
+  min-width: 0;
+}
+.cutoff-specs-head h2 {
+  font-family: var(--font-display);
+  font-size: 17px;
+  line-height: 24px;
   font-weight: 600;
 }
-/* one row per spec, with a line before each ladder's two columns */
+.cutoff-specs-head .cutoff-icon {
+  width: 42px;
+  height: 42px;
+}
 .cutoff-spec-table {
   width: 100%;
   table-layout: fixed;
@@ -180,11 +284,8 @@
   border-top: 1px solid var(--db-border);
 }
 .cutoff-spec-table .cutoff-spec {
-  width: 32%;
+  width: 54%;
   text-align: left;
-}
-.cutoff-spec-table .cutoff-spec-rating {
-  border-left: 1px solid var(--db-border);
 }
 .cutoff-spec-table td.cutoff-spec-ranks {
   font-weight: 500;
@@ -224,90 +325,98 @@
     font-size: 13px;
   }
   .cutoff-spec-table .cutoff-spec {
-    width: 36%;
     padding-left: 14px;
+  }
+  .cutoff-spec-name {
+    font-size: 14px;
+    line-height: 18px;
+  }
+  /* room for a title on two lines in both, or the tables' rows stop lining up */
+  .cutoff-specs-head {
+    min-height: 88px;
   }
   .cutoff-bracket.single {
     gap: 14px;
   }
   .cutoff-icon {
-    width: 42px;
-    height: 42px;
+    width: 37px;
+    height: 37px;
   }
   .cutoff-bracket.single .cutoff-tier-title {
-    font-size: 18px;
-    line-height: 23px;
+    font-size: 17px;
+    line-height: 22px;
   }
   .cutoff-bracket.single .cutoff-value {
     font-size: 34px;
-    line-height: 38px;
+    line-height: 34px;
+  }
+}
+@media only screen and (max-width: 860px) {
+  .cutoff-titles section {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+    padding: 18px 0;
+  }
+  .cutoff-titles h2 {
+    font-size: 22px;
+    line-height: 30px;
+    padding-top: 0;
   }
 }
 @media only screen and (max-width: 760px) {
-  /* the ranks go under their ratings */
-  .cutoff-spec-table tr {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 80px 80px;
-    border-top: 1px solid var(--db-border);
+  .cutoff-spec-tables {
+    grid-template-columns: minmax(0, 1fr);
   }
-  .cutoffs-page .cutoff-spec-table :is(th, td) {
-    width: auto !important; /* the ladder tables' columns have set widths */
-    padding: 0 6px;
-    border-top: 0;
+  .cutoff-specs-head {
+    min-height: 76px;
   }
-  .cutoff-spec-table .cutoff-spec {
-    grid-area: 1 / 1 / span 2;
-    align-self: center;
-    padding-left: 12px !important;
+  /* the ladder tables' first and last columns have set widths */
+  .cutoffs-page .cutoff-spec-table th {
+    width: 24% !important;
   }
-  .cutoff-spec-table .cutoff-spec-rating {
-    padding-top: 7px !important;
-  }
-  .cutoff-spec-table .cutoff-spec-ranks {
-    grid-row: 2;
-    padding-bottom: 7px !important;
-    font-size: 13px;
-    line-height: 18px;
-  }
-  .cutoff-spec-table .shuffle {
-    grid-column: 2;
-  }
-  .cutoff-spec-table .blitz {
-    grid-column: 3;
-  }
-  .cutoff-spec-table .cutoff-spec-ranks {
-    border-left: 1px solid var(--db-border);
-  }
-  .cutoff-spec-table thead tr {
-    background: var(--db-surface-2);
-  }
-  .cutoff-spec-table th.cutoff-spec-rating {
-    padding-bottom: 7px !important;
-  }
-  .cutoff-spec-table th.cutoff-spec-ranks,
-  .cutoff-spec-table th span {
-    display: none;
-  }
-  .cutoff-spec-name {
-    font-size: 14px;
-    line-height: 18px;
+  .cutoffs-page .cutoff-spec-table th.cutoff-spec {
+    width: 52% !important;
   }
   .cutoff-brackets {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 @media only screen and (max-width: 640px) {
-  .cutoffs-header {
-    justify-content: space-between;
+  .cutoff-titles li {
+    grid-template-columns: 22px minmax(0, 1fr) auto 66px 62px;
+    column-gap: 7px;
   }
-  .cutoff-spec-titles {
-    flex-direction: column;
-    align-items: center;
-    text-align: center;
-    text-wrap: balance;
+  .cutoff-titles .no-icons li {
+    grid-template-columns: minmax(0, 1fr) auto 66px 62px;
   }
-  .cutoffs-region {
-    position: relative; /* the highlight on the chosen region is placed inside it */
+  .cutoff-titles .no-icons .cutoff-row-icon {
+    display: none;
+  }
+  .cutoff-titles .no-icons .cutoff-value {
+    grid-column: 3;
+  }
+  .cutoff-titles .no-icons .cutoff-ranks {
+    grid-column: 4;
+  }
+  .cutoff-row-icon,
+  .cutoff-row-icon .cutoff-icon {
+    width: 22px;
+    height: 22px;
+  }
+  .cutoff-titles .cutoff-tier-title,
+  .cutoff-titles li:first-child .cutoff-tier-title {
+    font-size: 15px;
+    line-height: 20px;
+  }
+  .cutoff-titles .cutoff-rating-glow {
+    font-size: 21px;
+  }
+  .cutoff-titles li:first-child .cutoff-rating-glow {
+    font-size: 29px;
+    line-height: 30px;
+  }
+  .cutoff-titles .cutoff-ranks {
+    font-size: 13px;
   }
   .cutoff-bracket {
     padding: 14px;
@@ -318,7 +427,7 @@
   /* the rating goes under the title */
   .cutoff-bracket.single {
     display: grid;
-    grid-template-columns: 50px minmax(0, 1fr);
+    grid-template-columns: 37px minmax(0, 1fr);
     align-items: start;
     gap: 4px 12px;
     min-height: 0;
@@ -330,6 +439,7 @@
   }
 }
 
-th {
+.cutoffs-page th,
+.estimate-table th {
   text-shadow: 0px 2px 4px black;
 }

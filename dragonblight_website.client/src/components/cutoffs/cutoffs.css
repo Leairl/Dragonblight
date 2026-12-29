@@ -113,7 +113,7 @@
   color: var(--cutoff-muted);
 }
 
-/* graph button on the card and Close in the popup */
+/* graph button on the card */
 .cutoff-estimate-button {
   align-self: flex-start;
   font-family: var(--font-display);
@@ -135,46 +135,4 @@
   color: white;
   border-color: black;
   padding: 3px;
-}
-.estimate-view-toggle {
-  margin-top: 12px;
-}
-.estimate-close {
-  margin-top: 12px;
-}
-
-.estimate-chart {
-  margin: 16px 0;
-  font-variant-numeric: tabular-nums;
-}
-.estimate-readout {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 16px;
-  width: fit-content;
-  margin-bottom: 8px;
-  border: 1px solid #ffffff24;
-  border-radius: 4px;
-  padding: 8px 10px;
-  font-size: 12px;
-  color: #f6ede2;
-}
-.estimate-readout-time {
-  color: #8f857c;
-}
-
-.cutoff-player-flag {
-  color: #ff6b6b;
-  font-weight: 600;
-  white-space: nowrap;
-}
-/* alts don't take a spot, so they read quieter than the mains */
-.estimate-table .estimate-alt {
-  color: #8f857c;
-}
-/* phones: keeps the Details button inside the popup */
-@media only screen and (max-width: 430px) {
-  .estimate-table .rt-TableCell {
-    padding-inline: 5px;
-  }
 }

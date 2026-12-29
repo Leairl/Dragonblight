@@ -23,8 +23,7 @@
 }
 
 .stream-badge-star {
-    width: 20px;
-    height: 20px;
+    display: inline-flex;
     color: var(--stream-gold);
 }
 
@@ -67,12 +66,49 @@
 
 .stream-caption {
     display: flex;
-    align-items: center;
-    gap: 10px;
-    height: 44px;
-    padding: 0 16px;
+    align-items: stretch;
+    height: 48px;
     border-bottom: 1px solid var(--db-border);
     font-size: 12px;
+    touch-action: pan-y;
+}
+
+.stream-caption-text {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    padding: 0 16px;
+}
+
+.stream-arrow {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 48px;
+    color: var(--db-text-secondary);
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.stream-arrow:first-child {
+    border-right: 1px solid var(--db-border);
+}
+
+.stream-arrow:last-child {
+    border-left: 1px solid var(--db-border);
+}
+
+.stream-arrow:hover {
+    background: var(--db-surface-hover);
+    color: var(--db-text);
+}
+
+.stream-arrow:focus-visible {
+    outline: 2px solid var(--db-accent-hover);
+    outline-offset: -2px;
 }
 
 .stream-caption-name {
@@ -143,6 +179,11 @@
     align-items: center;
     gap: 5px;
     max-width: 100%;
+}
+
+.stream-supporter-icon {
+    display: block;
+    max-width: none;
 }
 
 .stream-button-star {

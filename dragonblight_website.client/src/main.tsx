@@ -1,13 +1,12 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
-import { BrowserRouter, Routes, Route, Navigate } from "react-router";
+import { BrowserRouter, Routes, Route } from "react-router";
 //import ArenaLadder3v3 from './components/arena-ladder-3v3/arena-ladder-3v3.tsx'
 //import ArenaLadder2v2 from './components/arena-ladder-2v2/arena-ladder-2v2.tsx'
 //import ArenaLadder5v5 from './components/arena-ladder-5v5/arena-ladder-5v5.tsx'
 //import ArenaLadderRBG from './components/arena-ladder-rbg/arena-ladder-rbg.tsx'
 import HomePage from './components/home-page/home-page.tsx'
 import ProfilePage from './components/profile/profile.tsx'
-import RegisterPage from './components/register/register.tsx'
 import NavBar from './components/nav/nav-bar.tsx'
 import ScrollToTop from './components/scroll-to-top/scroll-to-top.tsx'
 import { Theme } from '@radix-ui/themes'
@@ -15,10 +14,10 @@ import './index.css'
 import { ensureFlavorInPath, getFlavor, installFlavorHeader } from './helpers/game-flavor.ts'
 import { installItemStatFix } from './helpers/wowhead-item-stats.ts'
 import RankingsPage from './components/rankings/rankings.tsx';
-import LoginPage from './components/login/login.tsx';
 import ActivityPage from "./components/activity/activity.tsx";
 import { BlueTracker, BluePostPage } from "./components/news/blue-tracker";
 import News from "./components/news/news.tsx";
+import { AllAddonsPage } from "./components/pvp-addons/pvp-addons.tsx";
 import ClassAnalytics from './components/class-leaderboard-analytics/class-leaderboard-analytic.tsx';
 import CutoffsPage from "./components/cutoffs-page/cutoffs-page.tsx";
 import ProfileCompare from "./components/compare/compare.tsx";
@@ -32,6 +31,7 @@ import LfgPage from "./components/lfg/lfg-page.tsx";
 import LfgGroupPage from "./components/lfg/lfg-group-page.tsx";
 import AccountPage from "./components/account/account-page.tsx";
 import GuildPage from "./components/guild/guild-page.tsx";
+import NotFound from "./components/not-found/not-found.tsx";
 
 // every /api/ call carries the current flavor
 installFlavorHeader()
@@ -43,6 +43,7 @@ ensureFlavorInPath()
 const ladderRoutes = (
   <Route path="/" element={<div><NavBar></NavBar><HomePage></HomePage></div>}>
     <Route index element={<News />} />
+    <Route path="addons" element={<AllAddonsPage />} />
     <Route path="blue-tracker" element={<BlueTracker />} />
     <Route path="blue-tracker/:region/:postId" element={<BluePostPage />} />
     <Route path="profile/:region/:server/:characterName/:urlTab?" Component={ProfilePage} />
@@ -53,8 +54,6 @@ const ladderRoutes = (
     <Route path="class-stats/:URLregion/:URLbracket" element={<ClassAnalytics />} />
     <Route path="class-stats" element={<ClassAnalytics />} />
     <Route path="rankings" element={<RankingsPage />} />
-    <Route path="register" element={<RegisterPage />} />
-    <Route path="login" element={<LoginPage />} />
     <Route path="activity/:URLregion/:URLbracket" element={<ActivityPage />} />
     <Route path='activity' element={<ActivityPage />}></Route>
     <Route path="cutoffs/:URLregion" element={<CutoffsPage />} />
@@ -67,17 +66,17 @@ const ladderRoutes = (
     <Route path="cookies" element={<CookiePage />} />
     <Route path="privacy" element={<PrivacyPage />} />
     <Route path="support" element={<SupportPage />} />
-    <Route path="*" element={<div />} />
+    <Route path="*" element={<NotFound />} />
   </Route>
 );
 
 // WoW: Forever has the news home page and blue tracker, character and guild pages, the ruleset stats
-// page and the footer pages so far. Every other Forever path goes back to the landing page rather than to a page
-// with no Forever data.
+// page and the footer pages so far. Every other Forever path is a page not found.
 const foreverRoutes = (
   <Route path="/" element={<div><NavBar></NavBar><ForeverHome></ForeverHome></div>}>
     {/* the same home page as retail and MoP: a featured stream and Blizzard's Forever blue posts */}
     <Route index element={<News />} />
+    <Route path="addons" element={<AllAddonsPage />} />
     <Route path="blue-tracker" element={<BlueTracker />} />
     <Route path="blue-tracker/:region/:postId" element={<BluePostPage />} />
     <Route path="character/:region/:characterSlug/:urlTab?" element={<ForeverCharacter />} />
@@ -89,7 +88,7 @@ const foreverRoutes = (
     <Route path="cookies" element={<CookiePage />} />
     <Route path="privacy" element={<PrivacyPage />} />
     <Route path="support" element={<SupportPage />} />
-    <Route path="*" element={<Navigate to="/" replace />} />
+    <Route path="*" element={<NotFound />} />
   </Route>
 );
 

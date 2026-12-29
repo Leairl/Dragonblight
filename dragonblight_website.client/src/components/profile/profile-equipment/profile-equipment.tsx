@@ -399,6 +399,31 @@ const ProfileEquipment: FC<profileEquipmentProps> = (props) => {
       .then((result) => setIsDeveloper(result == true))
       .catch(() => setIsDeveloper(false));
   }, [region, server, characterName]);
+  //every character on a supporter's account carries the supporter badge
+  const [isSupporter, setIsSupporter] = useState<boolean>(false);
+  useEffect(() => {
+    setIsSupporter(false);
+    if (region == null || server == null || characterName == null) {
+      return;
+    }
+    //an answer for the last character must not land on this one
+    let current = true;
+    new Dragonblight.AltClient()
+      .isSupporter(server.replace(" ", "-"), characterName, region)
+      .then((result) => {
+        if (current) {
+          setIsSupporter(result == true);
+        }
+      })
+      .catch(() => {
+        if (current) {
+          setIsSupporter(false);
+        }
+      });
+    return () => {
+      current = false;
+    };
+  }, [region, server, characterName]);
   //only Gladiator and Rank 1 have custom icons
   const customAchievements = customAchievementTiers(tiers);
   //the picture stands in when the viewer has no model for the character
@@ -429,7 +454,7 @@ const ProfileEquipment: FC<profileEquipmentProps> = (props) => {
         </Card>
         {
           (props.currTab == "gear" || props?.currTab == undefined) && (
-            <Card ref={paperdollCard} className= {props.characterNotFound ? "paperdoll-card stage-card overflow-visible": "paperdoll-card stage-card overflow-visible border-card"}>
+            <Card ref={paperdollCard} className= {props.characterNotFound ? "paperdoll-card stage-card gear-wrap overflow-visible": "paperdoll-card stage-card gear-wrap overflow-visible border-card"}>
               {!loading && !props.characterNotFound && (
                 <ClassStage
                   className={props.characterProfileSummary?.character_class?.name}
@@ -628,6 +653,7 @@ const ProfileEquipment: FC<profileEquipmentProps> = (props) => {
           </div>
         )}
         {isDeveloper && getDeveloperBadge()}
+        {isSupporter && getSupporterBadge()}
       </Nameplate>
     );
   }
@@ -1032,6 +1058,27 @@ const ProfileEquipment: FC<profileEquipmentProps> = (props) => {
         }
       >
         Developer of Dragonblight
+      </TapPopover>
+    );
+  }
+
+  function getSupporterBadge() {
+    return (
+      <TapPopover
+        side="top"
+        triggerClassName="cursor-default"
+        trigger={
+          <img
+            className="my-1"
+            src="/Badges/supporter.png"
+            alt="Supporter of Dragonblight"
+            height="34px"
+            width="34px"
+            style={{ maxHeight: "34px", maxWidth: "34px" }}
+          ></img>
+        }
+      >
+        Supporter of Dragonblight
       </TapPopover>
     );
   }

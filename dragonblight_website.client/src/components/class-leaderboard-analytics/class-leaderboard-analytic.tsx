@@ -1,26 +1,27 @@
-import React, { useEffect, useState } from 'react';
-import { Card, SegmentedControl, Slider } from "@radix-ui/themes";
+import React, { useEffect, useRef, useState } from 'react';
+import { SegmentedControl, Slider } from "@radix-ui/themes";
+import "../ladder-controls/ladder-page.css";
 import "./class-leaderboard-analytic.css"
 import { Dragonblight } from "../../clients/Dragonblight";
 import { useNavigate, useParams, useSearchParams } from "react-router";
 import { ClassColor } from '../../helpers/classColorHelper';
-import { RegionFlag } from "../ladder-controls/ladder-controls";
-import { brackets } from "../../helpers/game-flavor";
+import { RegionToggle } from "../ladder-controls/ladder-controls";
+import { specIcon } from "../../helpers/classIconHelper";
+import { specRole } from "../../helpers/spec-role";
+import { brackets, getFlavor } from "../../helpers/game-flavor";
 import { bracketLabels, bracketSlug } from "../../helpers/solo-bracket-specs";
 import CompositionsCard from "./compositions-card";
-import StatCard, { StatRow } from "../stat-card/stat-card";
+import ClassBar from "./class-bar";
+import { formatPlayers } from "./stats-format";
+import StatsTable, { StatsTableRow } from "./stats-table";
 
 //these need to match SpecStatRatings on the server, which only counts these ratings
 const minRating = 1500;
 const maxRating = 2700;
 const ratingStep = 100;
 
-
 //only these brackets have teams to find. Shuffle and Blitz are solo queues, and Rated Battleground teams are too big
 const compositionBrackets = ["2v2", "3v3", "5v5"];
-
-//races have no class to take a color from, so they use the site's blue
-const raceBarColor = "#4dc4fd";
 
 const ClassAnalytics: React.FC = () => {
   const { URLregion, URLbracket } = useParams();
@@ -36,16 +37,38 @@ const ClassAnalytics: React.FC = () => {
   const [selectedClass, setSelectedClass] = useState<string | null>(null);
   const [selectedSpec, setSelectedSpec] = useState<string | null>(null);
 
-  useEffect(() => {
-    setLoading(true);
-    const fetchData = async () => {
-      const client = new Dragonblight.LeaderboardAnalyticsClient();
-      setSpecStats(await client.getSpecStatistics(region, bracket));
-      setLoading(false);
-    };
+  const ratingRef = useRef<HTMLDivElement>(null);
 
-    fetchData().catch(console.error);
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    new Dragonblight.LeaderboardAnalyticsClient()
+      .getSpecStatistics(region, bracket)
+      .then((result) => {
+        if (!cancelled) {
+          setSpecStats(result ?? []);
+        }
+      })
+      .catch((error) => {
+        console.error(error);
+        if (!cancelled) {
+          setSpecStats([]);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [region, bracket]);
+
+  //Radix puts a label given to the slider on its wrapper, where a screen reader on the handle misses it
+  useEffect(() => {
+    ratingRef.current?.querySelector("[role=slider]")?.setAttribute("aria-label", "Min rating");
+  }, []);
 
   function viewQuery(): string {
     if (showCompositions) {
@@ -116,37 +139,51 @@ const ClassAnalytics: React.FC = () => {
   for (const s of sortedSpecs) {
     classCounts.set(s.className, (classCounts.get(s.className) ?? 0) + s.count);
   }
-  const classRows: StatRow[] = [...classCounts.entries()]
+  //a picked class with nobody at this rating stays in the bar, so it can still be cleared
+  if (selectedClass !== null && !classCounts.has(selectedClass)) {
+    classCounts.set(selectedClass, 0);
+  }
+  const classes = [...classCounts.entries()]
     .sort((a, b) => b[1] - a[1])
-    .map(([className, count]) => ({
-      name: className,
-      icon: `/ClassIcons/${className}.png`,
-      count,
-      barColor: ClassColor.get(className),
-      selected: selectedClass === className,
-      onClick: () => ClassClick(className),
-    }));
+    .map(([className, count]) => ({ className, count }));
 
-  const specRows: StatRow[] = sortedSpecs
-    .filter(s => selectedClass === null || s.className === selectedClass)
-    .map(s => {
+  //a picked spec with nobody at this rating has no row to clear it from, so it doesn't filter anything
+  let shownSpec: string | null = null;
+  if (selectedSpec !== null && specCounts.has(selectedSpec)) {
+    shownSpec = selectedSpec;
+  }
+
+  const isClassic = getFlavor() === "classic";
+  const specRows: StatsTableRow[] = sortedSpecs
+    .map((s, index) => {
       const specFullName = s.specName + " " + s.className;
       return {
-        name: specFullName,
-        icon: `/Specs/${s.specName.toLowerCase()}_${s.className.toLowerCase()}.png`,
+        key: specFullName,
+        className: s.className,
+        name: <><img src={specIcon(s.className, s.specName)} alt="" /><span title={specFullName}>{specFullName}</span></>,
+        role: specRole(s.className, s.specName, isClassic),
         count: s.count,
+        rank: index + 1,
         barColor: ClassColor.get(s.className),
-        selected: selectedSpec === specFullName,
+        selected: shownSpec === specFullName,
+        dimmed: shownSpec !== null && shownSpec !== specFullName,
         onClick: () => SpecClick(specFullName),
       };
-    });
+    })
+    .filter(row => selectedClass === null || row.className === selectedClass);
+  const shownPlayers = specRows.reduce((total, row) => total + row.count, 0);
+
+  let specTitle = "All Specs";
+  if (selectedClass !== null) {
+    specTitle = selectedClass + " Specs";
+  }
 
   //the race card follows the selected spec, then the selected class, and otherwise shows everyone
   let raceTitle = "All Races";
   let raceStats = specStats;
-  if (selectedSpec !== null) {
-    raceTitle = selectedSpec + " Races";
-    raceStats = specStats.filter(stat => stat.specName + " " + stat.className === selectedSpec);
+  if (shownSpec !== null) {
+    raceTitle = shownSpec + " Races";
+    raceStats = specStats.filter(stat => stat.specName + " " + stat.className === shownSpec);
   } else if (selectedClass !== null) {
     raceTitle = selectedClass + " Races";
     raceStats = specStats.filter(stat => stat.className === selectedClass);
@@ -160,28 +197,30 @@ const ClassAnalytics: React.FC = () => {
       raceCounts.set(raceName, (raceCounts.get(raceName) ?? 0) + count);
     }
   }
-  const raceRows: StatRow[] = [...raceCounts.entries()]
+  const raceRows: StatsTableRow[] = [...raceCounts.entries()]
     .sort((a, b) => b[1] - a[1])
-    .map(([raceName, count]) => ({
-      name: raceName,
-      icon: `/RaceIcons/${raceName.toLowerCase().replace(" ", "")}-m.png`,
+    .map(([raceName, count], index) => ({
+      key: raceName,
+      name: <><img src={`/RaceIcons/${raceName.toLowerCase().replace(" ", "")}-m.png`} alt="" /><span title={raceName}>{raceName}</span></>,
       count,
-      barColor: raceBarColor,
+      rank: index + 1,
     }));
   const totalRacePlayers = raceRows.reduce((total, r) => total + r.count, 0);
 
-  //a selected class leaves only a few specs, so the race card moves up under them on wide screens instead of below the class card
-  let classCardPlacement = "";
-  let specCardPlacement = "min-[1200px]:col-start-2 min-[1200px]:row-start-1 min-[1200px]:row-span-2";
-  let raceCardPlacement = "";
-  if (selectedClass !== null) {
-    classCardPlacement = "min-[1200px]:row-span-2";
-    specCardPlacement = "min-[1200px]:col-start-2 min-[1200px]:row-start-1";
-    raceCardPlacement = "min-[1200px]:col-start-2 min-[1200px]:row-start-2";
+  //while another ladder loads, the skeletons are as long as the lists they replace
+  let skeletonClasses = 13;
+  let skeletonSpecs = 40;
+  let skeletonRaces = 26;
+  if (isClassic) {
+    skeletonClasses = 11;
+    skeletonSpecs = 34;
+    skeletonRaces = 13;
   }
-
-  const bracketName = brackets().find((name) => bracketSlug(name) == bracket) ?? bracket;
-  const bracketLabel = bracketLabels[bracketName] ?? bracket;
+  if (specRows.length > 0) {
+    skeletonClasses = classes.length;
+    skeletonSpecs = specRows.length;
+    skeletonRaces = raceRows.length;
+  }
 
   let shownBrackets = brackets();
   if (showCompositions) {
@@ -199,41 +238,23 @@ const ClassAnalytics: React.FC = () => {
     viewValue = "compositions";
   }
 
-  //the bracket picker shrinks to fit a phone, up to its full 300px
-  let bracketControlClass = "w-full max-w-[300px]";
+  let disabledClass = "";
   if (loading) {
-    bracketControlClass = "div-disabled " + bracketControlClass;
+    disabledClass = "div-disabled";
   }
 
-  const ratingSlider = (
-    <Card className="flex items-center gap-3 w-full max-w-[300px] h-8 py-0 px-3 [--card-background-color:#292c31]">
-      <span className="whitespace-nowrap text-sm">Min Rating: {rating}</span>
-      <Slider
-        min={minRating}
-        max={maxRating}
-        step={ratingStep}
-        value={[rating]}
-        disabled={loading}
-        onValueChange={([value]) => setRating(value)}
-      />
-    </Card>
-  );
-
   return (
-    <div className="mobileOnlyFull w-[80vw] min-h-[90vh]">
-      <div className="flex-col">
-        <div className="flex justify-center max-[950px]:justify-start pt-3">
-          <SegmentedControl.Root className="slider-border w-full max-w-[300px]" value={viewValue} onValueChange={ViewClick}>
+    <div className="ladder-page stats-page">
+      <div className="ladder-bar">
+        <div className="activity-views">
+          <SegmentedControl.Root className="slider-border" aria-label="View" value={viewValue} onValueChange={ViewClick}>
             <SegmentedControl.Item value="stats">Stats</SegmentedControl.Item>
             <SegmentedControl.Item value="compositions">Compositions</SegmentedControl.Item>
           </SegmentedControl.Root>
         </div>
-        <div className="flex-row justify-center max-[950px]:justify-start items-center flex gap-3 px-0 py-3 flex-wrap">
-          <div className={bracketControlClass}>
-            <SegmentedControl.Root
-              className="stats-bracket-toggle slider-border w-full grow-0"
-              value={shownBracket}
-            >
+        <div className="ladder-toolbar toolbar">
+          <div className={disabledClass}>
+            <SegmentedControl.Root className="bracket-toggle slider-border grow-0" aria-label="Bracket" value={shownBracket}>
               {shownBrackets.map((name) => (
                 <SegmentedControl.Item key={name} onClick={() => BracketClick(bracketSlug(name))} value={bracketSlug(name)}>
                   {bracketLabels[name]}
@@ -241,45 +262,71 @@ const ClassAnalytics: React.FC = () => {
               ))}
             </SegmentedControl.Root>
           </div>
-          <div className="db-grow"></div>
-          {ratingSlider}
-          <div className={loading ? "div-disabled" : ""}>
-            <SegmentedControl.Root
-              className="slider-border w-[100px] grow-0"
-              defaultValue={URLregion ?? "us"}
-            >
-              <SegmentedControl.Item onClick={() => RegionClick("us")} value="us">
-                <RegionFlag region="us" />
-              </SegmentedControl.Item>
-              <SegmentedControl.Item onClick={() => RegionClick("eu")} value="eu">
-                <RegionFlag region="eu" />
-              </SegmentedControl.Item>
-            </SegmentedControl.Root>
+          <div className="stats-rating" ref={ratingRef}>
+            <span>Min Rating <b>{rating}</b></span>
+            <Slider
+              min={minRating}
+              max={maxRating}
+              step={ratingStep}
+              value={[rating]}
+              disabled={loading}
+              onValueChange={([value]) => setRating(value)}
+            />
+          </div>
+          <div className="toolbar-right">
+            <RegionToggle defaultValue={URLregion ?? "us"} disabled={loading} onSelect={RegionClick} />
           </div>
         </div>
-        {/* wide screens put class over race on the left and spec on the right. Narrow screens stack them with spec in the
-            middle, so picking a class stays next to the specs it filters. The second row takes any spare height,
-            which stops a tall spec card from pushing the race card away from the class card */}
-        {showCompositions && (
-          <CompositionsCard
-            region={region}
-            bracket={compositionBracket}
-            bracketLabel={bracketLabels[compositionBracket] ?? compositionBracket}
-            rating={rating}
-          />
-        )}
-        {!showCompositions && <div className="grid grid-cols-1 gap-3 min-[1200px]:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] min-[1200px]:grid-rows-[auto_1fr]">
-          <StatCard title="Class Stats" nameHeader="Class" rows={classRows} total={totalPlayers} className={classCardPlacement} />
-          <StatCard
-            title={bracketLabel + " Spec Stats"}
-            nameHeader="Specialization"
-            rows={specRows}
-            total={totalPlayers}
-            className={specCardPlacement}
-          />
-          <StatCard title={raceTitle} nameHeader="Race" rows={raceRows} total={totalRacePlayers} className={raceCardPlacement} />
-        </div>}
       </div>
+      {showCompositions && (
+        <CompositionsCard
+          region={region}
+          bracket={compositionBracket}
+          bracketLabel={bracketLabels[compositionBracket] ?? compositionBracket}
+          rating={rating}
+        />
+      )}
+      {!showCompositions && (
+        <>
+          <ClassBar
+            classes={classes}
+            total={totalPlayers}
+            selectedClass={selectedClass}
+            onSelect={ClassClick}
+            loading={loading}
+            skeletonClasses={skeletonClasses}
+          />
+          <div className="stats-columns">
+            <StatsTable
+              className="stats-specs"
+              title={specTitle}
+              note={formatPlayers(shownPlayers)}
+              nameHeader="Spec"
+              countHeader="Players"
+              rows={specRows}
+              total={totalPlayers}
+              max={sortedSpecs[0]?.count ?? 1}
+              showRoles
+              loading={loading}
+              skeletonRows={skeletonSpecs}
+              emptyText="No players"
+            />
+            <StatsTable
+              className="stats-races"
+              title={raceTitle}
+              note={formatPlayers(totalRacePlayers)}
+              nameHeader="Race"
+              countHeader="Players"
+              rows={raceRows}
+              total={totalRacePlayers}
+              max={raceRows[0]?.count ?? 1}
+              loading={loading}
+              skeletonRows={skeletonRaces}
+              emptyText="No players"
+            />
+          </div>
+        </>
+      )}
     </div>
   );
 };

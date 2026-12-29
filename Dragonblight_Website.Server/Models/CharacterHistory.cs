@@ -18,7 +18,13 @@ public class CharacterRatingSnapshot
     public int Won { get; set; }
     public int Lost { get; set; }
     public DateTimeOffset RecordedAt { get; set; }
-    public static CharacterRatingSnapshot FromEntry(PvpLeaderboardEntry player, string bracket, string region, GameFlavor flavor, int season)
+    //how they stood at the sync before this one, so the games since are known to be recent. The row before this one can be
+    //weeks old. Null when they weren't on that ladder, and on rows older than these columns
+    public int? RatingBefore { get; set; }
+    public int? RankBefore { get; set; }
+    public int? WonBefore { get; set; }
+    public int? LostBefore { get; set; }
+    public static CharacterRatingSnapshot FromEntry(PvpLeaderboardEntry player, PvpLeaderboardEntry? before, string bracket, string region, GameFlavor flavor, int season)
     {
         return new CharacterRatingSnapshot
         {
@@ -33,7 +39,11 @@ public class CharacterRatingSnapshot
             Rank = player.Rank,
             Won = player.SeasonMatchStatistics.Won,
             Lost = player.SeasonMatchStatistics.Lost,
-            RecordedAt = DateTimeOffset.UtcNow
+            RecordedAt = DateTimeOffset.UtcNow,
+            RatingBefore = before?.Rating,
+            RankBefore = before?.Rank,
+            WonBefore = before?.SeasonMatchStatistics.Won,
+            LostBefore = before?.SeasonMatchStatistics.Lost
         };
     }
 }
@@ -57,5 +67,8 @@ public class HistoryDbContext(DbContextOptions<HistoryDbContext> options) : DbCo
     {
         modelBuilder.Entity<CharacterRatingSnapshot>()
             .HasIndex(s => new { s.Flavor, s.Region, s.CharacterId, s.Bracket, s.RecordedAt });
+        //a whole ladder's latest changes, for the activity page
+        modelBuilder.Entity<CharacterRatingSnapshot>()
+            .HasIndex(s => new { s.Flavor, s.Region, s.Bracket, s.RecordedAt });
     }
 }

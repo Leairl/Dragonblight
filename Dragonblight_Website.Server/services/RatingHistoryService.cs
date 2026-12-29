@@ -1,3 +1,4 @@
+using Dragonblight_Website.Server.Helpers;
 using Microsoft.EntityFrameworkCore;
 
 //the only class that reads and writes the rating history table
@@ -9,6 +10,31 @@ public class RatingHistoryService(IDbContextFactory<HistoryDbContext> historyFac
         history.RatingSnapshots.AddRange(snapshots);
         await history.SaveChangesAsync();
     }
+
+    //every point saved on these ladders since then, and the last one before that for each character among them
+    public async Task<(List<RatingPoint> Before, List<RatingPoint> During)> GetPoints(GameFlavor flavor, string region, string[] ladders, int season, DateTimeOffset since)
+    {
+        var flavorName = flavor.ToString();
+        var regionName = region.ToLower();
+
+        await using var history = await historyFactory.CreateDbContextAsync();
+        var points = history.RatingSnapshots
+            .AsNoTracking()
+            .Where(s => s.Flavor == flavorName && s.Region == regionName && ladders.Contains(s.Bracket) && s.Season == season);
+        var during = points.Where(s => s.RecordedAt >= since);
+        var before = during
+            .Select(s => new { s.CharacterId, s.Bracket })
+            .Distinct()
+            .SelectMany(c => history.RatingSnapshots
+                .Where(s => s.Flavor == flavorName && s.Region == regionName && s.CharacterId == c.CharacterId && s.Bracket == c.Bracket
+                    && s.Season == season && s.RecordedAt < since)
+                .OrderByDescending(s => s.RecordedAt)
+                .Take(1));
+        return (await Points(before), await Points(during));
+    }
+
+    private static Task<List<RatingPoint>> Points(IQueryable<CharacterRatingSnapshot> snapshots)
+        => snapshots.Select(s => new RatingPoint(s.CharacterId, s.Name, s.Realm, s.Bracket, s.Rating, s.Rank, s.Won, s.Lost, s.RecordedAt, s.RatingBefore, s.RankBefore, s.WonBefore, s.LostBefore)).ToListAsync();
 
     public async Task<List<RatingHistoryPoint>> GetRatingHistory(GameFlavor flavor, string region, int characterId, string ladder, int season)
     {

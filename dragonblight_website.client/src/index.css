@@ -8,6 +8,7 @@
   /* Montserrat for text, Poppins for headings, the nav, labels and big numbers (font-display) */
   --font-sans: 'Montserrat', ui-sans-serif, system-ui, sans-serif;
   --font-display: 'Poppins', 'Montserrat', ui-sans-serif, system-ui, sans-serif;
+  --font-rating: 'Titillium Web', 'Montserrat', ui-sans-serif, system-ui, sans-serif;
 
   --animate-slideDown: slideDown 300ms cubic-bezier(0.87, 0, 0.13, 1);
   --animate-slideUp: slideUp 300ms cubic-bezier(0.87, 0, 0.13, 1);

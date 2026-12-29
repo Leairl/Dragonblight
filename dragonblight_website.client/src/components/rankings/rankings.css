@@ -1,11 +1,3 @@
-.winColor {
-  color: #1eff00;
-}
-
-.lossColor {
-  color: rgb(224, 0, 0)
-}
-
 .mobileOnly {
   visibility: hidden;
   display: none;

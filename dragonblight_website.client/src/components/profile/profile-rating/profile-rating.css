@@ -37,29 +37,133 @@
     border-radius: 4px;
     vertical-align: middle;
 }
-.rating-titles {
-    display: grid;
+/* Shuffle and Blitz, as wide as the bracket cards above */
+.rating-solo-section {
+    width: 100%;
+    max-width: 540px;
+    padding: 0 .25rem;
+    margin: -14px 0 40px;
+    container-type: inline-size;
+}
+.rating-solo-card {
     padding: 0;
-    margin-top: 12px;
-    grid-template-columns: 1fr auto 1fr;
-    
 }
-.rating-section-title {
-    padding: 8px 20px;
-    text-align: center;
-    opacity: .5;
+.rating-solo-table {
+    width: 100%;
+    table-layout: fixed;
+    border-collapse: collapse;
+    text-align: left;
+}
+.rating-solo-table th:first-child {
+    width: 36%;
+}
+.rating-solo-table :is(th, td) {
+    padding: 10px 0 10px 16px;
+    font-weight: 500;
+}
+.rating-solo-table :is(th, td):last-child {
+    padding-right: 16px;
+}
+.rating-solo-table thead th {
+    background: #ffffff0a;
+    font-family: var(--font-display);
+    font-size: 15px;
+    line-height: 22px;
+    font-weight: 600;
+    color: #c4eddf;
+}
+.rating-solo-table tbody tr {
+    border-top: 1px solid rgba(160, 190, 205, 0.14);
+}
+.rating-solo-spec {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    font-size: 15px;
+}
+.rating-solo-cell {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 14px;
+}
+/* the headings and the empty cells end where the ratings do, left of the history icons */
+.rating-solo-table thead .rating-solo-cell,
+.rating-solo-none {
+    padding-right: 38px;
+}
+.rating-solo-none {
+    color: #8b959d;
+}
+.rating-solo-numbers {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+}
+.rating-solo-cell .rating-solo-value {
+    font-size: 25px;
+    line-height: 29px;
+}
+/* the line chart that opens a rating's history */
+.rating-history-trigger {
+    position: relative;
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 28px;
+    color: #8d9ba5;
     cursor: pointer;
-    font-size: 18px;
+    transition: color .15s;
 }
-.rating-titles-separator {
-    height: auto;
+.rating-history-trigger:hover {
+    color: #ffffff;
 }
-.rating-section-title:hover {
-    opacity: 0.8;
+.rating-history-trigger:focus-visible {
+    outline: 2px solid var(--db-aurora);
+    outline-offset: 3px;
+    border-radius: 3px;
 }
-.rating-section-title.active {
-    opacity: 1;
-    border-bottom-color: currentColor;
+/* a finger gets 44px without the icon taking that room */
+.rating-history-trigger::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 44px;
+    height: 44px;
+    transform: translate(-50%, -50%);
+}
+/* a narrow column, on a phone or beside the expansions */
+@container (max-width: 430px) {
+    /* the icon alone; the name stays for screen readers */
+    .rating-solo-spec-name {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+    .rating-solo-table th:first-child {
+        width: 42px;
+    }
+    .rating-solo-table :is(th, td) {
+        padding: 10px 0 10px 10px;
+    }
+    .rating-solo-table :is(th, td):last-child {
+        padding-right: 10px;
+    }
+    .rating-solo-cell {
+        gap: 8px;
+    }
+    .rating-solo-table thead .rating-solo-cell,
+    .rating-solo-none {
+        padding-right: 32px;
+    }
+    .rating-solo-cell .rating-solo-value {
+        font-size: 22px;
+    }
 }
 .rating-history-button {
   align-self: center;
@@ -68,8 +172,8 @@
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  background: #ffffff10;
-  border: 1px solid #000000;
+  background: #ffffff14;
+  border: 1px solid transparent;
   border-radius: 4px;
   padding: 3px 8px;
   cursor: pointer;
@@ -93,14 +197,8 @@
         flex: 1 1 0;
         width: auto;
     }
-    /* a spec's cards line up with a three bracket row, and a fourth spec moves down to the next line */
-    .rating-solo-row {
-        justify-content: center;
-        width: 100%;
-    }
-    .rating-solo-row .rating-card {
-        flex: 0 0 33.333%;
-        width: 33.333%;
+    .rating-solo-section {
+        max-width: none;
     }
     .rating-padding {
         padding: 8px;

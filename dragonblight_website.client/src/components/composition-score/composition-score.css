@@ -1,0 +1,607 @@
+/* the Comp Score page: a strip of specs, the score line, and a ranked table of every factor */
+.comp-page {
+  width: 100%;
+  min-height: 90vh;
+  color: var(--db-text);
+  font-size: 15px;
+  line-height: 1.5;
+}
+.comp-page h1 {
+  margin-bottom: 18px;
+  font-family: var(--font-display);
+  font-size: 26px;
+  line-height: 34px;
+  font-weight: 700;
+}
+.comp-page h2 {
+  font-family: var(--font-display);
+  font-size: 17px;
+  line-height: 24px;
+  font-weight: 600;
+}
+.comp-page :is(button, a):focus-visible {
+  outline: 2px solid var(--db-aurora);
+  outline-offset: 3px;
+}
+.comp-card {
+  min-width: 0;
+  padding: 16px 18px;
+  background: rgba(16, 18, 22, 0.88);
+  border: 1px solid var(--db-border-strong);
+  border-radius: var(--db-radius);
+}
+
+/* the team: no card, only a hairline between the slots */
+.comp-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding-block: 4px;
+}
+.comp-strip > * + * {
+  border-left: 1px solid rgba(255, 255, 255, 0.18);
+}
+.comp-slot {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+  min-height: 60px;
+  padding: 6px 12px 6px 26px;
+  text-align: left;
+}
+.comp-strip > .comp-slot:first-child,
+.comp-strip > :first-child .comp-slot {
+  padding-left: 0;
+}
+.comp-slot > img {
+  flex: none;
+  width: 42px;
+  height: 42px;
+  border-radius: 8px;
+}
+.comp-slot-text {
+  flex: 1;
+  min-width: 0;
+}
+.comp-slot-text b {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 15px;
+  line-height: 21px;
+  font-weight: 600;
+}
+.comp-slot-text small {
+  display: block;
+  color: #a3aab6;
+  font-size: 13px;
+  line-height: 18px;
+}
+.comp-change {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 7px;
+  color: #a3aab6;
+  cursor: pointer;
+}
+.comp-change:hover,
+.comp-change[data-state="open"] {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.05);
+}
+.comp-slot.empty {
+  cursor: pointer;
+}
+.comp-slot.empty b {
+  color: #d3d7de;
+}
+.comp-slot.empty > svg {
+  flex: none;
+  margin-right: 11px;
+  color: #a3aab6;
+}
+.comp-slot.empty:is(:hover, [data-state="open"]) :is(b, svg) {
+  color: #ffffff;
+}
+
+/* the list of specs a slot opens */
+.comp-picker.rt-PopoverContent {
+  width: 340px;
+  max-width: 90vw;
+  max-height: 60vh;
+  overflow-y: auto;
+  padding: 14px 16px;
+  background: #101216;
+  border: 1px solid var(--db-border-strong);
+}
+.comp-picker-class + .comp-picker-class {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--db-border);
+}
+.comp-picker-class > b {
+  display: block;
+  margin-bottom: 2px;
+  font-family: var(--font-display);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+}
+.comp-picker-class > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 4px;
+  margin-inline: -8px;
+}
+.comp-picker-class button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 8px;
+  border-radius: var(--db-radius-sm);
+  color: #d3d7de;
+  font-size: 14px;
+  cursor: pointer;
+}
+.comp-picker-class button:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.06);
+}
+.comp-picker-class button:focus-visible {
+  outline: 2px solid var(--db-aurora);
+  outline-offset: -2px;
+}
+.comp-picker-class img {
+  width: 24px;
+  height: 24px;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 5px;
+}
+
+/* the score line */
+.comp-sum {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 32px;
+  padding: 22px 0 20px;
+}
+.comp-total {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+.comp-number {
+  font-family: var(--font-rating);
+  font-size: 56px;
+  line-height: 52px;
+  font-weight: 700;
+  letter-spacing: -1px;
+  white-space: nowrap;
+}
+.comp-number small {
+  margin-left: 6px;
+  color: #a3aab6;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.comp-number i {
+  color: rgba(255, 255, 255, 0.3);
+  font-style: normal;
+}
+.comp-tier {
+  padding-left: 18px;
+  border-left: 1px solid var(--db-border-strong);
+  color: #a3aab6;
+  font-size: 14px;
+}
+.comp-tier b {
+  display: block;
+  color: var(--db-text);
+  font-family: var(--font-display);
+  font-size: 19px;
+  line-height: 26px;
+  font-weight: 600;
+}
+.comp-parts {
+  display: flex;
+}
+.comp-parts > div {
+  padding-left: 26px;
+  text-align: right;
+}
+.comp-parts dt {
+  color: #a3aab6;
+  font-size: 13px;
+  line-height: 18px;
+}
+.comp-parts dd {
+  font-family: var(--font-display);
+  font-size: 20px;
+  line-height: 26px;
+  font-weight: 600;
+}
+.comp-parts .comp-blank {
+  margin: 11px 0;
+}
+
+/* the ranked table, and the specs beside it */
+.comp-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 376px;
+  gap: 16px;
+}
+.comp-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 6px;
+}
+.comp-top span {
+  color: #a3aab6;
+  font-size: 13px;
+}
+.comp-row {
+  display: grid;
+  grid-template-columns: 18px 138px minmax(0, 1fr) 44px 76px;
+  column-gap: 12px;
+  align-items: center;
+  min-height: 36px;
+  padding-block: 6px;
+  border-top: 1px solid var(--db-border);
+  font-size: 14px;
+  line-height: 20px;
+}
+.comp-rank {
+  color: #a3aab6;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.comp-factor {
+  font-weight: 500;
+}
+.comp-detail {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  min-width: 0;
+  color: #c9ced7;
+  font-size: 13px;
+}
+.comp-points {
+  text-align: right;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.comp-bar {
+  display: block;
+  height: 4px;
+  border-radius: 2px;
+}
+.comp-bar i {
+  display: block;
+  height: 4px;
+  border-radius: 2px;
+  transition: width 0.3s ease;
+}
+.comp-page .good {
+  --effect: var(--db-aurora);
+}
+.comp-page .bad {
+  --effect: #e3b341;
+}
+.comp-page .worst {
+  --effect: #e5636a;
+}
+.comp-row .comp-points,
+.comp-page td:is(.good, .bad, .worst) {
+  color: var(--effect);
+}
+.comp-row .comp-bar i {
+  background: var(--effect);
+}
+.comp-row.head {
+  min-height: 0;
+  border: 0;
+  color: #a3aab6;
+  font-size: 13px;
+}
+.comp-row.head > span {
+  color: inherit;
+  font-weight: 400;
+}
+.comp-row.zero > :is(.comp-factor, .comp-points) {
+  color: #a3aab6;
+  font-weight: 400;
+}
+
+.comp-chip,
+.comp-spell {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+.comp-chip img {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 5px;
+}
+/* Wowhead's script puts the icon inside the link, in a frame of its own */
+.comp-spell .iconsmall {
+  position: static;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 5px;
+}
+.comp-spell .iconsmall ins {
+  position: static;
+  display: block;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  background-position: center;
+  background-size: 112%;
+}
+.comp-spell .iconsmall del {
+  display: none;
+}
+.comp-spell:hover {
+  color: #ffffff;
+}
+.comp-chip b {
+  font-weight: 600;
+}
+.comp-chip small {
+  color: #a3aab6;
+  font-size: inherit;
+}
+
+.comp-page table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.comp-page th {
+  padding: 4px 0 6px 8px;
+  color: #a3aab6;
+  font-size: 13px;
+  font-weight: 400;
+  text-align: right;
+  white-space: nowrap;
+}
+.comp-page td {
+  padding: 12px 0 12px 8px;
+  border-top: 1px solid var(--db-border);
+  text-align: right;
+  vertical-align: middle;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.comp-page :is(th, td):first-child {
+  padding-left: 0;
+  text-align: left;
+}
+.comp-page td b {
+  font-weight: 600;
+}
+.comp-page td.quiet {
+  color: #a3aab6;
+}
+.comp-base {
+  margin-bottom: 22px;
+}
+.comp-base td:nth-child(2) {
+  width: 96px;
+}
+.comp-base td:last-child {
+  width: 48px;
+  font-weight: 600;
+}
+.comp-note {
+  padding-block: 10px;
+  border-top: 1px solid var(--db-border);
+  color: #a3aab6;
+  font-size: 13px;
+  line-height: 20px;
+}
+.comp-note:last-child {
+  padding-bottom: 0;
+}
+.comp-note b {
+  font-weight: 600;
+}
+.comp-note a:hover {
+  color: #ffffff;
+  text-decoration: underline;
+}
+
+/* why it works, what to watch out for, and each spec */
+.comp-notes {
+  margin-top: 16px;
+  padding-top: 8px;
+}
+.comp-tabs {
+  display: flex;
+  gap: 26px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--db-border-strong);
+}
+.comp-tabs button {
+  height: 46px;
+  margin-bottom: -1px;
+  border-bottom: 2px solid transparent;
+  color: #a3aab6;
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.comp-tabs button:hover {
+  color: #ffffff;
+}
+.comp-tabs button[aria-selected="true"] {
+  color: #ffffff;
+  border-bottom-color: var(--db-aurora);
+}
+.comp-points-list {
+  columns: 2;
+  column-gap: 44px;
+  color: #d3d7de;
+  font-size: 14px;
+  line-height: 22px;
+}
+.comp-points-list li {
+  padding-bottom: 10px;
+  break-inside: avoid;
+}
+.comp-each {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px 36px;
+  color: #d3d7de;
+  font-size: 14px;
+  line-height: 22px;
+}
+.comp-each p {
+  margin-top: 8px;
+}
+
+/* before the team is picked, the cards fade out where the results will be */
+.comp-blank {
+  display: block;
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.07);
+}
+.comp-columns.preview {
+  -webkit-mask: linear-gradient(#000 25%, transparent);
+  mask: linear-gradient(#000 25%, transparent);
+}
+.preview .comp-card {
+  border-bottom: 0;
+  border-radius: var(--db-radius) var(--db-radius) 0 0;
+}
+.preview :is(.comp-factor, td) {
+  color: #a3aab6;
+}
+
+@media (max-width: 1000px) {
+  .comp-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .comp-slot {
+    gap: 10px;
+    padding: 6px 6px 6px 14px;
+  }
+  .comp-slot-text b {
+    font-size: 14px;
+    line-height: 19px;
+  }
+}
+@media (max-width: 700px) {
+  .comp-page h1 {
+    margin-bottom: 14px;
+    font-size: 22px;
+    line-height: 30px;
+  }
+  .comp-card {
+    padding: 14px;
+  }
+  .comp-strip {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .comp-strip > * + * {
+    border-top: 1px solid rgba(255, 255, 255, 0.14);
+    border-left: 0;
+  }
+  .comp-slot {
+    gap: 12px;
+    padding: 6px 12px 6px 0;
+  }
+  .comp-slot-text b {
+    font-size: 15px;
+  }
+  .comp-sum {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 20px 0;
+  }
+  .comp-parts {
+    justify-content: space-between;
+    padding-top: 14px;
+    border-top: 1px solid var(--db-border-strong);
+  }
+  .comp-parts > div {
+    padding: 0;
+    text-align: left;
+  }
+  /* the detail goes under the factor's name */
+  .comp-row {
+    grid-template-columns: 18px minmax(0, 1fr) 34px 64px;
+    gap: 4px 10px;
+    padding-block: 9px;
+  }
+  .comp-row .comp-detail {
+    grid-area: 2 / 2 / 3 / 5;
+  }
+  .comp-row .comp-detail:empty,
+  .comp-row.head .comp-detail {
+    display: none;
+  }
+  .comp-row.head .comp-points {
+    grid-column: 3 / 5;
+    text-align: left;
+  }
+  .comp-notes {
+    padding-top: 4px;
+  }
+  .comp-tabs {
+    gap: 20px;
+  }
+  .comp-tabs button {
+    font-size: 15px;
+  }
+  .comp-page table {
+    font-size: 13px;
+  }
+  .comp-base td:nth-child(2) {
+    width: 72px;
+  }
+  .comp-base td:last-child {
+    width: 42px;
+  }
+  /* the longest spec names leave no room for "No change" on one line */
+  .comp-page table:not(.comp-base) td:last-child {
+    white-space: normal;
+  }
+  .comp-points-list {
+    columns: 1;
+  }
+  .comp-each {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 400px) {
+  .comp-tabs {
+    gap: 16px;
+  }
+  .comp-tabs button {
+    font-size: 14px;
+  }
+}

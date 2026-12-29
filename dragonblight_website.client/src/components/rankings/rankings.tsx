@@ -15,9 +15,9 @@ import "../ladder-controls/ladder-page.css";
 import { ClassColor } from "../../helpers/classColorHelper";
 import { useParams } from "react-router";
 import ClassFilter, { ladderFilter } from "../class-filter/class-filter";
-import { LadderPagination, LadderSkeletonRows, MobileDetailRow, MobileDetailsDialog, RegionToggle } from "../ladder-controls/ladder-controls";
+import { LadderNotice, LadderPagination, LadderSkeletonRows, MobileDetailRow, MobileDetailsDialog, RegionToggle } from "../ladder-controls/ladder-controls";
 import { brackets } from "../../helpers/game-flavor";
-import { SoloSpec, defaultBlitzSpec, isBlitzBracket, setShuffleSpecs, setBlitzSpecs, defaultShuffleSpec, isShuffleBracket, shuffleSpecs, blitzSpecs, SoloSpecIcon } from "../../helpers/solo-bracket-specs";
+import { SoloSpec, defaultBlitzSpec, isBlitzBracket, setShuffleSpecs, setBlitzSpecs, defaultShuffleSpec, isShuffleBracket, shuffleSpecs, blitzSpecs, SoloSpecIcon, specDisplayName } from "../../helpers/solo-bracket-specs";
 import SoloSpecFilter from "../solo-spec-filter/solo-spec-filter";
 import { realmName } from "../../helpers/realmNameHelper";
 import { rankOneRatingClass } from "../../helpers/ratingTierHelper";
@@ -39,9 +39,16 @@ function Rankings() {
     Dragonblight.PvpCharacterSummary[]
   >();
   const { URLregion, URLbracket } = useParams();
-  const [region, setRegion] = useState<string>(URLregion ?? "us");
+  const urlRegion = URLregion ?? "us";
+  const urlBracket = URLbracket ?? "3v3";
+  const [region, setRegion] = useState<string>(urlRegion);
   const [page, setPage] = useState<number>(0);
-  const [bracket, setBracket] = useState<string>(URLbracket ?? "3v3");
+  const [bracket, setBracket] = useState<string>(urlBracket);
+  //the ladder the address last named, to notice when it names another
+  const [addressed, setAddressed] = useState({ region: urlRegion, bracket: urlBracket });
+  //how many rows the ladder has at most, once a page that isn't full has shown where it ends
+  const [ladderEnd, setLadderEnd] = useState<number | undefined>(undefined);
+  const [failed, setFailed] = useState<boolean>(false);
   const navigate = useNavigate()
   const [loading, setLoading] = useState<boolean>(true);
   const [selectedClasses, setSelectedClasses] = useState<string[]>(["All Classes"]);
@@ -56,6 +63,11 @@ function Rankings() {
   const request = useRef<number>(0);
   const refreshes = useCharacterRefreshes(region);
   const isSolo = isShuffleBracket(bracket) || isBlitzBracket(bracket);
+  //a solo ladder takes the class filter away, and it comes back with nothing picked
+  if (isSolo && (selectedSpecs.length > 0 || !selectedClasses.includes("All Classes"))) {
+    setSelectedClasses(["All Classes"]);
+    setSelectedSpecs([]);
+  }
 
   function ratingClass(entry: Dragonblight.PvpCharacterSummary): string {
     return rankOneRatingClass(
@@ -128,6 +140,22 @@ function Rankings() {
         setBlitzSpecs(soloSpecsFromLadders.filter((s) => isBlitzBracket(s.slug)).sort((a, b) => classPosition(a.className) - classPosition(b.className)));
       });
   }, [region]);
+  //another ladder or filter starts on its first page, with its length not known yet
+  function backToFirstPage() {
+    setPage(0);
+    setLadderEnd(undefined);
+  }
+  //back, forward and links change the address without a click on this page's controls. Set while rendering, so
+  //the new ladder is never asked for with the old one's page
+  if (addressed.region !== urlRegion || addressed.bracket !== urlBracket) {
+    setAddressed({ region: urlRegion, bracket: urlBracket });
+    if (region !== urlRegion || bracket !== urlBracket) {
+      setRegion(urlRegion);
+      setBracket(urlBracket);
+      setSoloClass(null);
+      backToFirstPage();
+    }
+  }
   //when page changes, call useeffect and update the skip amount
   const handlePageChange = (page: number) => {
     setPage(page);
@@ -138,24 +166,43 @@ function Rankings() {
     if (bracket != bracketName) {
       navigate(`/rankings/${region}/${bracketName}`, { replace: true });
       setBracket(bracketName);
+      backToFirstPage();
     }
   }
   function RegionClick(regionName: string) {
     if (region != regionName) {
       navigate(`/rankings/${regionName}/${bracket}`, { replace: true });
       setRegion(regionName);
+      backToFirstPage();
     }
+  }
+
+  let bracketTab = bracket;
+  if (isShuffleBracket(bracket)) {
+    bracketTab = "shuffle";
+  } else if (isBlitzBracket(bracket)) {
+    bracketTab = "blitz";
+  }
+  //none while the rows load
+  let shownItems = 0;
+  if (!loading && ladderData) {
+    shownItems = ladderData.length;
+  }
+  //a page past the end stays in the pager, to page back from
+  let totalPages: number | undefined = undefined;
+  if (ladderEnd !== undefined) {
+    totalPages = Math.max(Math.ceil(ladderEnd / 50), page + 1);
   }
 
   return (
     <div className="ladder-page">
-      <div className="ladder-toolbar desktopWidth toolbar py-3">
+      <div className="ladder-bar ladder-toolbar desktopWidth toolbar">
 
         <div className={loading ? "div-disabled" : ""}>
           <SegmentedControl.Root
             className="bracket-toggle slider-border w-[300px] grow-0"
             //every spec ladder sits under the one Shuffle or Blitz tab
-            defaultValue={isShuffleBracket(URLbracket) ? "shuffle" : isBlitzBracket(URLbracket) ? "blitz" : URLbracket ?? "3v3"}
+            value={bracketTab}
           >
             <SegmentedControl.Item
               onClick={() => {
@@ -222,7 +269,7 @@ function Rankings() {
           </SegmentedControl.Root>
         </div>
         <div className="toolbar-right">
-          <RegionToggle defaultValue={URLregion ?? "us"} disabled={loading} onSelect={RegionClick} />
+          <RegionToggle value={region} disabled={loading} onSelect={RegionClick} />
         </div>
       </div>
       <div className="ladder-classes">
@@ -232,7 +279,10 @@ function Rankings() {
             selected={bracket}
             onSelect={BracketClick}
             selectedClass={soloClass}
-            onClassSelect={setSoloClass}
+            onClassSelect={(className) => {
+              setSoloClass(className);
+              backToFirstPage();
+            }}
             isBlitz={isBlitzBracket(bracket)}
             isShuffle={isShuffleBracket(bracket)}
           />
@@ -241,6 +291,7 @@ function Rankings() {
           <ClassFilter region={region} onChange={(classes, specs) => {
             setSelectedClasses(classes);
             setSelectedSpecs(specs);
+            backToFirstPage();
           }} />
         )}
       </div>
@@ -248,10 +299,12 @@ function Rankings() {
         <LadderPagination
           page={page}
           onPageChange={handlePageChange}
+          totalPages={totalPages}
           size="compact"
           className=" pb-3"
           navClassName="flex justify-end grow-0"
           showCount
+          shownItems={shownItems}
         />
       </div>
       <Container className="desktopWidth justify-center">
@@ -273,11 +326,8 @@ function Rankings() {
 
             <Table.Body>
               {loading && <LadderSkeletonRows desktopColumns={4} />}
-              {loading &&
-                <div className="h-[1000px]">
-
-                </div>
-              }
+              {/* keeps the page about as tall as it is with rows */}
+              {loading && <tr aria-hidden><td className="h-[1000px]"></td></tr>}
               {/* map acts as a for loop to find character data in ladder */}
               {!loading && ladderData?.map((characterEntry, i) => (
                 <Table.Row onMouseEnter={() => findLeaderboardAlts(characterEntry.charSummary?.name ?? "", characterEntry.charSummary?.realm?.slug ?? "")}
@@ -425,28 +475,27 @@ function Rankings() {
                   </Table.Cell>
                   <Table.Cell className="mobileOnly">
                     <MobileDetailsDialog
-                      region={region}
-                      realm={characterEntry.charSummary?.realm?.slug ?? characterEntry.pvpEntry.character?.realm?.slug}
                       characterName={characterEntry.charSummary?.name ?? characterEntry.pvpEntry.character?.name}
+                      className={characterEntry.charSummary?.character_class?.name}
+                      specName={specDisplayName(
+                        ladders,
+                        bracket,
+                        characterEntry.charSummary?.character_class?.name,
+                        characterEntry.spec || characterEntry.charSummary?.active_spec?.name
+                      )}
                     >
                       <MobileDetailRow label="Rank">{characterEntry.pvpEntry.rank}</MobileDetailRow>
                       <MobileDetailRow label="Rating" valueClassName={ratingClass(characterEntry)}>
                         {characterEntry.pvpEntry.rating}
                       </MobileDetailRow>
-                      <MobileDetailRow label="Player">{characterEntry.pvpEntry.character?.name}</MobileDetailRow>
-                      <MobileDetailRow label="Class">
-                        <span style={{ color: `${ClassColor.get(characterEntry.charSummary?.character_class?.name ?? "")}` }}>
-                          {characterEntry.charSummary?.character_class?.name}
-                        </span>
-                      </MobileDetailRow>
-                      <MobileDetailRow label="Faction">{characterEntry.charSummary?.faction?.name}</MobileDetailRow>
                       <MobileDetailRow label="Server">
                         {realmName(characterEntry.charSummary?.realm ?? characterEntry.pvpEntry.character?.realm)}
                       </MobileDetailRow>
-                      <MobileDetailRow label="Wins" valueClassName="winColor">
+                      <MobileDetailRow label="Faction">{characterEntry.charSummary?.faction?.name}</MobileDetailRow>
+                      <MobileDetailRow label="Wins" valueClassName="text-green-300">
                         {characterEntry.pvpEntry.season_match_statistics?.won}
                       </MobileDetailRow>
-                      <MobileDetailRow label="Losses" valueClassName="lossColor">
+                      <MobileDetailRow label="Losses" valueClassName="text-red-300">
                         {characterEntry.pvpEntry.season_match_statistics?.lost}
                       </MobileDetailRow>
                       <MobileDetailRow label="Win %">{winRate(characterEntry)}</MobileDetailRow>
@@ -456,11 +505,14 @@ function Rankings() {
               ))}
             </Table.Body>
           </Table.Root>
+          {!loading && failed && <LadderNotice text="Could Not Load" />}
+          {!loading && !failed && ladderData?.length === 0 && <LadderNotice text="No Characters" />}
         </Card>
         {/* </Flex> */}
         <LadderPagination
           page={page}
           onPageChange={handlePageChange}
+          totalPages={totalPages}
           size="compact"
           className="pt-1 pb-10"
           navClassName="flex justify-end"
@@ -480,26 +532,53 @@ function Rankings() {
     }
     return DragonblightClient.getLadderFiltered(page * 50, 50, region, ladderFilter(selectedClasses, selectedSpecs), bracket);
   }
+  //a page that isn't full is where the ladder ends
+  function showRows(rows: Dragonblight.PvpCharacterSummary[]) {
+    setLadderData(rows);
+    setFailed(false);
+    const end = page * 50 + rows.length;
+    if (rows.length < 50) {
+      setLadderEnd(end);
+      return;
+    }
+    setLadderEnd((known) => {
+      //the ladder has grown since
+      if (known !== undefined && known < end) {
+        return undefined;
+      }
+      return known;
+    });
+  }
   async function LadderData() {
     request.current++;
     const current = request.current;
     setLoading(true);
     setLadderData([]);
-    const rows = await fetchLadder();
-    //another ladder was picked before this one arrived
-    if (current !== request.current) {
-      return;
+    try {
+      const rows = (await fetchLadder()) ?? [];
+      //another ladder was picked before this one arrived
+      if (current !== request.current) {
+        return;
+      }
+      showRows(rows);
+    } catch (error) {
+      console.error(error);
+      if (current !== request.current) {
+        return;
+      }
+      //no rows, and the controls work again. It says nothing about where the ladder ends
+      setLadderData([]);
+      setFailed(true);
     }
-    setLadderData(rows);
     setLoading(false);
   }
   //new rows take the old ones' place without the page going blank, unless another ladder was picked meanwhile
   async function UpdateLadderData() {
     const current = request.current;
     try {
-      const rows = await fetchLadder();
+      const rows = (await fetchLadder()) ?? [];
       if (current === request.current) {
-        setLadderData(rows);
+        showRows(rows);
       }
     } catch {
       //the rows on screen stay

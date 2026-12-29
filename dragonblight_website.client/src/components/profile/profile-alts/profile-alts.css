@@ -4,6 +4,7 @@
     padding: 12px;
     max-width: 60vw;
     --color-panel: #292c31;
+    container-type: inline-size;
 }
 .border-card {
     border: 2px solid black;
@@ -27,6 +28,7 @@
 
 .alt-grid {
     display: grid;
+    grid-template-columns: var(--alt-wide);
     align-items: center;
     column-gap: 12px;
     font-size: 12px;
@@ -123,5 +125,35 @@
 @media only screen and (max-width: 800px) {
     .alt-pane {
         max-width: unset;
+    }
+}
+/* the pane beside the stats on a smaller screen: the columns give up width, and nothing runs off the side */
+@container (max-width: 800px) {
+    .alt-card,
+    .alt-grid-header {
+        min-width: 0;
+    }
+}
+/* no room for the names beside the ratings: they go on a line above them */
+@container (max-width: 680px) {
+    .alt-grid {
+        grid-template-columns: var(--alt-narrow);
+        gap: 8px 6px;
+    }
+    .alt-character {
+        grid-column: 1 / -1;
+    }
+    .alt-grid-header .alt-character {
+        display: none;
+    }
+    .alt-solo-cell {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+    }
+}
+@media only screen and (max-width: 800px) {
+    .alt-pane {
+        padding: 12px 0;
     }
 }

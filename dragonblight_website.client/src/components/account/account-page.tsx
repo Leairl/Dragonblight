@@ -14,6 +14,8 @@ import "../lfg/lfg.css";
 //match emails stay hidden until the Resend domain is ready to send; true shows the section again
 const showEmail = false;
 
+const supporterClient = new Dragonblight.SupporterClient();
+
 //the player's Dragonblight account: signing up and in are both Battle.net sign-in. Signed in, they choose whether
 //to get LFG match emails and which of their characters show on the profiles' alt lists.
 export default function AccountPage() {
@@ -48,6 +50,12 @@ export default function AccountPage() {
     setSearch({}, { replace: true });
   }
 
+  //the supporter links send back a code rather than a sentence
+  let problemText = problem;
+  if (problem === "patreon") {
+    problemText = "Couldn't connect Patreon";
+  }
+
   //signed in, the page is named after the player's Battle.net name
   let title = "Account";
   if (me?.signedIn) {
@@ -72,7 +80,7 @@ export default function AccountPage() {
       )}
       {problem && (
         <Callout.Root color="red" mb="4">
-          <Callout.Text>{problem} <button className="underline" onClick={dismiss}>Dismiss</button></Callout.Text>
+          <Callout.Text>{problemText} <button className="underline" onClick={dismiss}>Dismiss</button></Callout.Text>
         </Callout.Root>
       )}
       {error && <Callout.Root color="red" mb="4"><Callout.Text>{error}</Callout.Text></Callout.Root>}
@@ -81,6 +89,7 @@ export default function AccountPage() {
       {me && !me.signedIn && <SignedOut onSignedIn={setMe} />}
       {me?.signedIn && (
         <div className="flex flex-col gap-4">
+          <SupporterSection key={me.battleTag} />
           {/* alt lists are on retail and MoP Classic profiles */}
           {getFlavor() !== "forever" && <AltVisibility me={me} catalog={catalog} onChange={setMe} />}
           {showEmail && <EmailSection me={me} onChange={setMe} />}
@@ -202,6 +211,132 @@ function SignedOut({ onSignedIn }: { onSignedIn: (me: Dragonblight.LfgMeDto) => 
         {import.meta.env.DEV && getFlavor() !== "forever" && <DevSignIn onSignedIn={onSignedIn} />}
       </Flex>
     </section>
+  );
+}
+
+//the player's Patreon pledge, and the Twitch channel a supporter is featured with on the home page
+function SupporterSection() {
+  const [status, setStatus] = useState<Dragonblight.SupporterStatus | null>(null);
+  const [login, setLogin] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [twitchError, setTwitchError] = useState<string | null>(null);
+
+  function show(next: Dragonblight.SupporterStatus) {
+    setStatus(next);
+    setLogin(next?.twitchLogin ?? "");
+  }
+
+  useEffect(() => {
+    let ignore = false;
+    supporterClient.me()
+      .then((next) => {
+        if (!ignore) {
+          show(next);
+        }
+      })
+      //the rest of the account works without it
+      .catch(() => undefined);
+    return () => {
+      ignore = true;
+    };
+  }, []);
+
+  async function disconnect() {
+    if (!confirm("Disconnect Patreon?")) {
+      return;
+    }
+    setError(null);
+    setBusy(true);
+    try {
+      show(await supporterClient.disconnectPatreon());
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function saveTwitch(next: string | null) {
+    setTwitchError(null);
+    setBusy(true);
+    try {
+      show(await supporterClient.setTwitch({ login: next ?? undefined }));
+    } catch (e) {
+      setTwitchError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function submitTwitch(e: FormEvent) {
+    e.preventDefault();
+    saveTwitch(login.trim());
+  }
+
+  if (!status?.signedIn) {
+    return null;
+  }
+  const saved = status.twitchLogin ?? "";
+  //what is saved can always be removed, whatever the site or the pledge is up to now
+  if (!status.patreonAvailable && !status.patreonLinked && !status.isSupporter && !saved) {
+    return null;
+  }
+
+  const unchanged = login.trim().toLowerCase() === saved.toLowerCase();
+  let twitchErrorId: string | undefined;
+  if (twitchError) {
+    twitchErrorId = "twitch-error";
+  }
+
+  return (
+    <Section title="Supporter" aside={status.isSupporter && <img src="/Badges/supporter.png" alt="Supporter of Dragonblight" width={34} height={34} />}>
+      <Flex direction="column" gap="4">
+        {(status.patreonAvailable || status.patreonLinked) && (
+          <Flex align="center" justify="between" gap="3" wrap="wrap">
+            <Text size="2" weight="bold">Patreon</Text>
+            {!status.patreonLinked && <Button variant="soft" asChild><a href="/api/Supporter/ConnectPatreon">Connect</a></Button>}
+            {status.patreonLinked && (
+              <Flex align="center" gap="3">
+                {!status.patreonReconnect && <Badge color="green" variant="soft">Linked</Badge>}
+                {status.patreonReconnect && status.patreonAvailable && <Button variant="soft" asChild><a href="/api/Supporter/ConnectPatreon">Reconnect</a></Button>}
+                <Button variant="soft" color="gray" disabled={busy} onClick={disconnect}>Disconnect</Button>
+              </Flex>
+            )}
+          </Flex>
+        )}
+        {error && <Callout.Root color="red" size="1"><Callout.Text>{error}</Callout.Text></Callout.Root>}
+        {status.isSupporter && (
+          <form onSubmit={submitTwitch}>
+            <Text as="label" htmlFor="twitch-login" size="2" weight="bold" className="mb-2 block">Twitch</Text>
+            <Flex gap="2" wrap="wrap">
+              <TextField.Root id="twitch-login" className="flex-1 min-w-48" placeholder="Twitch name" maxLength={100}
+                autoComplete="off" autoCapitalize="none" spellCheck={false} value={login}
+                aria-invalid={twitchError !== null} aria-describedby={twitchErrorId}
+                onChange={(e) => {
+                  setLogin(e.target.value);
+                  setTwitchError(null);
+                }} />
+              <Button type="submit" variant="soft" disabled={busy || unchanged || !login.trim()}>Save</Button>
+              {saved && <Button type="button" variant="soft" color="gray" disabled={busy} onClick={() => saveTwitch(null)}>Remove</Button>}
+            </Flex>
+            {twitchError && <Text as="div" id="twitch-error" role="alert" size="2" color="red" mt="2">{twitchError}</Text>}
+          </form>
+        )}
+        {!status.isSupporter && saved && (
+          <div>
+            <Flex align="center" justify="between" gap="3" wrap="wrap">
+              <Text size="2" weight="bold">Twitch</Text>
+              <Flex align="center" gap="3">
+                <Text size="2">{saved}</Text>
+                <Button variant="soft" color="gray" disabled={busy} onClick={() => saveTwitch(null)}>Remove</Button>
+              </Flex>
+            </Flex>
+            {twitchError && <Text as="div" role="alert" size="2" color="red" mt="2">{twitchError}</Text>}
+          </div>
+        )}
+      </Flex>
+    </Section>
   );
 }
 

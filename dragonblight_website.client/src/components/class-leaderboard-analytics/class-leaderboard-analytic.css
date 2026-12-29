@@ -19,3 +19,447 @@
 .stats-bracket-toggle .rt-SegmentedControlItemLabel {
     padding-inline: 4px;
 }
+
+/* the Stats page: rows of plain-text controls, a bar of classes, and ranked tables on glass cards */
+.stats-page {
+  min-height: 90vh;
+  color: var(--db-text);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.stats-page .ladder-bar {
+  padding-bottom: 14px;
+}
+
+/* the rating slider, as thin as the line under the open bracket */
+.stats-rating {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-left: auto;
+  margin-right: 14px;
+  color: #c6ccd6;
+  font-size: 14px;
+  line-height: 20px;
+  white-space: nowrap;
+}
+.stats-rating b {
+  margin-left: 8px;
+  color: #ffffff;
+  font-weight: 600;
+}
+.stats-rating .rt-SliderRoot {
+  --slider-track-size: 4px;
+  --slider-thumb-size: 16px;
+  flex: none;
+  width: 180px;
+  height: 20px;
+  cursor: pointer;
+  mix-blend-mode: normal;
+}
+.stats-rating .rt-SliderTrack {
+  background: rgba(255, 255, 255, 0.19);
+  border-radius: 2px;
+  box-shadow: none;
+}
+.stats-rating .rt-SliderRange {
+  background: var(--db-aurora);
+  box-shadow: none;
+}
+.stats-rating .rt-SliderThumb::after {
+  inset: 0;
+  background: #ffffff;
+  border: 3px solid var(--db-bg);
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px #ffffff;
+}
+.stats-rating .rt-SliderThumb:focus-visible::after {
+  box-shadow: 0 0 0 1px #ffffff, 0 0 0 3px var(--db-bg), 0 0 0 5px #ffffff;
+}
+
+/* a few classes keep their width and sit in the middle */
+.stats-classes {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 120px);
+  justify-content: center;
+  margin-bottom: 16px;
+  padding: 0 10px;
+  background: color-mix(in srgb, var(--db-surface) 72%, transparent);
+  border: 1px solid var(--db-border-strong);
+  border-radius: var(--db-radius);
+  backdrop-filter: blur(14px);
+}
+.stats-class {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  padding: 14px 2px 11px;
+  border-radius: var(--db-radius);
+}
+button.stats-class {
+  cursor: pointer;
+}
+.stats-class:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: -3px;
+}
+.stats-class-icon {
+  box-sizing: content-box;
+  width: 38px;
+  height: 38px;
+  border: 2px solid var(--class-color, transparent);
+  border-radius: 7px;
+  transition: opacity 0.18s ease, box-shadow 0.18s ease;
+}
+/* Radix takes the border off a skeleton */
+.stats-class-icon.rt-Skeleton {
+  margin: 2px;
+}
+img.stats-class-icon {
+  box-shadow: 0 0 9px color-mix(in srgb, var(--class-color) 55%, transparent);
+}
+.stats-class b {
+  margin-top: 9px;
+  font-size: 14px;
+  line-height: 18px;
+  font-weight: 600;
+}
+.stats-class small {
+  color: var(--db-text-secondary);
+  font-size: 12px;
+  line-height: 16px;
+}
+.stats-class.dimmed img {
+  opacity: 0.38;
+  box-shadow: none;
+}
+.stats-class.dimmed b {
+  color: var(--db-text-secondary);
+}
+.stats-class.on img {
+  box-shadow: 0 0 17px var(--class-color);
+}
+@media (hover: hover) {
+  button.stats-class:hover img {
+    opacity: 1;
+    box-shadow: 0 0 15px color-mix(in srgb, var(--class-color) 85%, transparent);
+  }
+}
+
+.stats-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 460px;
+  align-items: start;
+  gap: 16px;
+}
+.stats-card {
+  min-width: 0;
+  padding: 0 18px 8px;
+  background: color-mix(in srgb, var(--db-surface) 85%, transparent);
+  border: 1px solid var(--db-border-strong);
+  border-radius: var(--db-radius);
+}
+.stats-card header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 0 8px;
+}
+.stats-card h2 {
+  font-size: 17px;
+  line-height: 24px;
+  font-weight: 600;
+}
+.stats-card header span {
+  flex: none;
+  color: var(--db-text-secondary);
+  font-size: 13px;
+  line-height: 20px;
+}
+.stats-empty {
+  padding: 20px 0 24px;
+  border-top: 1px solid var(--db-border);
+  color: var(--db-text-secondary);
+  font-size: 14px;
+  text-align: center;
+}
+.stats-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+.stats-table th {
+  height: 28px;
+  padding: 0;
+  color: var(--db-text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  text-align: left;
+}
+.stats-table td {
+  height: 27px;
+  padding: 0;
+  border-top: 1px solid var(--db-border);
+  font-size: 13px;
+  line-height: 18px;
+}
+.stats-table .stats-rank {
+  width: 34px;
+  color: var(--db-text-secondary);
+}
+.stats-table .stats-role {
+  width: 80px;
+  color: var(--db-text-secondary);
+}
+.stats-table .stats-number {
+  width: 68px;
+  text-align: right;
+}
+.stats-table td.stats-number {
+  color: #c6ccd6;
+}
+.stats-table td.stats-share {
+  color: var(--db-text);
+  font-weight: 600;
+}
+.stats-table .stats-bar {
+  width: 200px;
+  padding-left: 24px;
+}
+.stats-races .stats-rank {
+  width: 28px;
+}
+.stats-races .stats-number {
+  width: 60px;
+}
+.stats-races .stats-bar {
+  width: 80px;
+  padding-left: 18px;
+}
+.stats-bar i {
+  display: block;
+  width: calc(100% * var(--fill));
+  min-width: 3px;
+  height: 4px;
+  background: var(--row-color, var(--db-aurora));
+  border-radius: 0 4px 4px 0;
+  opacity: 0.85;
+}
+.stats-name {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+}
+.stats-name img {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 4px;
+}
+.stats-name > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* a spec's button covers its whole row */
+.stats-table tbody tr {
+  position: relative;
+}
+button.stats-name {
+  cursor: pointer;
+}
+button.stats-name::after {
+  content: "";
+  position: absolute;
+  inset: 0 -18px;
+  z-index: 1; /* over the bar, which would take the click */
+}
+button.stats-name:focus-visible {
+  outline: 0;
+}
+button.stats-name:focus-visible::after {
+  outline: 2px solid #ffffff;
+  outline-offset: -2px;
+}
+@media (hover: hover) {
+  .stats-table tbody tr:hover td {
+    background: var(--db-surface-hover);
+  }
+}
+.stats-table .dimmed td {
+  color: var(--db-text-muted);
+}
+.stats-table .dimmed img,
+.stats-table .dimmed .stats-bar i {
+  opacity: 0.35;
+}
+.stats-table .on td {
+  background: rgba(255, 255, 255, 0.07);
+}
+.stats-table .on .stats-name {
+  font-weight: 600;
+}
+
+/* a team's specs side by side, each icon ringed in its class color */
+.stats-comps td {
+  height: 36px;
+}
+.stats-comps .stats-name {
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  padding: 5px 0;
+}
+.stats-comp-spec {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.stats-comp-spec img {
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--class-color);
+}
+
+/* narrower desktops give up some of the bars, so the longest spec names still fit */
+@media only screen and (max-width: 1240px) {
+  .stats-columns {
+    grid-template-columns: minmax(0, 1fr) 430px;
+  }
+  .stats-specs .stats-bar {
+    width: 100px;
+  }
+  .stats-races .stats-bar {
+    width: 60px;
+  }
+}
+@media only screen and (max-width: 1100px) {
+  .stats-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .stats-specs .stats-bar {
+    width: 200px;
+  }
+  .stats-races .stats-rank {
+    width: 34px;
+  }
+  .stats-races .stats-number {
+    width: 68px;
+  }
+  .stats-races .stats-bar {
+    width: 280px;
+    padding-left: 24px;
+  }
+}
+
+/* phones: the slider gets a row of its own, and each bar runs along the bottom of its row */
+@media only screen and (max-width: 760px) {
+  .ladder-page.stats-page .ladder-bar .ladder-toolbar {
+    flex-wrap: wrap;
+  }
+  .stats-rating {
+    order: 3;
+    width: 100%;
+    margin: 0;
+    padding: 4px 0;
+  }
+  .stats-rating .rt-SliderRoot {
+    flex: 1;
+    width: auto;
+  }
+  .stats-classes {
+    display: flex;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+    padding: 4px;
+  }
+  .stats-class {
+    width: calc(100% / 7);
+    padding: 9px 0 7px;
+  }
+  .stats-class-icon {
+    width: 30px;
+    height: 30px;
+  }
+  .stats-class b {
+    margin-top: 6px;
+    font-size: 13px;
+    line-height: 17px;
+  }
+  .stats-columns {
+    gap: 12px;
+  }
+  .stats-card {
+    padding: 0 10px 8px;
+  }
+  .stats-table .stats-role {
+    display: none;
+  }
+  /* over the widths ladder-page.css sets for the ladders' own columns */
+  .stats-page .stats-table .stats-rank {
+    width: 22px !important;
+  }
+  .stats-page .stats-table .stats-number {
+    width: 50px;
+  }
+  .stats-page .stats-table .stats-bar {
+    width: 0 !important;
+    padding: 0;
+  }
+  .stats-table td {
+    height: 36px;
+  }
+  .stats-bar i {
+    position: absolute;
+    bottom: 0;
+    left: 22px;
+    width: calc((100% - 22px) * var(--fill));
+    height: 2px;
+  }
+  .stats-name {
+    gap: 8px;
+  }
+  button.stats-name::after {
+    inset: 0 -10px;
+  }
+  .stats-comps .stats-name {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    padding: 7px 0;
+  }
+  .stats-page .activity-views {
+    margin-inline: -8px;
+  }
+  .stats-page .activity-views .rt-SegmentedControlItemLabel {
+    padding-inline: 8px;
+  }
+  .stats-card header span {
+    font-size: 12px;
+  }
+  .stats-comp-spec {
+    gap: 6px;
+  }
+}
+
+/* small phones */
+@media only screen and (max-width: 400px) {
+  .stats-page .stats-table .stats-number {
+    width: 46px;
+  }
+  .stats-table .stats-name {
+    gap: 6px;
+    font-size: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stats-class-icon {
+    transition: none;
+  }
+}

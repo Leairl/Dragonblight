@@ -36,16 +36,32 @@
     filter: grayscale(100%);
 }
 
+/* a thin gold frame marks a taken talent, like the retail trees */
+.talentIconWrapper {
+    .talentCard {
+        border-radius: 6px;
+        background: none;
+    }
+    .talentIcon > span:not([class]) {
+        color: #8f98a3;
+    }
+}
 .talentIconWrapper[data-talented="true"] {
     .talentIcon {
         filter: grayscale(0%);
     }
     .talentIcon > span:not([class]) {
-        color:rgb(39, 150, 255);
+        color: #fff;
     }
 
     .talentCard {
-        box-shadow: 0 0 8px 2px rgba(39, 150, 255, 0.7);
+        border-color: #e3b64c;
+    }
+}
+/* the card is taller than its row, so the last one needs room not to be cut off */
+@media only screen and (min-width: 801px) {
+    .talentIconWrapper:last-child {
+        margin-bottom: 28px;
     }
 }
 

@@ -12,7 +12,7 @@ function HomePage() {
   const isLanding = pathname === "/";
   // a character page has the whole artwork behind it, with no header and no search
   const isCharacter = pathname.startsWith("/profile/");
-  const isLadder = /^\/(rankings|activity|cutoffs)(\/|$)/.test(pathname);
+  const isWide = /^\/(rankings|activity|cutoffs|addons|class-stats|composition-score|lfg|account)(\/|$)/.test(pathname);
   let columnClass = "w-full items-center";
   let searchClass = "mb-5 m-20 max-[800px]:mx-0 max-w-[70vw] max-[800px]:max-w-[90vw] w-full";
   let outletClass = "flex flex-row justify-center items-center z-10";
@@ -22,8 +22,8 @@ function HomePage() {
     searchClass = "w-full mb-10 sm:mb-14";
     outletClass = "w-full z-10";
   }
-  if (isLadder) {
-    // the search, the filters and the table are one column, as wide as the landing page's
+  if (isWide) {
+    // the search and the page under it are one column, as wide as the landing page's
     columnClass = "w-full max-w-[var(--db-container)] mx-auto px-4 sm:px-6 pt-14 pb-10 items-center";
     searchClass = "w-full mb-8";
     outletClass = "w-full z-10";

@@ -1,9 +1,10 @@
-import { ComponentPropsWithoutRef, ReactNode, useState } from "react";
+import { ComponentPropsWithoutRef, ReactNode, useEffect, useState } from "react";
 import { Link } from "react-router";
-import { Badge, Button, Flex, Select, Text, Tooltip } from "@radix-ui/themes";
+import { Select } from "@radix-ui/themes";
 import { Dragonblight } from "../../clients/Dragonblight";
+import { classIcon, specIcon } from "../../helpers/classIconHelper";
 import { getFlavor } from "../../helpers/game-flavor";
-import { bracketLabel, errorMessage, lfgClient, slotLabel, timeAgo } from "./lfg-helpers";
+import { bracketLabel, errorMessage, lfgClient, slotLabel } from "./lfg-helpers";
 
 //a link to a group's page; a group from the other game is a full page load, since the game is the path's first part
 export function GroupLink({ flavor, groupId, children, ...rest }: { flavor: string; groupId: number; children: ReactNode }
@@ -22,76 +23,88 @@ export function QueuePanel({ me, catalog, onChange }: {
 }) {
   const entries = me.queue ?? [];
   if (entries.length === 0) {
-    return (
-      <Text as="p" size="2" color="gray">Not queued.</Text>
-    );
+    return <div className="lfg-card lfg-muted">Not queued</div>;
   }
-  return (
-    <Flex direction="column" gap="2">
-      {entries.map((e) => <EntryRow key={e.id} entry={e} me={me} ranges={catalog?.ratingRanges ?? []} onChange={onChange} />)}
-    </Flex>
-  );
+  return entries.map((e) => <Entry key={e.id} entry={e} me={me} ranges={catalog?.ratingRanges ?? []} onChange={onChange} />);
 }
 
-function EntryStatus({ entry }: { entry: Dragonblight.LfgQueueEntryDto }) {
+function entryTitle(entry: Dragonblight.LfgQueueEntryDto): string {
+  const bracket = bracketLabel(entry.bracket);
   if (entry.status === Dragonblight.LfgQueueStatus.Queued) {
-    return <Badge color="amber" variant="soft">Searching · {timeAgo(entry.queuedAt)}</Badge>;
+    return `Searching ${bracket}`;
   }
   if (entry.groupStatus === Dragonblight.LfgGroupStatus.Proposed) {
     if (entry.accepted) {
-      return <Badge color="blue" variant="soft">Accepted · waiting on the others</Badge>;
+      return `${bracket} match accepted`;
     }
-    return <Badge color="blue" variant="solid">Group found: accept it</Badge>;
+    return `${bracket} match found`;
   }
-  return <Badge color="green" variant="soft">In a group</Badge>;
+  return `In a ${bracket} group`;
 }
 
-function EntryRow({ entry, me, ranges, onChange }: {
+function Entry({ entry, me, ranges, onChange }: {
   entry: Dragonblight.LfgQueueEntryDto;
   me: Dragonblight.LfgMeDto;
   ranges: number[];
   onChange: (me: Dragonblight.LfgMeDto) => void;
 }) {
   const posting = me.postings.find((p) => p.id === entry.postingId);
+  const [className, spec] = entry.specKey.split(":");
   let what = slotLabel(entry.specKey);
   if (posting) {
-    what = `${posting.spec} ${posting.character.className} · ${posting.character.name}`;
+    what = `${posting.character.name}, ${what}`;
   }
-  let rating = "unrated";
+  let rating = "Unrated";
   if (entry.rating) {
     rating = String(entry.rating);
   }
-  let otherGame: ReactNode = null;
+  const queued = entry.status === Dragonblight.LfgQueueStatus.Queued;
+  let otherGame = "";
   if (entry.flavor !== getFlavor()) {
-    let name = "Retail";
+    otherGame = " · Retail";
     if (entry.flavor === "classic") {
-      name = "MoP Classic";
+      otherGame = " · MoP Classic";
     }
-    otherGame = <Badge color="gray" variant="outline">{name}</Badge>;
+  }
+  let groupClass = "lfg-button";
+  if (entry.groupStatus === Dragonblight.LfgGroupStatus.Proposed && !entry.accepted) {
+    groupClass += " primary";
   }
   return (
-    <Flex justify="between" align="center" gap="3" wrap="wrap" className="lfg-queue-entry">
-      <div className="min-w-0">
-        <Flex gap="2" align="center" wrap="wrap">
-          <span className="lfg-bracket">{bracketLabel(entry.bracket)}</span>
-          <EntryStatus entry={entry} />
-          {otherGame}
-        </Flex>
-        <Text as="div" size="1" color="gray" mt="1">{what} · matching at {rating} ±{entry.ratingRange}</Text>
+    <div className="lfg-card lfg-queue-entry">
+      <div className="lfg-who-queues">
+        <img src={specIcon(className, spec)} alt="" onError={(e) => { e.currentTarget.src = classIcon(className); }} />
+        <div className="min-w-0">
+          <div className="lfg-heading">{entryTitle(entry)}</div>
+          <div className="lfg-muted">{what} · {rating}{otherGame}</div>
+        </div>
       </div>
-      <Flex gap="2" align="center">
-        {entry.status === Dragonblight.LfgQueueStatus.Queued && ranges.length > 0 && (
-          <RangePicker entry={entry} ranges={ranges} onChange={onChange} />
-        )}
-        {entry.groupId && (
-          <Button asChild size="1">
-            <GroupLink flavor={entry.flavor} groupId={entry.groupId}>Open group</GroupLink>
-          </Button>
-        )}
-        {entry.status === Dragonblight.LfgQueueStatus.Queued && <LeaveButton entry={entry} onChange={onChange} />}
-      </Flex>
-    </Flex>
+      {queued && <Elapsed since={entry.queuedAt} />}
+      {queued && ranges.length > 0 && <RangePicker entry={entry} ranges={ranges} onChange={onChange} />}
+      {entry.groupId && <GroupLink flavor={entry.flavor} groupId={entry.groupId} className={groupClass}>Open group</GroupLink>}
+      {queued && <LeaveButton entry={entry} onChange={onChange} />}
+    </div>
   );
+}
+
+function twoDigits(n: number): string {
+  return String(n).padStart(2, "0");
+}
+
+//how long the search has been running, counting up: "6:12", "1:06:12"
+function Elapsed({ since }: { since: Date | string }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  const seconds = Math.max(0, Math.floor((now - new Date(since).getTime()) / 1000));
+  const minutes = Math.floor(seconds / 60);
+  let text = `${minutes}:${twoDigits(seconds % 60)}`;
+  if (minutes >= 60) {
+    text = `${Math.floor(minutes / 60)}:${twoDigits(minutes % 60)}:${twoDigits(seconds % 60)}`;
+  }
+  return <span className="lfg-number" title="Time in queue">{text}</span>;
 }
 
 //how far apart the group's ratings may be; everyone in a group has to allow the spread, so a wider range only helps
@@ -113,16 +126,15 @@ function RangePicker({ entry, ranges, onChange }: {
     }
   }
   return (
-    <Tooltip content="How far apart your group's ratings may be. Widen it to find players sooner.">
-      <div>
-        <Select.Root size="1" value={String(entry.ratingRange)} disabled={busy} onValueChange={pick}>
-          <Select.Trigger variant="soft" color="gray" aria-label="Rating range" />
-          <Select.Content>
-            {ranges.map((r) => <Select.Item key={r} value={String(r)}>Rating ±{r}</Select.Item>)}
-          </Select.Content>
-        </Select.Root>
-      </div>
-    </Tooltip>
+    <label className="lfg-pick">
+      <span>Range</span>
+      <Select.Root value={String(entry.ratingRange)} disabled={busy} onValueChange={pick}>
+        <Select.Trigger variant="ghost" aria-label="Rating range" />
+        <Select.Content position="popper">
+          {ranges.map((r) => <Select.Item key={r} value={String(r)}>±{r}</Select.Item>)}
+        </Select.Content>
+      </Select.Root>
+    </label>
   );
 }
 
@@ -137,7 +149,7 @@ function LeaveButton({ entry, onChange }: { entry: Dragonblight.LfgQueueEntryDto
       setBusy(false);
     }
   }
-  return <Button size="1" variant="soft" color="gray" disabled={busy} onClick={leave}>Leave queue</Button>;
+  return <button type="button" className="lfg-button" disabled={busy} onClick={leave}>Leave queue</button>;
 }
 
 //the Queue button on one of the player's postings; where the posting stands instead, once it's in
@@ -150,9 +162,9 @@ export function QueueButton({ posting, me, onChange }: {
   const entry = me.queue.find((e) => e.postingId === posting.id);
   if (entry) {
     if (entry.status === Dragonblight.LfgQueueStatus.Queued) {
-      return <Badge color="amber" variant="soft">In queue</Badge>;
+      return <span className="lfg-status on">In queue</span>;
     }
-    return <Badge color="green" variant="soft">Grouped</Badge>;
+    return <span className="lfg-status on">Grouped</span>;
   }
   async function queue() {
     setBusy(true);
@@ -168,5 +180,5 @@ export function QueueButton({ posting, me, onChange }: {
   if (busy) {
     label = "Queueing…";
   }
-  return <Button size="1" disabled={busy} onClick={queue}>{label}</Button>;
+  return <button type="button" className="lfg-button primary" disabled={busy} onClick={queue}>{label}</button>;
 }

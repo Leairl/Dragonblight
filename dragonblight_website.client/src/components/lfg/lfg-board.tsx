@@ -1,12 +1,16 @@
 import { useEffect, useState } from "react";
-import { Button, Callout, Flex, Select, Switch, Text, TextField } from "@radix-ui/themes";
-import { MagnifyingGlassIcon } from "@radix-ui/react-icons";
+import { Callout, Select } from "@radix-ui/themes";
+import * as Dialog from "@radix-ui/react-dialog";
+import { Cross2Icon, MagnifyingGlassIcon } from "@radix-ui/react-icons";
 import { Dragonblight } from "../../clients/Dragonblight";
 import { errorMessage, lfgClient, postable, regionLabel } from "./lfg-helpers";
-import LfgPostingCard from "./lfg-posting-card";
-import LfgPlayerCard from "./lfg-player-card";
+import PostingTable from "./posting-table";
+import { BracketTabs, RegionMark } from "./posting-parts";
 import { NewPosting } from "./my-lfg";
 import ClassFilter, { all_classes, ladderFilter } from "../class-filter/class-filter";
+import { LadderPagination } from "../ladder-controls/ladder-controls";
+import { classIcon, specIcon } from "../../helpers/classIconHelper";
+import "../ladder-controls/ladder-page.css";
 
 const PAGE_SIZE = 24;
 const ANY = "any";
@@ -31,12 +35,16 @@ function chosen<T extends string>(value: T | typeof ANY): T | null {
   return value as T;
 }
 
-//every open posting in this flavor as cards; anyone can browse it. Signed-in players with characters also get the
-//posting form beside it on wide screens.
-export default function LfgBoard({ catalog, me, onChange }: {
+//the regions the board can be narrowed to
+const BOARD_REGIONS = ["us", "eu"];
+
+//every open posting in this flavor; anyone can browse it. "Post a character" opens the form over the board for a player
+//who has one to post, and My LFG for everyone else (onMine)
+export default function LfgBoard({ catalog, me, onChange, onMine }: {
   catalog: Dragonblight.LfgCatalogDto | null;
   me: Dragonblight.LfgMeDto | null;
   onChange: (me: Dragonblight.LfgMeDto) => void;
+  onMine: () => void;
 }) {
   const signedIn = !!me?.signedIn;
   const [searchInput, setSearchInput] = useState("");
@@ -49,14 +57,13 @@ export default function LfgBoard({ catalog, me, onChange }: {
   //the class filter keeps its own picks, so Clear starts a fresh one
   const [classFilterReset, setClassFilterReset] = useState(0);
   const [minRating, setMinRating] = useState(ANY);
-  const [activeOnly, setActiveOnly] = useState(false);
   const [sort, setSort] = useState<Dragonblight.LfgBoardSort>(Dragonblight.LfgBoardSort.Newest);
   const [page, setPage] = useState(1);
   const [board, setBoard] = useState<Dragonblight.LfgBoardDto | null>(null);
-  //which request the shown board answers, so a new filter dims the old cards until its answer arrives
+  //which request the shown board answers, so a new filter dims the old rows until its answer arrives
   const [loadedFor, setLoadedFor] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [open, setOpen] = useState<Dragonblight.LfgPostingDto | null>(null);
+  const [posting, setPosting] = useState(false);
 
   useEffect(() => {
     const timer = setTimeout(() => setSearch(searchInput.trim()), SEARCH_DELAY);
@@ -64,7 +71,7 @@ export default function LfgBoard({ catalog, me, onChange }: {
   }, [searchInput]);
 
   //a new filter starts again from the first page
-  const filterKey = `${search}|${bracket}|${role}|${region}|${classFilter.join(",")}|${minRating}|${activeOnly}|${sort}|${signedIn}`;
+  const filterKey = `${search}|${bracket}|${role}|${region}|${classFilter.join(",")}|${minRating}|${sort}|${signedIn}`;
   const [shownFor, setShownFor] = useState(filterKey);
   if (shownFor !== filterKey) {
     setShownFor(filterKey);
@@ -72,7 +79,7 @@ export default function LfgBoard({ catalog, me, onChange }: {
   }
   //a new posting of the player's own shows up on the board
   const requestKey = `${filterKey}|${page}|${me?.postings.length ?? 0}`;
-  const filtered = search !== "" || bracket !== ANY || role !== ANY || region !== ANY || classFilter.length > 0 || minRating !== ANY || activeOnly;
+  const filtered = search !== "" || bracket !== ANY || role !== ANY || region !== ANY || classFilter.length > 0 || minRating !== ANY;
 
   function clear() {
     setSearchInput("");
@@ -81,7 +88,6 @@ export default function LfgBoard({ catalog, me, onChange }: {
     setRole(ANY);
     setRegion(ANY);
     setMinRating(ANY);
-    setActiveOnly(false);
     setClassFilter([]);
     setClassFilterReset((n) => n + 1);
   }
@@ -105,7 +111,7 @@ export default function LfgBoard({ catalog, me, onChange }: {
       roleParam,
       chosen(region),
       classFilter,
-      min, searchParam, role === DPS, activeOnly, sort, page, PAGE_SIZE)
+      min, searchParam, role === DPS, false, sort, page, PAGE_SIZE)
       .then((b) => {
         if (live) {
           setBoard(b);
@@ -121,7 +127,7 @@ export default function LfgBoard({ catalog, me, onChange }: {
     return () => {
       live = false;
     };
-  }, [search, bracket, role, region, classFilter, minRating, activeOnly, page, sort, requestKey]);
+  }, [search, bracket, role, region, classFilter, minRating, page, sort, requestKey]);
 
   const loading = loadedFor !== requestKey;
   let countText = "Players";
@@ -131,10 +137,6 @@ export default function LfgBoard({ catalog, me, onChange }: {
       countText = "1 player";
     }
   }
-  let gridClass = "grid gap-4 @2xl:grid-cols-2 @5xl:grid-cols-3 transition-opacity";
-  if (loading && board) {
-    gridClass += " opacity-60";
-  }
   const pages = Math.max(1, Math.ceil((board?.total ?? 0) / PAGE_SIZE));
   //the class list comes from Blizzard per region; it's the same in every region, so any picked region (or US) does
   let classRegion = "us";
@@ -142,16 +144,49 @@ export default function LfgBoard({ catalog, me, onChange }: {
     classRegion = "eu";
   }
   const postCharacters = postable(me?.characters ?? [], catalog);
-  const canPost = !!me?.signedIn && postCharacters.length > 0;
-  let layoutClass = "grid gap-6 items-start";
-  if (canPost) {
-    layoutClass += " xl:grid-cols-[minmax(0,1fr)_380px]";
+
+  function post() {
+    if (me?.signedIn && postCharacters.length > 0) {
+      setPosting(true);
+      return;
+    }
+    onMine();
+  }
+
+  let regionsClass = "lfg-regions";
+  if (region !== ANY) {
+    regionsClass += " picked";
+  }
+  function toggleRegion(value: string) {
+    if (region === value) {
+      setRegion(ANY);
+      return;
+    }
+    setRegion(value);
   }
 
   return (
-    <div className={layoutClass}>
-      <Flex direction="column" gap="4" className="min-w-0">
-        {/* the same class and spec picker as the rankings */}
+    <>
+      <div className="lfg-bar">
+        <BracketTabs value={bracket} onChange={setBracket} options={[
+          { value: ANY, label: "All" },
+          { value: Dragonblight.LfgBracket.TwoVsTwo, label: "2v2" },
+          { value: Dragonblight.LfgBracket.ThreeVsThree, label: "3v3" },
+        ]} />
+        <div className={regionsClass} role="group" aria-label="Region">
+          {BOARD_REGIONS.map((r) => (
+            <button key={r} type="button" aria-pressed={region === r} aria-label={regionLabel(r)} onClick={() => toggleRegion(r)}>
+              <RegionMark region={r} />
+            </button>
+          ))}
+        </div>
+        <button type="button" className="lfg-post" onClick={post} aria-label="Post a character">
+          Post<span className="lfg-wide"> a character</span>
+        </button>
+      </div>
+
+      {/* the rankings' class and spec picker, in the rankings' strip */}
+      <div className="ladder-page lfg-classes">
         <ClassFilter key={classFilterReset} region={classRegion} onChange={(classes, specs) => {
           let next: string[] = [];
           if (!classes.includes(all_classes)) {
@@ -159,94 +194,72 @@ export default function LfgBoard({ catalog, me, onChange }: {
           }
           setClassFilter(next);
         }} />
+      </div>
 
-        <div className="lfg-filters">
-          <TextField.Root className="lfg-filter-search" placeholder="Search by character, realm or BattleTag…" value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)} aria-label="Search players">
-            <TextField.Slot><MagnifyingGlassIcon /></TextField.Slot>
-          </TextField.Root>
-          <FilterSelect label="Bracket" value={bracket} onChange={setBracket} options={[
-            { value: ANY, label: "All brackets" },
-            { value: Dragonblight.LfgBracket.TwoVsTwo, label: "2v2" },
-            { value: Dragonblight.LfgBracket.ThreeVsThree, label: "3v3" },
-          ]} />
-          <FilterSelect label="Role" value={role} onChange={setRole} options={roleOptions} />
-          <FilterSelect label="Region" value={region} onChange={setRegion} options={[
-            { value: ANY, label: "All regions" },
-            ...(catalog?.regions ?? []).map((r) => ({ value: r, label: regionLabel(r) })),
-          ]} />
-          <FilterSelect label="Minimum rating" value={minRating} onChange={setMinRating} options={[
-            { value: ANY, label: "Any" },
-            ...minimumRatings.map((r) => ({ value: String(r), label: `${r}+` })),
-          ]} />
-          <label className="flex items-center gap-2 self-end h-8 text-sm text-white/80 cursor-pointer whitespace-nowrap">
-            <Switch size="1" checked={activeOnly} onCheckedChange={setActiveOnly} />
-            Active today
-          </label>
-        </div>
+      <div className="lfg-tools">
+        <label className="lfg-find">
+          <MagnifyingGlassIcon width={17} height={17} aria-hidden />
+          <input type="search" placeholder="Character, realm or BattleTag" value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)} aria-label="Search players" />
+        </label>
+        <Pick label="Role" value={role} onChange={setRole} options={roleOptions} />
+        <Pick label="Min rating" value={minRating} onChange={setMinRating} options={[
+          { value: ANY, label: "Any" },
+          ...minimumRatings.map((r) => ({ value: String(r), label: `${r}+` })),
+        ]} />
+      </div>
 
-        <Flex justify="between" align="center" gap="3" wrap="wrap">
-          <Text size="2" weight="medium">
-            {countText}
-            {filtered && <Text color="gray" weight="regular"> match your filters</Text>}
-            {filtered && <Button variant="ghost" color="gray" size="1" ml="3" onClick={clear}>Clear filters</Button>}
-          </Text>
-          <Flex align="center" gap="2">
-            <Text size="1" color="gray">Sort</Text>
-            <Select.Root value={sort} onValueChange={(v) => setSort(v as Dragonblight.LfgBoardSort)} size="1">
-              <Select.Trigger variant="ghost" aria-label="Sort" />
-              <Select.Content position="popper">
-                <Select.Item value={Dragonblight.LfgBoardSort.Newest}>Newest first</Select.Item>
-                <Select.Item value={Dragonblight.LfgBoardSort.Rating}>Highest rating</Select.Item>
-              </Select.Content>
-            </Select.Root>
-          </Flex>
-        </Flex>
+      <div className="lfg-summary">
+        <b>{countText}</b>
+        {classFilter.length > 0 && <Picked filter={classFilter} />}
+        {filtered && <button type="button" className="lfg-text-link" onClick={clear}>Clear filters</button>}
+        <Pick label="Sort" value={sort} onChange={(v) => setSort(v as Dragonblight.LfgBoardSort)} options={[
+          { value: Dragonblight.LfgBoardSort.Newest, label: "Newest first" },
+          { value: Dragonblight.LfgBoardSort.Rating, label: "Highest rating" },
+        ]} />
+      </div>
 
-        {error && <Callout.Root color="red"><Callout.Text>{error}</Callout.Text></Callout.Root>}
+      {error && <Callout.Root color="red" mb="3"><Callout.Text>{error}</Callout.Text></Callout.Root>}
+      {!board && !error && <div className="lfg-card lfg-empty">Loading players…</div>}
+      {board?.items.length === 0 && <EmptyBoard filtered={filtered} onClear={clear} />}
+      {board && board.items.length > 0 && <PostingTable postings={board.items} catalog={catalog} loading={loading} />}
 
-        <div className="@container">
-          {!board && !error && <div className="lfg-empty">Loading players…</div>}
-          {board?.items.length === 0 && <EmptyBoard filtered={filtered} onClear={clear} />}
-          {board && board.items.length > 0 && (
-            <div className={gridClass}>
-              {board.items.map((p) => <LfgPostingCard key={p.id} posting={p} catalog={catalog} onOpen={() => setOpen(p)} />)}
-            </div>
-          )}
-        </div>
-
-        {pages > 1 && (
-          <Flex justify="center" align="center" gap="3">
-            <Button variant="soft" color="gray" disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</Button>
-            <Text size="2" color="gray">Page {page} of {pages}</Text>
-            <Button variant="soft" color="gray" disabled={page >= pages} onClick={() => setPage(page + 1)}>Next</Button>
-          </Flex>
-        )}
-      </Flex>
-
-      {/* posting without leaving the board; on narrower screens it's on My LFG */}
-      {canPost && me && (
-        <aside className="hidden xl:block sticky top-[72px]">
-          <NewPosting characters={postCharacters} catalog={catalog} onChange={onChange} compact />
-        </aside>
+      {pages > 1 && (
+        <LadderPagination page={page - 1} onPageChange={(p) => setPage(p + 1)} totalPages={pages} size="compact"
+          className="mt-4" navClassName="flex justify-center" />
       )}
 
-      <LfgPlayerCard posting={open} catalog={catalog} onClose={() => setOpen(null)} />
-    </div>
+      <Dialog.Root open={posting} onOpenChange={setPosting}>
+        <Dialog.Portal>
+          <Dialog.Overlay className="lfg-form-overlay" />
+          <Dialog.Content className="lfg-form-dialog dark" aria-describedby={undefined}>
+            <div className="flex items-center justify-between mb-3">
+              <Dialog.Title className="lfg-heading">Post a character</Dialog.Title>
+              <Dialog.Close className="lfg-icon-button" aria-label="Close"><Cross2Icon width={18} height={18} /></Dialog.Close>
+            </div>
+            <NewPosting characters={postCharacters} catalog={catalog} onChange={(next) => {
+              onChange(next);
+              setPosting(false);
+            }} />
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
+    </>
   );
 }
 
-function FilterSelect({ label, value, onChange, options }: {
+//a filter as plain text: its name, then what's picked
+function Pick({ label, value, onChange, options }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
   options: { value: string; label: string }[];
 }) {
   return (
-    <label className="flex flex-col gap-1 min-w-0">
-      <span className="lfg-filter-label">{label}</span>
+    <label className="lfg-pick">
+      <span>{label}</span>
       <Select.Root value={value} onValueChange={onChange}>
-        <Select.Trigger className="lfg-filter-trigger" aria-label={label} />
+        <Select.Trigger variant="ghost" aria-label={label} />
         <Select.Content position="popper">
           {options.map((o) => <Select.Item key={o.value} value={o.value}>{o.label}</Select.Item>)}
         </Select.Content>
@@ -255,16 +268,33 @@ function FilterSelect({ label, value, onChange, options }: {
   );
 }
 
+//the picked classes and specs as icons, beside the count they lead to
+function Picked({ filter }: { filter: string[] }) {
+  return (
+    <span className="lfg-picked">
+      {filter.map((entry) => {
+        const [className, spec] = entry.split(":");
+        let icon = classIcon(className);
+        let title = className;
+        if (spec) {
+          icon = specIcon(className, spec);
+          title = `${spec} ${className}`;
+        }
+        return <img key={entry} src={icon} alt={title} title={title} />;
+      })}
+    </span>
+  );
+}
+
 function EmptyBoard({ filtered, onClear }: { filtered: boolean; onClear: () => void }) {
-  let hint = "Be the first: post your character under My LFG.";
+  let text = "No players yet";
   if (filtered) {
-    hint = "Try fewer filters, or post your own character under My LFG.";
+    text = "No players match";
   }
   return (
-    <div className="lfg-empty">
-      <Text as="p" size="3" weight="medium">No players match</Text>
-      <Text as="p" size="2" color="gray" mt="1">{hint}</Text>
-      {filtered && <Button mt="3" variant="soft" onClick={onClear}>Clear filters</Button>}
+    <div className="lfg-card lfg-empty">
+      <p>{text}</p>
+      {filtered && <button type="button" className="lfg-button" onClick={onClear}>Clear filters</button>}
     </div>
   );
 }

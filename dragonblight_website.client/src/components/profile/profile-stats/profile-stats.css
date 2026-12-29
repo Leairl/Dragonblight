@@ -49,3 +49,12 @@
   background: rgba(248, 196, 58, 0.12);
   cursor: help;
 }
+/* a number stays on one line. Each row splits its own width, so a long name only gives way to its own number */
+.profile-stats .dropdown-accordionCard .rt-DataListItem {
+  display: flex;
+  justify-content: space-between;
+}
+.profile-stats .rt-DataListValue {
+  flex: none;
+  white-space: nowrap;
+}

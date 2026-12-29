@@ -94,7 +94,8 @@ partial class WarcraftRedisProxy
             //gets character data from wow api
             //storing into GetCharacter and pulls data with server, characterName, and region
             var GetCharacter = await warcraftClient.GetCharacterProfileSummaryAsync(server, characterName, ns, GetRegion(region), GetLocale(region));
-            if (GetCharacter.Success && GetCharacter.Value != null)
+            //null when Blizzard couldn't be reached or answered with nothing
+            if (GetCharacter != null && GetCharacter.Success && GetCharacter.Value != null)
             {
                 await InsertCacheCharacter(characterName, server, ns, flavor);
                 await RecordCharacter(GetCharacter.Value.Id, GetCharacter.Value.Name, GetCharacter.Value.Realm.Slug, region, flavor);
