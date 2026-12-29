@@ -15,7 +15,7 @@ import TalentViewer from "../../talent-viewer/talent-viewer";
 import GlyphViewer from "../../glyph-viewer/glyph-viewer";
 import RetailTalentViewer from "../../retail-talent-viewer/retail-talent-viewer";
 import ProfileAlts from "../profile-alts/profile-alts";
-import { realmDisplayName } from "../../../helpers/realmNameHelper";
+import { realmName, realmDisplayName } from "../../../helpers/realmNameHelper";
 import { InfoCircledIcon } from "@radix-ui/react-icons";
 import { getFlavor, wowheadUrl } from "../../../helpers/game-flavor";
 import { installTierSetSpecFilter } from "../../../helpers/wowhead-tier-set";
@@ -832,7 +832,7 @@ const ProfileEquipment: FC<profileEquipmentProps> = (props) => {
 
   //blizzard's realm name once the summary arrives, the slug spelled out until then
   function getRealmName(): string {
-    return props.characterProfileSummary?.realm?.name ?? realmDisplayName(server);
+    return realmName({ name: props.characterProfileSummary?.realm?.name, slug: server });
   }
 
   function getEnchantName(s: number): string {

@@ -123,14 +123,36 @@
     display: none;
   }
 }
-@media only screen and (max-width: 500px) {
-  .nameplate {
-    grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(0, 1fr);
-  }
-}
+/* phones: every line of text is centered on the card, with nothing beside the name to push it off */
 @media only screen and (max-width: 800px) {
-  .nameplate-icons {
-    justify-self: center;
+  .nameplate {
+    grid-template-areas:
+      "name"
+      "guild"
+      "level"
+      "icons";
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(28px, auto) auto auto 38px;
+    row-gap: 2px;
+  }
+  /* 48px is what the page leaves at its sides: a long name gets smaller to stay on one line */
+  .nameplate-name.rt-Heading {
+    font-size: clamp(15px, (100vw - 48px) / (var(--name-length) * 0.56), 20px);
+    text-wrap: balance;
+  }
+  .nameplate-guild {
+    top: 0;
+    font-size: 16px;
+  }
+  .nameplate-level {
+    flex-direction: row;
     justify-content: center;
+    margin-bottom: 8px;
+  }
+  .nameplate-level:empty {
+    display: none;
+  }
+  .nameplate-level > span + span::before {
+    display: inline;
   }
 }

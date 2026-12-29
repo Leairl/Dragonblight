@@ -35,6 +35,10 @@ const ForeverPopulation: React.FC<ForeverPopulationProps> = (props) => {
   const inRuleset = props.groups.filter((g) => props.ruleset === "all" || String(g.rulesetId) === props.ruleset);
   const shown = inRuleset.filter((g) => g.region === props.region);
 
+  function factionCount(faction: string) {
+    return sum(shown.filter((g) => g.faction === faction.toUpperCase()));
+  }
+
   function count(value: number, all: number, showShare: boolean) {
     return (
       <span className="population-count">
@@ -46,7 +50,7 @@ const ForeverPopulation: React.FC<ForeverPopulationProps> = (props) => {
     );
   }
 
-  function rulesetTile(id: string, name: string, value: number) {
+  function rulesetTile(id: string, name: React.ReactNode, value: number) {
     return (
       <button key={id} type="button" className="population-option" disabled={props.loading} aria-pressed={props.ruleset === id} onClick={() => props.onRuleset(id)}>
         <span className="population-name">{name}</span>
@@ -89,13 +93,16 @@ const ForeverPopulation: React.FC<ForeverPopulationProps> = (props) => {
         {["Alliance", "Horde"].map((faction) => (
           <div key={faction}>
             <span className="population-name"><img src={`/Factions/${faction}.png`} alt="" width={18} height={18} />{faction}</span>
-            {count(sum(shown.filter((g) => g.faction === faction.toUpperCase())), sum(shown), true)}
+            {count(factionCount(faction), sum(shown), true)}
           </div>
         ))}
+        <div className="population-split" aria-hidden="true">
+          {!props.loading && ["Alliance", "Horde"].map((faction) => <i key={faction} style={{ flex: `${factionCount(faction)} 0 0` }} />)}
+        </div>
       </div>
       <div className="population-options">
         <div className="population-rulesets" role="group" aria-label="Ruleset">
-          {rulesetTile("all", "All", sum(inRegion))}
+          {rulesetTile("all", <>All <span className="population-all">rulesets</span></>, sum(inRegion))}
           {props.rulesets.map((ruleset) =>
             rulesetTile(String(ruleset.id), ruleset.name, sum(inRegion.filter((g) => g.rulesetId === ruleset.id))))}
         </div>

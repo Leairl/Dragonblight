@@ -3,7 +3,7 @@ import Select, { Option } from "rc-select";
 import { Dragonblight } from "../../clients/Dragonblight";
 import { ClassColor } from "../../helpers/classColorHelper";
 import { classIcon, specIcon } from "../../helpers/classIconHelper";
-import { realmDisplayName, realmSlug } from "../../helpers/realmNameHelper";
+import { plainRealmName, realmDisplayName, realmSlug } from "../../helpers/realmNameHelper";
 import { useTypedSearch } from "../../helpers/use-typed-search";
 import "../home-page/search-box.less";
 
@@ -70,12 +70,12 @@ const CompareSearch: FC<CompareSearchProps> = (props) => {
             c.id != props.excludeId
         );
         const options = matches.map((c) => (
-          <Option value={`${c.name}-${c.realm?.name}`} key={`${c.name}|${c.realm?.slug}|${regionOf(c)}`}>
+          <Option value={`${c.name}-${plainRealmName(c.realm?.name)}`} key={`${c.name}|${c.realm?.slug}|${regionOf(c)}`}>
             <div className="flex items-center">
               <img src={iconOf(c)} title={c.active_spec?.name} alt="" height="22px" width="22px" />
               <img className="ml-1" src={`/Factions/${c.faction?.name}.png`} height="22px" width="22px" />
               <span className="pl-2 flex-1 min-w-0 truncate" style={{ color: ClassColor.get(c.character_class?.name ?? "") }}>
-                {c.name}-{c.realm?.name}
+                {c.name}-{plainRealmName(c.realm?.name)}
               </span>
               <img src={`/Regions/${regionOf(c)}.svg`} height="22px" width="22px" />
             </div>

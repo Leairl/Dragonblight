@@ -171,25 +171,93 @@
         flex-wrap: nowrap;
         align-items: stretch;
     }
-    /* 2v2, 3v3, 5v5 and RBG share one row, so the cards split its width rather than wrap */
+    /* a row for each bracket, like the title rows under them: bracket, rating, record over highest, history */
     .rating-bracket-row {
-        flex-wrap: nowrap;
-        justify-content: stretch;
+        flex-flow: column nowrap;
+        gap: 8px;
         width: 100%;
+        /* the space between two sections, above and below */
+        padding: 20px 0;
     }
     .rating-card {
-        flex: 1 1 0;
-        width: auto;
+        flex: none;
+        width: 100%;
+        padding: 0;
+        text-align: left;
     }
     .rating-solo-section {
         max-width: none;
+        margin: 0 0 20px;
+        padding: 0;
     }
-    .rating-padding {
-        padding: 8px;
+    .rating-card .rating-padding {
+        display: grid;
+        grid-template-columns: 52px 1fr auto 24px;
+        grid-template-rows: 18px 18px;
+        column-gap: 12px;
+        align-content: center;
+        align-items: center;
+        /* as tall as a title row */
+        height: 52px;
+        min-height: 0;
+        margin: 0;
+        padding: 0 12px 0 16px;
     }
-    /* four digits have to fit inside a card of a four bracket row on a narrow phone */
-    .rating-value {
-        font-size: clamp(1.25rem, 6.5vw, 1.875rem);
+    .rating-card .rating-padding > * {
+        grid-column: 3;
+        justify-self: end;
+        margin: 0;
+    }
+    .rating-card .rating-padding > .rt-Heading,
+    .rating-card .rating-padding > .rt-Heading + div {
+        grid-row: 1 / -1;
+        justify-self: start;
+    }
+    .rating-card .rating-padding > .rt-Heading {
+        grid-column: 1;
+    }
+    .rating-card .rating-padding > .rt-Heading + div {
+        grid-column: 2;
+    }
+    .rating-card .rating-value {
+        font-size: 24px;
+        line-height: 32px;
+    }
+    /* the history button and the highest rating are cells of the row themselves */
+    .rating-card .rating-card-foot {
+        display: contents;
+    }
+    .rating-card .rating-history-trigger {
+        grid-area: 1 / 4 / -1 / 4;
+    }
+    .rating-card .rating-highest {
+        grid-area: 2 / 3;
+        justify-self: end;
+        margin: 0;
+    }
+    .rating-highest-word {
+        display: none;
+    }
+    .rating-card .rating-unplayed {
+        grid-template-rows: 36px;
+    }
+    .rating-unplayed .rating-highest {
+        grid-row: 1;
+    }
+    /* a dash instead of 0 */
+    .rating-card .rating-unplayed .rating-value {
+        font-size: 0;
+    }
+    .rating-card .rating-unplayed .rating-value::before {
+        content: "\2013";
+        font-size: 24px;
+        color: #8b959d;
+    }
+    .rating-card .rt-Skeleton {
+        height: 52px;
+    }
+    .rating-solo-table thead th {
+        background: none;
     }
 
 }

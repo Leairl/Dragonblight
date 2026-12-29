@@ -13,12 +13,12 @@ function shortSeason(season: string | undefined): string {
 }
 
 /** The titles behind a Gladiator or Rank 1 icon, each with its season and a link to Wowhead. */
-function TitleList(props: { achievements: Dragonblight.SeasonalAchievement[] | undefined }) {
+function TitleList(props: { achievements: Dragonblight.SeasonalAchievement[] | undefined; noTooltip?: boolean }) {
   return (
     <ul className="title-list">
       {props.achievements?.map((achievement) => (
         <li key={achievement.id}>
-          <AchievementLink id={achievement.id} className="title-list-row">
+          <AchievementLink id={achievement.id} className="title-list-row" noTooltip={props.noTooltip}>
             <span className="title-list-name">{titleName(achievement)}</span>
             <span className="title-list-season">{shortSeason(achievement.season)}</span>
           </AchievementLink>

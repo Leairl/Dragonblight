@@ -10,6 +10,7 @@ import CompositionPicker from "./composition-picker";
 import PostingTable, { Character, Ratings } from "./posting-table";
 import { BracketTabs } from "./posting-parts";
 import { QueueButton, QueuePanel } from "./lfg-queue";
+import { plainRealmName } from "../../helpers/realmNameHelper";
 
 //the signed-in player's own LFG in this flavor: their postings, then their characters beside the posting form
 export default function MyLfg({ me, catalog, onChange }: {
@@ -261,7 +262,7 @@ export function NewPosting({ characters, catalog, onChange }: {
               {characters.map((c) => (
                 <Select.Item key={c.id} value={String(c.id)}>
                   <span style={{ color: classColor(catalog, c.className) }} className="font-medium">{c.name}</span>
-                  <span className="text-white/60"> · {c.realmName}</span>
+                  <span className="text-white/60"> · {plainRealmName(c.realmName)}</span>
                 </Select.Item>
               ))}
             </Select.Content>

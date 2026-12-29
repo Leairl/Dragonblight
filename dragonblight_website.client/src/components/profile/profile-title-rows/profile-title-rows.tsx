@@ -12,7 +12,8 @@ interface ProfileTitleRowsProps {
 }
 
 //Phones only: the Gladiator and Rank 1 icons from the profile header, one row each under the rating
-//cards with what they count spelled out. Tapping a row lists every title it counts.
+//cards with what they count spelled out. Tapping a row lists every title it counts,
+//without Wowhead's tooltip, which would cover the list.
 const ProfileTitleRows: FC<ProfileTitleRowsProps> = ({ characterNotFound }) => {
   const { region, server, characterName } = useParams();
   const [tiers, setTiers] = useState<Dragonblight.TierAchievements[]>([]);
@@ -56,7 +57,7 @@ const ProfileTitleRows: FC<ProfileTitleRowsProps> = ({ characterNotFound }) => {
             </Card>
           }
         >
-          <TitleList achievements={a.achievements} />
+          <TitleList achievements={a.achievements} noTooltip />
         </TapPopover>
       ))}
     </div>
