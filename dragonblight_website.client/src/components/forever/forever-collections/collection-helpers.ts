@@ -14,6 +14,8 @@ export interface CollectionEntry {
   muted?: boolean;
   // a pet's own creature display, whose render is its large preview
   displayId?: number;
+  // every item an appearance can have come from: Blizzard doesn't say which one the account owns
+  items?: Dragonblight.ForeverAppearanceItem[];
 }
 
 export function mountEntries(mounts: Dragonblight.ForeverCollectedMount[] | undefined): CollectionEntry[] {
@@ -52,18 +54,23 @@ export function toyEntries(toys: Dragonblight.ForeverCollectedToy[] | undefined)
 
 const qualityRank = ["POOR", "COMMON", "UNCOMMON", "RARE", "EPIC", "LEGENDARY", "ARTIFACT", "HEIRLOOM"];
 
-// A slot's appearances, best quality first and then by name. Appearances with no item in Blizzard's
-// API have no name, so they come last, dimmed.
+// A slot's appearances, best quality first and then by name. Appearances none of whose items has a
+// name come last, dimmed.
 export function appearanceEntries(appearances: Dragonblight.ForeverAppearance[] | undefined): CollectionEntry[] {
   return (appearances ?? [])
-    .map((appearance) => ({
-      kind: "appearance" as const,
-      key: `appearance/${appearance.id}`,
-      id: appearance.id,
-      name: appearance.name ?? "Unnamed appearance",
-      quality: appearance.quality,
-      muted: !appearance.name,
-    }))
+    .map((appearance) => {
+      const items = appearance.items ?? [];
+      const first = items.at(0);
+      return {
+        kind: "appearance" as const,
+        key: `appearance/${appearance.id}`,
+        id: appearance.id,
+        name: first?.name ?? "Unnamed appearance",
+        quality: first?.quality,
+        muted: !first?.name,
+        items: items,
+      };
+    })
     .sort((a, b) => Number(a.muted) - Number(b.muted)
       || qualityRank.indexOf(b.quality ?? "") - qualityRank.indexOf(a.quality ?? "")
       || a.name.localeCompare(b.name));
@@ -72,7 +79,9 @@ export function appearanceEntries(appearances: Dragonblight.ForeverAppearance[] 
 export function filterEntries(entries: CollectionEntry[], query: string): CollectionEntry[] {
   const text = query.trim().toLocaleLowerCase();
   if (!text) return entries;
-  return entries.filter((entry) => entry.name.toLocaleLowerCase().includes(text) || entry.detail?.toLocaleLowerCase().includes(text));
+  return entries.filter((entry) => entry.name.toLocaleLowerCase().includes(text)
+    || entry.detail?.toLocaleLowerCase().includes(text)
+    || entry.items?.some((item) => item.name?.toLocaleLowerCase().includes(text)));
 }
 
 type QualityColor = "gray" | "green" | "blue" | "purple" | "orange" | "amber" | "cyan";

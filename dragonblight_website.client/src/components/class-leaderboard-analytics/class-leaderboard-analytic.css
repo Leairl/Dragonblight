@@ -210,13 +210,12 @@ img.stats-class-icon {
   width: 34px;
   color: var(--db-text-secondary);
 }
-.stats-table .stats-role {
-  width: 80px;
-  color: var(--db-text-secondary);
-}
 .stats-table .stats-number {
   width: 68px;
   text-align: right;
+}
+.stats-table .stats-share {
+  width: 82px;
 }
 .stats-table td.stats-number {
   color: #c6ccd6;
@@ -233,10 +232,13 @@ img.stats-class-icon {
   width: 28px;
 }
 .stats-races .stats-number {
-  width: 60px;
+  width: 54px;
+}
+.stats-races .stats-share {
+  width: 78px;
 }
 .stats-races .stats-bar {
-  width: 80px;
+  width: 68px;
   padding-left: 18px;
 }
 .stats-bar i {
@@ -335,7 +337,7 @@ button.stats-name:focus-visible::after {
     width: 100px;
   }
   .stats-races .stats-bar {
-    width: 60px;
+    width: 44px;
   }
 }
 @media only screen and (max-width: 1100px) {
@@ -350,6 +352,9 @@ button.stats-name:focus-visible::after {
   }
   .stats-races .stats-number {
     width: 68px;
+  }
+  .stats-races .stats-share {
+    width: 82px;
   }
   .stats-races .stats-bar {
     width: 280px;
@@ -397,15 +402,15 @@ button.stats-name:focus-visible::after {
   .stats-card {
     padding: 0 10px 8px;
   }
-  .stats-table .stats-role {
-    display: none;
-  }
   /* over the widths ladder-page.css sets for the ladders' own columns */
   .stats-page .stats-table .stats-rank {
     width: 22px !important;
   }
   .stats-page .stats-table .stats-number {
     width: 50px;
+  }
+  .stats-page .stats-table .stats-share {
+    width: 74px;
   }
   .stats-page .stats-table .stats-bar {
     width: 0 !important;
@@ -451,6 +456,12 @@ button.stats-name:focus-visible::after {
 @media only screen and (max-width: 400px) {
   .stats-page .stats-table .stats-number {
     width: 46px;
+  }
+  .stats-page .stats-table .stats-share {
+    width: 64px;
+  }
+  .stats-page .stats-table th {
+    font-size: 11px;
   }
   .stats-table .stats-name {
     gap: 6px;

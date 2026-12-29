@@ -12,7 +12,7 @@ function HomePage() {
   const isLanding = pathname === "/";
   // a character page has the whole artwork behind it, with no header and no search
   const isCharacter = pathname.startsWith("/profile/");
-  const isWide = /^\/(rankings|activity|cutoffs|addons|class-stats|composition-score|lfg|account)(\/|$)/.test(pathname);
+  const isWide = /^\/(rankings|activity|cutoffs|addons|class-stats|composition-score|lfg|account|guild|guild-rankings|support|terms|cookies|privacy)(\/|$)/.test(pathname);
   let columnClass = "w-full items-center";
   let searchClass = "mb-5 m-20 max-[800px]:mx-0 max-w-[70vw] max-[800px]:max-w-[90vw] w-full";
   let outletClass = "flex flex-row justify-center items-center z-10";

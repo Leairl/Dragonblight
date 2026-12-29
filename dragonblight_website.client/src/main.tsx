@@ -22,7 +22,8 @@ import ClassAnalytics from './components/class-leaderboard-analytics/class-leade
 import CutoffsPage from "./components/cutoffs-page/cutoffs-page.tsx";
 import ProfileCompare from "./components/compare/compare.tsx";
 import CompositionScorePage from "./components/composition-score/composition-score.tsx";
-import { CookiePage, PrivacyPage, SupportPage, TermsPage } from "./components/site-footer/site-pages.tsx";
+import { CookiePage, PrivacyPage, TermsPage } from "./components/site-footer/site-pages.tsx";
+import SupportPage from "./components/support/support-page.tsx";
 import ForeverHome from "./components/forever/forever-home.tsx";
 import ForeverCharacter from "./components/forever/forever-character.tsx";
 import ForeverStats from "./components/forever/forever-stats.tsx";
@@ -31,6 +32,7 @@ import LfgPage from "./components/lfg/lfg-page.tsx";
 import LfgGroupPage from "./components/lfg/lfg-group-page.tsx";
 import AccountPage from "./components/account/account-page.tsx";
 import GuildPage from "./components/guild/guild-page.tsx";
+import GuildRankings from "./components/guild/guild-rankings.tsx";
 import NotFound from "./components/not-found/not-found.tsx";
 
 // every /api/ call carries the current flavor
@@ -48,6 +50,7 @@ const ladderRoutes = (
     <Route path="blue-tracker/:region/:postId" element={<BluePostPage />} />
     <Route path="profile/:region/:server/:characterName/:urlTab?" Component={ProfilePage} />
     <Route path="guild/:region/:realm/:guildSlug" element={<GuildPage />} />
+    <Route path="guild-rankings/:region?" element={<GuildRankings />} />
     <Route path="compare/:region/:server/:characterName" element={<ProfileCompare />} />
     <Route path="compare/:region/:server/:characterName/:region2/:server2/:characterName2" element={<ProfileCompare />} />
     <Route path="rankings/:URLregion/:URLbracket" element={<RankingsPage />} />

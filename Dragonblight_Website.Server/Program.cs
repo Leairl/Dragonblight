@@ -5,6 +5,7 @@ using AspNetCore.Proxy;
 using AspNetCore.Proxy.Options;
 using Serilog;
 using Microsoft.EntityFrameworkCore;
+using Dragonblight_Website.Server.Simulation;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Configuration.AddJsonFile("appsettings.json", optional: false, reloadOnChange: true);
@@ -43,6 +44,9 @@ builder.Services.AddScoped<IWarcraftRedisProxy, WarcraftRedisProxy>();
 builder.Services.AddDbContextFactory<HistoryDbContext>(o => o.UseNpgsql(configuration.GetConnectionString("Postgres")));
 builder.Services.AddScoped<RatingHistoryService>();
 builder.Services.AddScoped<ActivityHistoryService>();
+builder.Services.AddScoped<ProfileViewService>();
+//damage sims for the compare page: SimulationCraft runs next to the app, one comparison at a time
+builder.Services.AddSimulation(configuration);
 //LFG: its own tables in the same database, with their own migrations history
 builder.Services.AddDbContext<LfgDbContext>(o => o.UseNpgsql(configuration.GetConnectionString("Postgres"),
     npgsql => npgsql.MigrationsHistoryTable(LfgDbContext.MigrationsTable)));
@@ -86,6 +90,10 @@ builder.Services.AddAuthentication(LfgAccountService.Scheme).AddCookie(LfgAccoun
     };
 });
 builder.Services.AddScoped<CharacterCacheService>();
+builder.Services.AddScoped<GuildRankingService>();
+builder.Services.AddSingleton<GuildSpecService>();
+builder.Services.AddScoped<AltListService>();
+builder.Services.AddScoped<HiddenProfileService>();
 builder.Services.AddScoped<ForeverStatsService>();
 //guilds to crawl for the Forever stats as soon as one of their members is looked up
 builder.Services.AddSingleton<ForeverStatsQueue>();
@@ -99,6 +107,7 @@ if (Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") != "NSWAG")
     builder.Services.AddSingleton<IConnectionMultiplexer>(_ => ConnectionMultiplexer.Connect(redisOptions));
     builder.Services.AddHostedService<BgService>();
     builder.Services.AddHostedService<ForeverStatsJob>();
+    builder.Services.AddHostedService<ForeverAltJob>();
 }
 
 var options = HttpProxyOptionsBuilder.Instance

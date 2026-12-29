@@ -1,0 +1,281 @@
+/* A guild's page: its name and PvP score over the artwork, then the Members, Rankings and Composition tabs */
+.guild-page {
+  width: 100%;
+  min-width: 0;
+  min-height: 90vh;
+  padding-top: 24px;
+  color: var(--db-text);
+  font-size: 14px;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+}
+.guild-page button { cursor: pointer; text-align: left; }
+.guild-page :is(a, button):focus-visible { outline: 2px solid #ffffff; outline-offset: 2px; border-radius: 3px; }
+.guild-page img { flex: none; border-radius: 4px; }
+
+.guild-top { display: flex; align-items: center; gap: 24px; }
+.guild-top > div:first-child { flex: 1; min-width: 0; }
+.guild-page h1 {
+  margin-left: -0.035em;
+  font-size: 46px;
+  line-height: 1.1;
+  font-weight: 500;
+  letter-spacing: -0.035em;
+  color: #f7f8fa;
+  text-shadow: 0 1px 14px rgba(0, 0, 0, 0.6);
+  overflow-wrap: anywhere;
+}
+.guild-meta {
+  margin-top: 10px;
+  font-size: 14px;
+  line-height: 24px;
+  color: #c3cad3;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.87);
+}
+/* the realm's line is larger than the one under it */
+.guild-meta > span:first-child { font-size: 17px; line-height: 28px; }
+.guild-meta small { font-size: 13px; }
+.guild-meta b { font-weight: 600; color: #ffffff; }
+.guild-meta .guild-faction { display: inline-block; margin-right: 8px; vertical-align: -5px; border-radius: 0; filter: brightness(1.35); }
+.guild-meta .guild-faction.horde { filter: brightness(2) saturate(0.8); }
+.guild-score { text-align: right; text-shadow: 0 1px 10px rgba(0, 0, 0, 0.8); }
+.guild-score > button {
+  display: block;
+  margin-left: auto;
+  font-family: var(--font-rating);
+  font-size: 48px;
+  line-height: 48px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.guild-score > button:hover { color: #dfe5ea; }
+.guild-score p { display: flex; justify-content: flex-end; align-items: center; gap: 12px; color: #c3cad3; }
+.guild-score a { line-height: 36px; font-weight: 600; color: #ffffff; }
+.guild-score a:hover { text-decoration: underline; text-underline-offset: 4px; }
+
+.guild-tabs { display: flex; gap: 36px; margin-top: 30px; border-bottom: 1px solid rgba(255, 255, 255, 0.15); }
+.guild-tabs button {
+  height: 50px;
+  margin-bottom: -1px;
+  font-family: var(--font-display);
+  font-size: 16.5px;
+  line-height: 48px;
+  font-weight: 500;
+  color: #b4bcc7;
+  white-space: nowrap;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.87);
+  border-bottom: 2px solid transparent;
+  transition: color 0.15s ease;
+}
+.guild-tabs button:hover { color: #ffffff; }
+.guild-tabs button[aria-pressed="true"] { color: #ffffff; border-color: var(--db-aurora); }
+.guild-view { padding-top: 20px; }
+.guild-empty { padding: 28px 0; text-align: center; color: var(--db-text-secondary); }
+
+/* Members: the classes with the picked one's specs under them, laid out like the rankings' class filter,
+   and the best rating sort at the row's right end */
+.guild-filter { display: flex; align-items: flex-start; justify-content: space-between; gap: 40px; margin-bottom: 14px; }
+.guild-picker { flex: 1; min-width: 0; max-width: calc(var(--guild-classes) * 90px - 52px); }
+.guild-classes { display: flex; justify-content: space-between; }
+/* a bigger area to press than the icon */
+.guild-classes button { width: 62px; margin: 0 -12px; padding: 4px 0; color: #d3d9e0; }
+.guild-classes img { width: 38px; height: 38px; margin: 0 auto; }
+.guild-classes span { display: block; margin-top: 5px; line-height: 20px; text-align: center; }
+/* the space on each side keeps the specs under their class, and inside the row for the classes at its ends */
+.guild-specs { display: flex; margin-top: 8px; }
+.guild-specs::before { content: ""; flex: var(--guild-before) 0 0px; }
+.guild-specs::after { content: ""; flex: var(--guild-after) 0 0px; }
+.guild-specs button { display: flex; flex: none; align-items: center; gap: 8px; height: 40px; padding: 0 14px; color: #d3d9e0; white-space: nowrap; }
+.guild-specs button:first-child { padding-left: 0; }
+.guild-specs button:last-child { padding-right: 0; }
+.guild-classes button,
+.guild-specs button { transition: color 0.15s ease, opacity 0.15s ease; }
+/* the picked one keeps its color and the rest fade, with no box around either */
+:is(.guild-classes, .guild-specs) button[aria-pressed="true"] { color: #ffffff; }
+.guild-classes img,
+.guild-specs img { transition: filter 0.15s ease; }
+:is(.guild-classes, .guild-specs) button.dimmed { opacity: 0.4; }
+/* a touch screen would keep these after a tap */
+@media (hover: hover) {
+  :is(.guild-classes, .guild-specs) button:hover { color: #ffffff; }
+  :is(.guild-classes, .guild-specs) button:hover img { filter: brightness(1.25); }
+  :is(.guild-classes, .guild-specs) button.dimmed:hover { opacity: 1; }
+}
+
+.guild-sort { position: relative; min-width: 28px; height: 42px; font-size: 13px; font-weight: 500; color: #b4bcc7; white-space: nowrap; }
+.guild-sort:hover,
+.guild-sort[aria-pressed="true"] { color: #ffffff; }
+.guild-sort-arrow { margin-left: 4px; }
+/* the numbers' headers keep their right edge, so their arrow goes in front */
+.guild-table .number .guild-sort-arrow,
+.guild-filter .guild-sort-arrow { position: absolute; right: 100%; margin: 0 4px 0 0; }
+
+/* a little wider than the page's column, so a lit row has room at both ends */
+.guild-table { width: calc(100% + 32px); margin: 0 -16px; table-layout: fixed; border-collapse: collapse; }
+.guild-table tr > :first-child { padding-left: 16px; }
+.guild-table tr > :last-child { padding-right: 16px; }
+.guild-table .guild-col-name { width: 286px; }
+.guild-table .guild-col-rank { width: 116px; }
+.guild-table .guild-col-level { width: 64px; }
+.guild-table .guild-col-rating { width: 102px; }
+.guild-table .guild-col-rating:last-child { width: 118px; }
+.guild-table .guild-col-spec { width: 250px; }
+/* no rating columns to make room for */
+.guild-table.with-specs:not(.with-ratings) .guild-col-name { width: 32%; }
+.guild-table.with-specs:not(.with-ratings) .guild-col-rank { width: 16%; }
+.guild-table.with-specs:not(.with-ratings) .guild-col-level { width: 10%; }
+/* both */
+.guild-table.with-specs.with-ratings .guild-col-name { width: 236px; }
+.guild-table.with-specs.with-ratings .guild-col-rank { width: 104px; }
+.guild-table.with-specs.with-ratings .guild-col-spec { width: 158px; }
+.guild-table.with-specs.with-ratings .guild-col-rating { width: 84px; }
+.guild-table.with-specs.with-ratings .guild-col-rating:last-child { width: 100px; }
+.guild-table th { height: 42px; padding: 0; text-align: left; font-size: 13px; font-weight: 500; color: #b4bcc7; }
+.guild-table td { height: 52px; padding: 0; color: #c4cbd4; border-top: 1px solid rgba(255, 255, 255, 0.07); }
+.guild-table .number,
+.guild-table .number .guild-sort { text-align: right; }
+.guild-table tbody tr { transition: background-color 0.15s ease; }
+.guild-table tbody tr:hover { background: rgba(255, 255, 255, 0.035); }
+.guild-member { display: flex; align-items: center; gap: 13px; min-height: 40px; }
+.guild-member-name { font-size: 15.5px; font-weight: 600; overflow-wrap: anywhere; }
+.guild-page a:hover .guild-member-name { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+.guild-race { display: flex; align-items: center; gap: 10px; }
+
+/* a rating over its cutoff is colored by its title's own class instead */
+.guild-rating { font-family: var(--font-rating); font-size: 18px; font-weight: 600; }
+.guild-rating:not(.over-cutoff) { color: #ffffff; }
+.guild-page .guild-no-rating { font-weight: 400; color: #4d5562; }
+.guild-pages { margin-top: 22px; }
+
+/* Rankings: a column a bracket, with its ten best players */
+.guild-page h2 { font-size: 18px; line-height: 28px; font-weight: 600; }
+.guild-brackets { display: grid; grid-template-columns: repeat(var(--guild-brackets), minmax(0, 1fr)); gap: 32px; }
+.guild-brackets ol { margin-top: 8px; }
+.guild-brackets .guild-place { flex: none; width: 18px; font-family: var(--font-rating); font-size: 15px; color: #99a2ae; }
+.guild-brackets .guild-empty { padding: 11px 0; text-align: left; border-top: 1px solid rgba(255, 255, 255, 0.07); }
+.guild-brackets a { display: flex; align-items: center; gap: 10px; height: 44px; margin: 0 -10px; padding: 0 10px; border-top: 1px solid rgba(255, 255, 255, 0.07); }
+.guild-brackets a:hover { background: rgba(255, 255, 255, 0.035); }
+.guild-brackets .guild-member-name { flex: 1; min-width: 0; font-size: 14px; line-height: 17px; }
+.guild-brackets li b { font-family: var(--font-rating); font-size: 18px; font-weight: 600; }
+
+/* Composition */
+.guild-makeup { display: grid; grid-template-columns: 1.25fr 1fr; gap: 40px 72px; }
+.guild-bars { margin-top: 8px; }
+.guild-bars li > * {
+  display: grid;
+  grid-template-columns: 26px 116px minmax(0, 1fr) 34px;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  height: 40px;
+}
+.guild-bars.ranks li > * { grid-template-columns: 104px minmax(0, 1fr) 34px; }
+.guild-bars i { min-width: 3px; height: 8px; background: #8d97a5; border-radius: 3px; opacity: 0.8; }
+.guild-makeup b { font-family: var(--font-rating); font-size: 16px; font-weight: 600; text-align: right; }
+.guild-bars button:hover span { text-decoration: underline; text-underline-offset: 4px; }
+.guild-races { grid-column: 1 / -1; }
+.guild-races ul { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 40px; margin-top: 8px; }
+.guild-races li,
+.guild-races li button { display: flex; align-items: center; gap: 12px; width: 100%; height: 48px; }
+.guild-races li { border-top: 1px solid rgba(255, 255, 255, 0.07); }
+.guild-races li span { flex: 1; line-height: 18px; }
+.guild-races button:hover span { text-decoration: underline; text-underline-offset: 4px; }
+
+@media (max-width: 1280px) {
+  /* the race is only its icon where the ratings need the room */
+  .guild-table.with-specs.with-ratings .guild-col-name { width: auto; }
+  .guild-table.with-specs.with-ratings .guild-col-rank { width: 100px; }
+  .guild-table.with-specs.with-ratings .guild-col-race { width: 50px; }
+  .guild-table.with-specs.with-ratings .guild-col-spec { width: 144px; }
+  .guild-table.with-specs.with-ratings .guild-col-rating { width: 70px; }
+  .guild-table.with-specs.with-ratings .guild-col-rating:last-child { width: 86px; }
+  .guild-table.with-specs.with-ratings .guild-race-cell .guild-race > span { display: none; }
+}
+@media (max-width: 1150px) {
+  .guild-table .guild-col-name { width: 216px; }
+  .guild-table .guild-col-rank { width: 104px; }
+  .guild-table .guild-col-level { width: 58px; }
+  .guild-table .guild-col-rating { width: 80px; }
+  .guild-table .guild-col-rating:last-child { width: 96px; }
+  .guild-table .guild-col-spec { width: 180px; }
+  .guild-brackets { gap: 24px; }
+}
+
+/* no room for the race at all next to the longest names */
+@media (max-width: 1000px) {
+  .guild-table.with-specs.with-ratings :is(.guild-col-race, .guild-race-cell) { display: none; }
+}
+
+/* MoP Classic: its race names are short and it has a bracket less, so the race is as wide as its names at every size */
+.guild-table.with-specs.with-ratings.four-brackets .guild-col-name { width: auto; }
+.guild-table.with-specs.with-ratings.four-brackets .guild-col-race { width: 148px; }
+.guild-table.with-specs.with-ratings.four-brackets .guild-race-cell .guild-race > span { display: inline; }
+@media (min-width: 901px) {
+  .guild-table.with-specs.with-ratings.four-brackets .guild-col-race { display: table-column; }
+  .guild-table.with-specs.with-ratings.four-brackets .guild-race-cell { display: table-cell; }
+}
+@media (min-width: 1281px) {
+  .guild-table.with-specs.with-ratings.four-brackets .guild-col-rank { width: 124px; }
+  .guild-table.with-specs.with-ratings.four-brackets .guild-col-level { width: 80px; }
+  .guild-table.with-specs.with-ratings.four-brackets .guild-col-race { width: 164px; }
+  .guild-table.with-specs.with-ratings.four-brackets .guild-col-spec { width: 184px; }
+  .guild-table.with-specs.with-ratings.four-brackets .guild-col-rating { width: 96px; }
+  .guild-table.with-specs.with-ratings.four-brackets .guild-col-rating:last-child { width: 112px; }
+}
+
+/* fewer brackets a row, before the names have to break */
+@media (max-width: 1080px) {
+  .guild-brackets { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 26px 32px; }
+}
+
+/* the member table turns into a list at the same width, in guild-members.tsx */
+@media (max-width: 900px) {
+  .guild-filter { display: block; margin-bottom: 8px; }
+  .guild-picker { max-width: none; }
+  .guild-classes { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+  .guild-classes button { width: auto; margin: 0; padding: 6px 0 4px; }
+  .guild-classes img { width: 30px; height: 30px; }
+  .guild-classes span { margin-top: 3px; }
+  /* one column a spec, its count next to the icon and its name under them */
+  .guild-specs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+  .guild-specs::before,
+  .guild-specs::after { content: none; }
+  .guild-specs button { display: grid; grid-template-columns: 1fr 1fr; justify-items: start; gap: 3px 8px; height: auto; padding: 6px 0; }
+  .guild-specs img { justify-self: end; }
+  .guild-specs .guild-spec-name { grid-row: 2; grid-column: 1 / -1; justify-self: center; line-height: 18px; text-align: center; white-space: normal; }
+  .guild-list-sort > div { display: flex; flex-wrap: wrap; gap: 0 24px; }
+  .guild-list-sort .guild-sort { height: 38px; }
+  .guild-list li { padding: 10px 0; border-top: 1px solid rgba(255, 255, 255, 0.07); }
+  .guild-list small { font-size: 12.5px; line-height: 18px; color: var(--db-text-secondary); }
+  .guild-list .guild-member-name { display: block; }
+  .guild-list .guild-member small { display: block; }
+  .guild-list p { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 16px; padding: 4px 0 0 43px; }
+  .guild-list p small { margin-right: 6px; font-size: 12px; }
+  .guild-list .guild-rating { font-size: 16px; }
+}
+@media (max-width: 640px) {
+  .guild-page { padding-top: 8px; }
+  .guild-top { flex-wrap: wrap; gap: 14px; }
+  .guild-top > div:first-child { flex: 1 0 100%; }
+  .guild-page h1 { font-size: 32px; }
+  .guild-meta { margin-top: 7px; font-size: 13px; line-height: 20px; }
+  .guild-meta > span:first-child { font-size: 15.5px; line-height: 25px; }
+  .guild-meta-more { display: none; }
+  .guild-score { display: flex; align-items: center; gap: 14px; }
+  .guild-score > button { font-size: 38px; line-height: 38px; }
+  .guild-tabs { gap: 24px; margin-top: 14px; }
+  .guild-tabs button { font-size: 15.5px; }
+  .guild-view { padding-top: 12px; }
+  .guild-makeup { grid-template-columns: minmax(0, 1fr); gap: 32px; }
+  .guild-races ul { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 20px; }
+  .guild-races li,
+  .guild-races li button { gap: 10px; font-size: 13px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .guild-tabs button,
+  .guild-classes button,
+  .guild-specs button,
+  .guild-classes img,
+  .guild-specs img,
+  .guild-table tbody tr { transition: none; }
+}

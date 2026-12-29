@@ -15,6 +15,8 @@ namespace Dragonblight_Website.Server.Controllers
     {
         private readonly ILogger<SearchController> _logger;
         private readonly IWarcraftRedisProxy _warcraftCachedData; //underscore is syntax to global variable
+        //Blizzard calls at once for everyone's class searches together: one search can need 60
+        private static readonly SemaphoreSlim ClassSearchCalls = new(20);
 
         //also used by ForeverCharacterController's search
         public static string RemoveDiacritics(string text)
@@ -43,11 +45,12 @@ namespace Dragonblight_Website.Server.Controllers
         }
         /* 
         Allows a user to do a character search from the Home screen.
+        With a class, and a spec, only characters of it who logged out in that spec: the compare page's search
         Does CharacterSearch by searching all characters (server & character name) for containing search string
         */
         [HttpGet("SearchChar")]
         //Iactionresult used when you have action results incoming (200/401/404)
-        public async Task<ActionResult<CharacterProfileSummary[]>> SearchChar(string search)
+        public async Task<ActionResult<CharacterProfileSummary[]>> SearchChar(string search, int? classId = null, int? specId = null)
         {
             try
             {
@@ -60,17 +63,33 @@ namespace Dragonblight_Website.Server.Controllers
                 // var SearchChars = Process.ExtractTop(search.ToLower(), allCharacters, s => s.ToLower(), ScorerCache.Get<PartialRatioScorer>(), limit: 10)
                 //     .Where(s => s.Score >= 80)
                 //     .OrderByDescending(s => s.Score);
-                var SearchChars = allCharacters.Where(s => RemoveDiacritics(s).StartsWith(RemoveDiacritics(search), StringComparison.CurrentCultureIgnoreCase)).Take(10);
+                var flavor = HttpContext.GetGameFlavor();
+                var taken = 10;
+                if (classId != null)
+                {
+                    //more to pick from, since most of them are another class or spec
+                    taken = 60;
+                }
+                var SearchChars = allCharacters.Where(s => RemoveDiacritics(s).StartsWith(RemoveDiacritics(search), StringComparison.CurrentCultureIgnoreCase)).Take(taken);
                 var top10CharSummaries = SearchChars.Select(async player =>
                 {
                     //when pulled out of redis, rearrange back into original key
                     //GetCharSummary is using InsertCacheCharacter (we split and rearrange this data after pulling from redis)
                     var playerSplit = player.Split(',');
-                    return await _warcraftCachedData.GetCharSummary(playerSplit[1], playerSplit[0], RegionHelper.SimplifyRegion(playerSplit[2]), HttpContext.GetGameFlavor());
+                    var region = RegionHelper.SimplifyRegion(playerSplit[2]);
+                    if (classId != null)
+                    {
+                        return await ClassSearchSummary(playerSplit[1], playerSplit[0], region, flavor);
+                    }
+                    return await _warcraftCachedData.GetCharSummary(playerSplit[1], playerSplit[0], region, flavor);
                 });
                 var result = await Task.WhenAll(top10CharSummaries);
                 // makes sure the cached name doesn't appear twice
                 result = result.Where(r => r != null).DistinctBy(r => r.Id).ToArray();
+                if (classId != null)
+                {
+                    result = result.Where(r => r.CharacterClass?.Id == classId && (specId == null || r.ActiveSpec?.Id == specId)).Take(10).ToArray();
+                }
                 return Ok(result);
             }
             catch (Exception ex)
@@ -79,6 +98,26 @@ namespace Dragonblight_Website.Server.Controllers
                 return StatusCode(500, "An error occurred while processing your request.");
             }
 
+        }
+
+        //cached characters don't wait; the ones Blizzard has to be asked about take turns
+        private async Task<CharacterProfileSummary> ClassSearchSummary(string server, string characterName, string region, GameFlavor flavor)
+        {
+            var cached = await _warcraftCachedData.GetRedisData<CharacterProfileSummary>(
+                _warcraftCachedData.ExternalVersionedKey("GetCharacter" + server + characterName + _warcraftCachedData.GetProfileRegion(region, flavor)));
+            if (cached != null)
+            {
+                return cached;
+            }
+            await ClassSearchCalls.WaitAsync();
+            try
+            {
+                return await _warcraftCachedData.GetCharSummary(server, characterName, region, flavor);
+            }
+            finally
+            {
+                ClassSearchCalls.Release();
+            }
         }
     }
 }

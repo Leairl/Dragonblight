@@ -1,5 +1,6 @@
 import { CSSProperties, FC, ReactNode } from "react";
 import { Heading, Skeleton } from "@radix-ui/themes";
+import { EyeOpenIcon } from "@radix-ui/react-icons";
 import "./nameplate.css";
 
 interface NameplateProps {
@@ -9,6 +10,7 @@ interface NameplateProps {
   guild: ReactNode;
   level: number | undefined;
   itemLevel?: number | undefined; // only Forever shows it here
+  views?: number | undefined; // how often the profile has been opened
   icons: string[]; // class, spec, race and faction
   children?: ReactNode; // achievements, badges and buttons, on the right
 }
@@ -20,6 +22,13 @@ const Nameplate: FC<NameplateProps> = (props) => {
       <div className="nameplate-level">
         {props.level != null && <span>Level {props.level}</span>}
         {props.itemLevel != null && props.itemLevel > 0 && <span>Item Level {props.itemLevel}</span>}
+        {props.views != null && (
+          <span className="nameplate-views" title="Profile views">
+            <EyeOpenIcon width={14} height={14} aria-hidden />
+            {props.views.toLocaleString()}
+            <span className="sr-only"> profile views</span>
+          </span>
+        )}
       </div>
       <div className="nameplate-side nameplate-icons">
         {props.icons.map((icon) => (

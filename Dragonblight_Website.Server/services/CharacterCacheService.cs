@@ -5,7 +5,7 @@ using Dragonblight_Website.Server.Helpers;
 using StackExchange.Redis;
 using TwitchLib.Api.Helix.Models.Entitlements;
 
-partial class CharacterCacheService(IWarcraftRedisProxy warcraftRedisProxy, ILogger<CharacterCacheService> logger, IConfiguration Config, IConnectionMultiplexer redis, RatingHistoryService ratingHistory)
+partial class CharacterCacheService(IWarcraftRedisProxy warcraftRedisProxy, ILogger<CharacterCacheService> logger, IConfiguration Config, IConnectionMultiplexer redis, RatingHistoryService ratingHistory, GuildRankingService guildRankings)
 {
     //how many players of each Shuffle and Blitz spec ladder are synced
     private const int SpecLadderLimit = 500;
@@ -270,6 +270,7 @@ partial class CharacterCacheService(IWarcraftRedisProxy warcraftRedisProxy, ILog
                 logger.LogError(ex, "Error fetching " + ladder);
             }
         }
+        var synced = new Dictionary<string, PvpLeaderboard>();
         foreach (var ladder in ladders)
         {
             try
@@ -278,12 +279,21 @@ partial class CharacterCacheService(IWarcraftRedisProxy warcraftRedisProxy, ILog
                 var (oldLeaderboard, newLeaderboard) = soloSnapshots.TryGetValue(ladder, out var snapshot)
                     ? snapshot
                     : await SnapshotLadder(region, ladder, flavor);
+                synced[ladder] = newLeaderboard;
                 await CacheLadder(region, ladder, oldLeaderboard, newLeaderboard, flavor, soloSnapshots);
             }
             catch (Exception ex)
             {
                 logger.LogError(ex, "Error in CacheAllLadders for " + ladder);
             }
+        }
+        try
+        {
+            await guildRankings.Build(region, flavor, synced, ladders.Where(l => !synced.ContainsKey(l)).ToList());
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Error building the guild rankings");
         }
         //the reward ranks were worked out from the ladders this pass just replaced
         await redis.GetDatabase().KeyDeleteAsync(WarcraftRedisProxy.RewardRanksKey(region, flavor));

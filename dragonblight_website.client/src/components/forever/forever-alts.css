@@ -1,0 +1,68 @@
+/* the Alts popup: the cutoff popup's card, with the list scrolling inside it */
+.forever-alts-card {
+  padding: 14px 8px 8px 18px;
+}
+.forever-alts-card .estimate-head {
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+.forever-alts-list {
+  max-height: min(60vh, 560px);
+  margin-left: -10px;
+  overflow-y: auto;
+  font-size: 14px;
+  line-height: 20px;
+}
+.forever-alts-row {
+  display: grid;
+  grid-template-columns: 25px minmax(0, 1fr) 110px 40px;
+  align-items: center;
+  column-gap: 10px;
+  min-height: 40px;
+  padding: 5px 10px;
+  border-radius: var(--db-radius-sm);
+}
+a.forever-alts-row:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+a.forever-alts-row:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: -2px;
+}
+.forever-alts-head {
+  min-height: 30px;
+  color: var(--db-text-secondary);
+}
+.forever-alts-head > :first-child {
+  grid-column: 1 / 3;
+}
+.forever-alts-row > :last-child {
+  text-align: right;
+}
+.forever-alts-row > .rt-Skeleton:last-child {
+  justify-self: end;
+}
+/* the ruleset goes under the name when both don't fit on a line */
+.forever-alts-who {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.forever-alts-who > :first-child {
+  font-weight: 600;
+}
+.forever-alts-muted {
+  color: var(--db-text-secondary);
+}
+.forever-alts-note {
+  padding: 8px 10px 12px;
+  color: var(--db-text-secondary);
+}
+@media only screen and (max-width: 640px) {
+  .forever-alts-row {
+    grid-template-columns: 25px minmax(0, 1fr) 102px 40px;
+    column-gap: 7px;
+  }
+}

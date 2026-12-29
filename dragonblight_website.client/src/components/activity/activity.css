@@ -19,7 +19,6 @@
   display: none;
 }
 .activity-view .locked {
-  cursor: not-allowed;
   color: var(--db-text-muted);
 }
 .activity-view .locked svg {

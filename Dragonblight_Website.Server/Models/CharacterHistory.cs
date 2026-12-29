@@ -56,12 +56,17 @@ public class RatingHistoryPoint
     public int Won { get; set; }
     public int Lost { get; set; }
     public DateTimeOffset RecordedAt { get; set; }
+    //the highest ladder title whose cutoff the rating was over at that time, null when none or not known
+    public string? Title { get; set; }
+    //that title's cutoff then, or without a title the lowest cutoff they were short of
+    public int? Cutoff { get; set; }
 }
 
 public class HistoryDbContext(DbContextOptions<HistoryDbContext> options) : DbContext(options)
 {
     // allows adding and removing snapshots in characterratingsnapshot table
     public DbSet<CharacterRatingSnapshot> RatingSnapshots => Set<CharacterRatingSnapshot>();
+    public DbSet<ProfileViewCount> ProfileViews => Set<ProfileViewCount>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -70,5 +75,7 @@ public class HistoryDbContext(DbContextOptions<HistoryDbContext> options) : DbCo
         //a whole ladder's latest changes, for the activity page
         modelBuilder.Entity<CharacterRatingSnapshot>()
             .HasIndex(s => new { s.Flavor, s.Region, s.Bracket, s.RecordedAt });
+        modelBuilder.Entity<ProfileViewCount>()
+            .HasKey(v => new { v.Flavor, v.Region, v.CharacterId });
     }
 }

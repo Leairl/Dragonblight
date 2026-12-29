@@ -22,12 +22,32 @@ public class BgService : BackgroundService
     {
         //the first pass takes hours, so it can't hold up the server starting
         await Task.Yield();
+        await BuildMissingGuildRankings();
         using var timer = new PeriodicTimer(TimeSpan.FromHours(2));
         do
         {
             await DoWork();
         }
         while (await timer.WaitForNextTickAsync(stoppingToken));
+    }
+
+    private async Task BuildMissingGuildRankings()
+    {
+        foreach (var flavor in new[] { GameFlavor.Retail, GameFlavor.MistsClassic })
+        {
+            foreach (var region in new[] { "us", "eu" })
+            {
+                try
+                {
+                    using var scope = _serviceProvider.CreateScope();
+                    await scope.ServiceProvider.GetRequiredService<GuildRankingService>().BuildMissing(region, flavor);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex, "Error building the first guild rankings");
+                }
+            }
+        }
     }
 
     private async Task DoWork()

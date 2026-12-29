@@ -6,6 +6,8 @@ public class ForeverStatsCharacter
 {
     public required string Region { get; set; }
     public required string Slug { get; set; }
+    //Blizzard's id, for alt tracking; 0 on records saved before it was added
+    public int CharacterId { get; set; }
     //name, surname and guild name are shown when Blizzard has no profile for the character.
     //Not required: records saved before they were added have none
     public string Name { get; set; } = "";
@@ -66,14 +68,4 @@ public class ForeverCollectionTotals
     public int mounts { get; set; }
     public int pets { get; set; }
     public int toys { get; set; }
-}
-
-//The item a collected appearance comes from, from Forever's item catalog.
-public class ForeverAppearanceName
-{
-    public string? name { get; set; }
-    //e.g. "EPIC"
-    public string? quality { get; set; }
-    //the item media its icon comes from
-    public int? mediaId { get; set; }
 }

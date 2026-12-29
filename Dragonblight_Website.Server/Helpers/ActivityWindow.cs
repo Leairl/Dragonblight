@@ -19,15 +19,20 @@ public static class ActivityWindow
     //how long Redis keeps activity, which is also the period the day view adds up
     public static readonly TimeSpan Length = TimeSpan.FromHours(24);
 
+    //the period only supporters can see
+    public const string SupporterView = "month";
+
     //the longer periods, by the page's name for them. These come from the rating history, see ActivityHistory
     public static readonly IReadOnlyDictionary<string, TimeSpan> LongPeriods = new Dictionary<string, TimeSpan>
     {
         ["3days"] = TimeSpan.FromDays(3),
         ["7days"] = TimeSpan.FromDays(7),
-        ["14days"] = TimeSpan.FromDays(14)
+        ["14days"] = TimeSpan.FromDays(14),
+        [SupporterView] = TimeSpan.FromDays(30)
     };
 
-    public static readonly TimeSpan LongestPeriod = LongPeriods.Values.Max();
+    //the longest period everyone can see; the month is read on its own, only when a supporter asks for it
+    public static readonly TimeSpan LongestPeriod = LongPeriods.Where(p => p.Key != SupporterView).Max(p => p.Value);
 
     //a sync records its players top first within minutes of each other, and the next is hours later
     private static readonly TimeSpan SameSync = TimeSpan.FromMinutes(5);

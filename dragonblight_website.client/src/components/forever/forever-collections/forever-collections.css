@@ -179,6 +179,57 @@ a.forever-collection-link:hover {
   gap: 4px 12px;
 }
 
+.forever-appearance {
+  min-width: 0;
+}
+
+.forever-appearance-line {
+  display: flex;
+  align-items: center;
+}
+
+.forever-appearance-line .forever-collection-row {
+  flex: 1;
+}
+
+.forever-appearance-more {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  min-height: 36px;
+  padding: 0 8px;
+  border-radius: var(--radius-2);
+  color: var(--gray-11);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.forever-appearance-more:hover {
+  color: #fff;
+}
+
+.forever-appearance-more:focus-visible {
+  outline: 2px solid var(--accent-9);
+  outline-offset: -2px;
+}
+
+.forever-appearance-more[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+
+/* lined up with the name, past the icon */
+.forever-appearance-others {
+  list-style: none;
+  margin: 0;
+  padding: 0 4px 6px 50px;
+}
+
+.forever-appearance-others a {
+  display: block;
+  padding: 4px 0;
+}
+
 @media (max-width: 1000px) {
   .forever-collection-sections {
     grid-template-columns: minmax(0, 1fr);

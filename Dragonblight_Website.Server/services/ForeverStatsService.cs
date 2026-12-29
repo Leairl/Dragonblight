@@ -140,6 +140,7 @@ public class ForeverStatsService(IWarcraftRedisProxy warcraftCachedData, ILogger
             {
                 Region = region,
                 Slug = slug,
+                CharacterId = member.Id,
                 Name = member.Name ?? "",
                 Surname = member.Surname ?? "",
                 GuildName = guild.Name ?? "",

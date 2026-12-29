@@ -27,6 +27,19 @@
   }
 }
 
+/* where the seven tabs don't fit on one line: four, then three, rather than one or two left over */
+@media (max-width: 740px), (min-width: 801px) and (max-width: 920px) {
+  .forever-character-tabs .rt-SegmentedControlItem {
+    flex-basis: 22%;
+  }
+}
+
+@media (max-width: 380px) {
+  .forever-character-tabs .rt-SegmentedControlItemLabel {
+    padding-inline: 5px;
+  }
+}
+
 /* a divider can't tell when its tab starts a new line, where it would sit on the left edge */
 .forever-character-tabs .rt-SegmentedControlItemSeparator {
   display: none;
@@ -69,7 +82,66 @@
   text-align: right;
 }
 
-/* the header card's Refresh icon */
-.forever-refresh {
-  border: 1px solid #000000;
+/* the header card's Alts and Refresh buttons: dark enough to read on the artwork */
+.forever-header .rt-Button:is(.forever-alts-button, .forever-refresh) {
+  height: 30px;
+  padding: 0 11px;
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--db-text);
+  background: rgba(20, 22, 27, 0.8);
+  border-radius: 6px;
+}
+.forever-header .rt-Button:is(.forever-alts-button, .forever-refresh):hover {
+  background: rgba(48, 52, 61, 0.9);
+}
+.forever-header .rt-Button:is(.forever-alts-button, .forever-refresh):disabled {
+  color: var(--db-text-secondary);
+}
+
+.forever-header .nameplate-extras {
+  gap: 10px;
+}
+
+/* why a refresh didn't happen: over the button, beside the level */
+.forever-header-box {
+  position: relative;
+  width: 100%;
+}
+
+.forever-refresh-message {
+  position: absolute;
+  top: 0;
+  right: 0;
+  font-size: 14px;
+  line-height: 20px;
+  text-align: right;
+  color: var(--red-11);
+}
+
+/* the name is up there on a narrower page, so it gets a line of its own under the button */
+@media only screen and (max-width: 1100px) {
+  .forever-refresh-message {
+    position: static;
+  }
+}
+
+/* the icons are centered on a phone, which leaves no room for the badge and the two buttons beside them */
+@media only screen and (max-width: 500px) {
+  .forever-header .nameplate-icons {
+    justify-self: start;
+    justify-content: flex-start;
+  }
+  .forever-header .nameplate-extras {
+    gap: 6px;
+  }
+  .forever-header .rt-Button:is(.forever-alts-button, .forever-refresh) {
+    padding: 0 9px;
+  }
+}
+@media only screen and (max-width: 400px) {
+  .forever-header .rt-Button:is(.forever-alts-button, .forever-refresh) > svg {
+    display: none;
+  }
 }

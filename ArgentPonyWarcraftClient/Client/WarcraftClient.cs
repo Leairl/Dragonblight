@@ -1,4 +1,5 @@
-﻿using System.Net.Http.Headers;
+﻿using System.Collections.Concurrent;
+using System.Net.Http.Headers;
 using System.Text;
 
 namespace ArgentPonyWarcraftClient;
@@ -7,8 +8,11 @@ namespace ArgentPonyWarcraftClient;
 public partial class WarcraftClient : IWarcraftClient
 {
     private static readonly JsonSerializerOptions s_jsonSerializerOptions;
-    private OAuthAccessToken _token;
-    private DateTimeOffset _tokenExpiration;
+    // A client is made for every request the site gets, so tokens are shared between them by client ID and
+    // region. Each one used to get its own, and calls started together each got one.
+    private static readonly ConcurrentDictionary<string, Lazy<Task<SharedToken>>> s_tokens = new();
+
+    private record SharedToken(string AccessToken, DateTimeOffset Expiration);
 
     /// <summary>
     /// A static constructor for the <see cref="WarcraftClient"/> class.
@@ -97,15 +101,53 @@ public partial class WarcraftClient : IWarcraftClient
     /// </returns>
     private async Task<RequestResult<T>> GetAsync<T>(string requestUri)
     {
-        // Acquire a new OAuth token if we don't have one. Get a new one if it's expired.
-        if (_token == null || DateTimeOffset.UtcNow >= _tokenExpiration)
-        {
-            Region region = GetRegionFromUri(requestUri);
-            _token = await GetOAuthTokenAsync(region).ConfigureAwait(false);
-            _tokenExpiration = DateTimeOffset.UtcNow.AddSeconds(_token.ExpiresIn).AddSeconds(-30);
-        }
+        return await GetAsync<T>(requestUri, await GetSharedTokenAsync(GetRegionFromUri(requestUri)).ConfigureAwait(false)).ConfigureAwait(false);
+    }
 
-        return await GetAsync<T>(requestUri, _token.AccessToken).ConfigureAwait(false);
+    /// <summary>
+    ///     Get the token shared by every client with this client ID. Acquires a new one if there is none or it's expired.
+    /// </summary>
+    private async Task<string> GetSharedTokenAsync(Region region)
+    {
+        string key = $"{ClientId}|{GetOAuthHost(region)}";
+        while (true)
+        {
+            Lazy<Task<SharedToken>> shared = s_tokens.GetOrAdd(key, _ => new Lazy<Task<SharedToken>>(() => RequestTokenAsync(region)));
+            try
+            {
+                SharedToken token = await shared.Value.ConfigureAwait(false);
+                if (DateTimeOffset.UtcNow < token.Expiration)
+                {
+                    return token.AccessToken;
+                }
+            }
+            catch
+            {
+                // The next call tries again.
+                s_tokens.TryRemove(new KeyValuePair<string, Lazy<Task<SharedToken>>>(key, shared));
+                throw;
+            }
+            s_tokens.TryRemove(new KeyValuePair<string, Lazy<Task<SharedToken>>>(key, shared));
+        }
+    }
+
+    private async Task<SharedToken> RequestTokenAsync(Region region)
+    {
+        DateTimeOffset requested = DateTimeOffset.UtcNow;
+        OAuthAccessToken token = await GetOAuthTokenAsync(region).ConfigureAwait(false);
+        return new SharedToken(token.AccessToken, requested.AddSeconds(Math.Max(token.ExpiresIn - 30, 5)));
+    }
+
+    // Blizzard refused the token before it expired, so the next call gets a new one.
+    private static void ForgetToken(string accessToken)
+    {
+        foreach (KeyValuePair<string, Lazy<Task<SharedToken>>> shared in s_tokens)
+        {
+            if (shared.Value.IsValueCreated && shared.Value.Value.IsCompletedSuccessfully && shared.Value.Value.Result.AccessToken == accessToken)
+            {
+                s_tokens.TryRemove(shared);
+            }
+        }
     }
 
     /// <summary>
@@ -133,6 +175,11 @@ public partial class WarcraftClient : IWarcraftClient
 
         if (!response.IsSuccessStatusCode)
         {
+            if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized)
+            {
+                ForgetToken(accessToken);
+            }
+
             // Check if the request was successful and made it to the Blizzard API.
             // The API will always send back content if successful.
             if (response.Content != null)

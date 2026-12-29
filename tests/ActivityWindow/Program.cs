@@ -141,4 +141,6 @@ var merged = ActivityWindow.Day(ActivityHistory.Within(ActivityHistory.WithLates
 Check(merged.Select(r => r.Now.Rating).SequenceEqual([2575, 2521]) && merged[0].Before.Rating == 2550, "The day view's players are in the week's");
 Check(merged[0].Now.SeasonMatchStatistics.Won - merged[0].Before.SeasonMatchStatistics.Won == 3, "Their games count once");
 Check(Games("2v2", (100, 13), (120, 9)).Length == 0, "Nothing in the shorter period");
+Check(ActivityWindow.LongestPeriod == TimeSpan.FromDays(14), "The month is not read for everyone");
+Check(ActivityWindow.LongPeriods[ActivityWindow.SupporterView] == TimeSpan.FromDays(30), "A month is 30 days");
 Console.WriteLine($"Passed {checks} activity window checks.");

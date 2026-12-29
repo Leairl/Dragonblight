@@ -1,0 +1,40 @@
+/* the popup the list is in, which scrolls when a player has many titles */
+.title-list-popup {
+  min-width: 0;
+  max-height: min(400px, 60vh);
+  padding: 12px 18px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.25) transparent;
+  background: rgba(18, 22, 28, 0.96);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 8px;
+}
+.title-list {
+  font-size: 14px;
+  line-height: 20px;
+}
+/* Wowhead's tooltip opens at the link's right end, so the link is only as wide as its text */
+.title-list .title-list-row {
+  display: flex;
+  width: fit-content;
+  flex-wrap: wrap;
+  gap: 0 10px;
+  padding: 4.5px 0;
+}
+/* gold, like an achievement in the game */
+.title-list-name {
+  color: #ffd76a;
+}
+.title-list-season {
+  color: #98a2af;
+}
+/* the line goes under the title only */
+.title-list .title-list-row:hover {
+  text-decoration: none;
+}
+.title-list-row:is(:hover, :focus-visible) .title-list-name {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}

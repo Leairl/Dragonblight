@@ -250,6 +250,44 @@ partial class WarcraftRedisProxy
         return CutoffHistory.ChangeOverDay(reward.RatingCutoff, history, DateTimeOffset.UtcNow);
     }
 
+    //every saved cutoff of a ladder's titles, with the character's own faction's title where there is one for each
+    public async Task<List<TitleCutoffs>> GetTitleCutoffs(string bracketType, int? specId, string? faction, string region, GameFlavor flavor)
+    {
+        var isSolo = bracketType == "SHUFFLE" || bracketType == "BLITZ";
+        var rewards = (await GetPvPRewards(region, flavor))?.Rewards ?? [];
+        var ladderRewards = rewards
+            .Where(r => r.Bracket?.Type == bracketType && (!isSolo || r.Specialization?.Id == specId))
+            .Where(r => IsEstimatedTitle(r, flavor) || IsClassicHeroTitle(r, flavor))
+            .ToList();
+        if (ladderRewards.Count == 0)
+        {
+            return [];
+        }
+        var ladder = await RewardLadder(bracketType, region, specId, flavor);
+        var histories = await Task.WhenAll(ladderRewards.Select(r => ReadHistory(HistoryKey(ladder, r.Achievement?.Id ?? 0, region, flavor))));
+
+        var titles = new List<TitleCutoffs>();
+        for (var i = 0; i < ladderRewards.Count; i++)
+        {
+            var rewardFaction = ladderRewards[i].Faction?.Type;
+            var history = histories[i];
+            if (rewardFaction != null && faction != null)
+            {
+                if (rewardFaction != faction)
+                {
+                    continue;
+                }
+                var other = ladderRewards.FindIndex(r => r.Faction?.Type != null && r.Faction.Type != faction);
+                if (other >= 0)
+                {
+                    history = RatingCutoffs.FillFromOtherFaction(history, histories[other]);
+                }
+            }
+            titles.Add(new TitleCutoffs(RatingCutoffs.CleanTitle(ladderRewards[i].Achievement?.Name), history));
+        }
+        return titles;
+    }
+
     //historykey holds data for each sync and each point is the data from that bracket at a specific timestamp
     public async Task<EstimateDetail> GetEstimateDetail(string bracket, int achievementId, string region, GameFlavor flavor)
     {

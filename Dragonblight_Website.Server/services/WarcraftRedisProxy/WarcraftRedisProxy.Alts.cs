@@ -1,7 +1,9 @@
 using System.Security.Cryptography;
 using System.Text;
 using ArgentPonyWarcraftClient;
+using Dragonblight_Website.Server.Helpers;
 using Microsoft.Extensions.Caching.Memory;
+using StackExchange.Redis;
 
 partial class WarcraftRedisProxy
 {
@@ -123,23 +125,21 @@ partial class WarcraftRedisProxy
         {
             return false;
         }
-        foreach (var supporter in supporters)
+        //together, as each key that has expired is a multi-MB download
+        var matches = await Task.WhenAll(supporters.Select(async supporter =>
         {
             try
             {
-                var supporterKey = await CurrentAltListKey(supporter.Server, supporter.Name, supporter.Region, flavor);
-                if (supporterKey == key)
-                {
-                    return true;
-                }
+                return await CurrentAltListKey(supporter.Server, supporter.Name, supporter.Region, flavor) == key;
             }
             catch (Exception ex)
             {
                 //one supporter that can't be read must not hide the badge of the others
                 logger.LogWarning(ex, "Could not read the alt list key of supporter {CharacterName} on {Server}", supporter.Name, supporter.Server);
+                return false;
             }
-        }
-        return false;
+        }));
+        return matches.Any(match => match);
     }
 
     //blizzard's ids of the characters filed on this character's account, itself included
@@ -182,60 +182,170 @@ partial class WarcraftRedisProxy
         });
     }
 
-//the account's other characters - the alt key comes from the copy InsertAltList saved, and only
-//falls back to the achievements payload when that has expired; it can be up to a day behind
+    //the last alt list key a looked-up character had, kept long after AltKey, so a returning visitor's list can be shown
+    //while the achievements are read again
+    private static readonly TimeSpan LastAltKeyLifetime = TimeSpan.FromDays(30);
+
+    private static string LastAltKeyKey(string server, string characterName, string region, GameFlavor flavor)
+        => VersionedKey(flavor.KeyPrefix() + "LastAltKey-" + region.ToLowerInvariant() + "-" + server + "-" + characterName);
+
+    //the account's other characters - the alt key comes from the copy InsertAltList saved, and only
+    //falls back to the achievements payload when that has expired; it can be up to a day behind
     public async Task<List<CharacterIdentity>> GetAlts(string server, string characterName, string region, GameFlavor flavor)
+    {
+        return await GetAltMembers(server, characterName, region, flavor, true) ?? [];
+    }
+
+    //without ask nothing is requested from Blizzard, and null means the character's account isn't known here
+    public async Task<List<CharacterIdentity>?> GetAltMembers(string server, string characterName, string region, GameFlavor flavor, bool ask)
     {
         //the alt keys are filed lowercase, and a name as typed ("Petkick") also cached a second multi-MB
         //achievements payload beside the lowercase one
         server = server.ToLowerInvariant();
         characterName = characterName.ToLowerInvariant();
         var db = redis.GetDatabase();
-        var altKey = await db.StringGetAsync(VersionedKey("AltKey" + server + characterName + region + flavor.KeyPrefix()));
-        string? key = "";
-        if (altKey.HasValue)
+        var lastKeyKey = LastAltKeyKey(server, characterName, region, flavor);
+        var saved = await db.StringGetAsync([VersionedKey("AltKey" + server + characterName + region + flavor.KeyPrefix()), lastKeyKey]);
+        string? key = null;
+        var confirmed = ask;
+        if (saved[0].HasValue)
         {
-            key = altKey.ToString();
+            key = saved[0].ToString();
         }
-        else
-        {
-            key = null;
-        }
-
-        if (key == null)
+        else if (ask)
         {
             var achievements = await GetCharacterAchievements(server, characterName, region, flavor);
             key = AltListKey(achievements, region, flavor);
-            return new List<CharacterIdentity>();
+            //no answer isn't an account without alts: the list that was already shown stays
+            if (achievements?.Achievements == null && saved[1].HasValue)
+            {
+                key = saved[1].ToString();
+                confirmed = false;
+            }
         }
-        var self = (await GetCharSummary(server, characterName, region, flavor))?.Id ?? 0;
-        var entries = await db.SetMembersAsync(key);
-        var alts = new List<CharacterIdentity>();
+        else if (saved[1].HasValue)
+        {
+            key = saved[1].ToString();
+        }
+        else
+        {
+            var achievements = await GetRedisData<CharacterAchievementsSummary>(
+                VersionedKey("GetCharacterAchievements" + server + characterName + GetProfileRegion(region, flavor)));
+            if (achievements?.Achievements == null)
+            {
+                return null;
+            }
+            key = AltListKey(achievements, region, flavor);
+        }
+        if (key == null)
+        {
+            return [];
+        }
+        if (saved[1].ToString() != key || confirmed)
+        {
+            await db.StringSetAsync(lastKeyKey, key, LastAltKeyLifetime);
+        }
 
-        //remove older entries with char,server in redis
-        foreach (var entry in entries.Where(m => m.ToString().Contains(',')))
+        var entries = await db.SetMembersAsync(key);
+        var self = 0;
+        if (ask)
         {
-            var oldEntrySave = entry.ToString().Split(',');
-            await GetCharacterAchievements(oldEntrySave[1], oldEntrySave[0], region, flavor); //re-files whoever has that name now, by id
-            await db.SetRemoveAsync(key, entry);
+            self = (await GetCharSummary(server, characterName, region, flavor))?.Id ?? 0;
+            //remove older entries with char,server in redis
+            var oldEntries = entries.Where(m => m.ToString().Contains(',')).ToList();
+            foreach (var entry in oldEntries)
+            {
+                var oldEntrySave = entry.ToString().Split(',');
+                await GetCharacterAchievements(oldEntrySave[1], oldEntrySave[0], region, flavor); //re-files whoever has that name now, by id
+                await db.SetRemoveAsync(key, entry);
+            }
+            if (oldEntries.Count > 0)
+            {
+                entries = await db.SetMembersAsync(key);
+            }
         }
-        //reads db set after cleaning up old entries
-        var altIds = await db.SetMembersAsync(key);
-        //prevents character youre currently looking at from displaying as its own alt
-        //and connects alts to the right identity key
-        foreach (var altId in altIds)
+        var ids = new List<int>();
+        foreach (var entry in entries)
         {
-            var id = (int)altId;
-            if (id == self)
+            //prevents character youre currently looking at from displaying as its own alt
+            if (int.TryParse(entry.ToString(), out var id) && id != self)
+            {
+                ids.Add(id);
+            }
+        }
+        if (ids.Count == 0)
+        {
+            return [];
+        }
+        //connects alts to the right identity key
+        var identities = await db.StringGetAsync(ids.Select(id => (RedisKey)IdentityKey(id, region, flavor)).ToArray());
+        var alts = new List<CharacterIdentity>();
+        foreach (var value in identities)
+        {
+            var identity = RedisCompression.Unpack<CharacterIdentity>(value);
+            if (identity == null)
             {
                 continue;
             }
-            var identity = await GetCharacterIdentity(id, region, flavor);
-            if (identity != null)
+            //the id of the looked-up character isn't known without its profile
+            if (self == 0 && identity.Name.ToLowerInvariant() == characterName && identity.Realm.ToLowerInvariant() == server)
             {
-                alts.Add(identity);
+                continue;
             }
+            alts.Add(identity);
+        }
+        if (saved[1].ToString() != key)
+        {
+            //the others are on the same account, so their lists can be shown at once too
+            await Task.WhenAll(alts.Select(alt =>
+                db.StringSetAsync(LastAltKeyKey(alt.Realm.ToLowerInvariant(), alt.Name.ToLowerInvariant(), region, flavor), key, LastAltKeyLifetime)));
         }
         return alts;
+    }
+
+    //the brackets a character has played, in one call instead of one per bracket. Played is null when Blizzard didn't say,
+    //and CharacterId is 0 when it isn't known
+    public async Task<(HashSet<string>? Played, int CharacterId, bool NotFound)> GetPlayedPvpBrackets(string server, string characterName, string region, GameFlavor flavor)
+    {
+        var ns = GetProfileRegion(region, flavor);
+        var response = await warcraftClient.GetCharacterPvpSummaryAsync(server, characterName, ns, GetRegion(region), GetLocale(region));
+        if (response == null || !response.Success || response.Value == null)
+        {
+            return (null, 0, response?.Error?.Code == 404);
+        }
+        //only retail is known to leave the brackets out for a character without any
+        if (response.Value.Brackets == null && flavor != GameFlavor.Retail)
+        {
+            return (null, response.Value.Character?.Id ?? 0, false);
+        }
+        return (AltRatings.PlayedBrackets(response.Value), response.Value.Character?.Id ?? 0, false);
+    }
+
+    //a character's rating in a bracket this season, 0 when they haven't played it and null when Blizzard couldn't answer.
+    //It shares the profile's cached ratings, but doesn't ask twice about a bracket that was never played
+    public async Task<int?> GetSeasonRating(string server, string characterName, string pvpBracket, int season, string region, GameFlavor flavor)
+    {
+        var ns = GetProfileRegion(region, flavor);
+        var key = VersionedKey("GetCharacterRating" + server + characterName + pvpBracket + ns);
+        var stats = await GetRedisData<CharacterPvpBracketStatistics>(key);
+        if (stats?.Season == null)
+        {
+            var response = await warcraftClient.GetCharacterPvpBracketStatisticsAsync(server, characterName, pvpBracket, ns, GetRegion(region), GetLocale(region));
+            if (response?.Error?.Code == 404)
+            {
+                return 0;
+            }
+            if (response == null || !response.Success || response.Value?.Season == null)
+            {
+                return null;
+            }
+            stats = response.Value;
+            await SaveToRedis(key, stats, TimeSpan.FromHours(2));
+        }
+        if (stats.Season.Id != season)
+        {
+            return 0;
+        }
+        return stats.Rating;
     }
 }

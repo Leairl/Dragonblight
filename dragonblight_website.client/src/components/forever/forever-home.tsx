@@ -22,7 +22,7 @@ function ForeverHome() {
     searchClass = "w-full mb-10 sm:mb-14";
     outletClass = "w-full z-10";
   }
-  if (pathname === "/addons" || pathname === "/account") {
+  if (/^\/(addons|account|stats|guild|support|terms|cookies|privacy)(\/|$)/.test(pathname)) {
     // the search and the page under it are one column, as wide as the landing page's
     columnClass = "w-full max-w-[var(--db-container)] mx-auto px-4 sm:px-6 pt-14 pb-10 items-center";
     searchClass = "w-full mb-8";

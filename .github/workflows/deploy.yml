@@ -6,6 +6,11 @@ name: Deploy
 
 on:
   workflow_dispatch:
+    inputs:
+      build_sim_engine:
+        description: Compile the sim engine if it isn't cached (untick for a quick deploy when that build is broken)
+        type: boolean
+        default: true
 
 # never run two deploys against the same server at once
 concurrency:
@@ -18,7 +23,8 @@ permissions:
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # the first deploy after a change in deploy/simc compiles SimulationCraft, which takes a while
+    timeout-minutes: 75
     steps:
     - uses: actions/checkout@v4
 
@@ -93,6 +99,31 @@ jobs:
         fill CampaignId "$PATREON_CAMPAIGN_ID"
         fill WebhookSecret "$PATREON_WEBHOOK_SECRET"
 
+    # SimulationCraft, which runs the compare page's damage sims. Compiled again only when deploy/simc changes. The site
+    # works without it, so nothing that goes wrong here stops the deploy: the compare page then has no damage sim
+    - name: Restore the sim engine
+      id: simc
+      continue-on-error: true
+      uses: actions/cache/restore@v4
+      with:
+        path: simc-build/simc
+        key: simc-${{ runner.os }}-${{ hashFiles('deploy/simc/**') }}
+
+    - name: Build the sim engine
+      id: simc-build
+      if: steps.simc.outputs.cache-hit != 'true' && inputs.build_sim_engine
+      continue-on-error: true
+      timeout-minutes: 45
+      run: bash deploy/simc/build.sh simc-build/simc
+
+    - name: Save the sim engine
+      if: steps.simc-build.outcome == 'success'
+      continue-on-error: true
+      uses: actions/cache/save@v4
+      with:
+        path: simc-build/simc
+        key: simc-${{ runner.os }}-${{ hashFiles('deploy/simc/**') }}
+
     - name: Publish
       run: >
         dotnet publish Dragonblight_Website.Server/Dragonblight_Website.Server.csproj
@@ -102,6 +133,11 @@ jobs:
       run: |
         mkdir -p out/deploy
         cp deploy/dragonblight.service docker-compose.yml out/deploy/
+        if [ -f simc-build/simc ]; then
+          install -D -m 755 simc-build/simc out/app/simc/simc
+        else
+          echo "::warning::No sim engine: the compare page goes out without the damage sim"
+        fi
         tar -czf dragonblight.tgz -C out .
 
     - name: Setup SSH

@@ -367,6 +367,16 @@ Check(typeof(ProfileController).GetMethod("GetAchievements") == null, "The new a
 
 //---- collections ----
 handler.Status = HttpStatusCode.OK;
+//the item searches run in the background: the first answer comes without them
+Check((await proxy.GetForeverAppearanceItems([63427], "eu")).Count == 0, "Nobody must wait for the appearance catalog to be built");
+foreach (var catalogRegion in new[] { "eu", "us" })
+{
+    for (var tries = 0; tries < 100 && (await proxy.GetForeverAppearanceItems([63427], catalogRegion)).Count == 0; tries++)
+    {
+        await Task.Delay(50);
+    }
+    Check((await proxy.GetForeverAppearanceItems([63427], catalogRegion)).Count == 1, "The appearance catalog must be there once it is built");
+}
 calls = handler.Paths.Count;
 var collections = ((await controller.GetCollections("EU", "KROM-NOBLUNGG")).Result as OkObjectResult)?.Value as ForeverCollectionsPage;
 Check(collections != null, "Collections controller must normalize input and return a page");
@@ -377,11 +387,11 @@ Check(collections.unlockedBattlePetSlots == 0, "A reported zero pet slots must b
 Check(collections.toys.Length == 0, "An omitted toy array must become an empty list");
 Check(collections.appearanceSlots.Length == 2 && collections.appearanceSlots[0] is { type: "HEAD", name: "Head", count: 2 },
     "Slots sharing a name must be merged in Blizzard's order, counting each shown appearance once");
-Check(collections.appearanceSlots[1] is { type: "CHEST", name: "Chest", count: 0, appearances.Length: 0 }, "Appearances with no item must be left out of the list and the count");
+Check(collections.appearanceSlots[1] is { type: "CHEST", name: "Chest", count: 0, appearances.Length: 0 }, "Looks nothing names must be left out");
 var head = collections.appearanceSlots[0].appearances;
 Check(head.Select(a => a.id).SequenceEqual([29124, 63427]), "Each slot must list its appearances once, in Blizzard's order, without the game's Hidden items");
-Check(head[0] is { name: "Stalwart Helm", quality: "EPIC" }, "An appearance shared by several items must be named after the best of them");
-Check(head[1] is { name: "Plain Helm (GB)", quality: "COMMON" }, "Appearances must be named from Forever's item catalog in the region's locale");
+Check(head[0].items.Select(i => i.name).SequenceEqual(["Plain Helm (GB)", "Stalwart Helm"]), "An appearance shared by several items must list them all, the most ordinary first");
+Check(head[1].items is [{ name: "Plain Helm (GB)", quality: "COMMON" }], "Appearances must be named from Forever's item catalog in the region's locale");
 Check(handler.Paths.Count(path => path.Contains("/search/item?namespace=static-forever-eu") && path.Contains("is_equippable=true")) == 1, "The catalog must come from Forever's equippable item search");
 var searches = BlizzardHandler.Searches;
 await controller.GetCollections("eu", "luna-amariyo");
@@ -412,7 +422,8 @@ Check(handler.Paths.Count == calls + 3 && handler.Paths.Skip(calls).All(path => 
 var petIcons = ((await controller.GetCollectionIcons("eu", "pet", [50])).Result as OkObjectResult)?.Value as ForeverCollectionIcon[];
 Check(petIcons?[0].icon == "https://example.com/pet-50.jpg", "A pet's icon comes from its species");
 var toyIcons = ((await controller.GetCollectionIcons("eu", "toy", [1754])).Result as OkObjectResult)?.Value as ForeverCollectionIcon[];
-Check(toyIcons?[0].icon == "https://example.com/item-276242.jpg", "A toy's icon comes from its item media");
+//which address it is depends on whether Blizzard's image server has the file, which is asked over the network
+Check(toyIcons?[0] is { icon: not null, itemId: 276242 }, "A toy's icon comes from its item media");
 calls = handler.Paths.Count;
 await controller.GetCollectionIcons("eu", "mount", [2995, 2]);
 await controller.GetCollectionIcons("eu", "toy", [1754]);
@@ -421,12 +432,57 @@ Check(CacheControlOf(() => controller.GetCollectionIcons("eu", "pet", [50])) == 
 Check(CacheControlOf(() => controller.GetCollectionIcons("eu", "mount", [2])) == "", "Batches with a missing picture must not be browser-cached");
 calls = handler.Paths.Count;
 var appearanceIcons = ((await controller.GetCollectionIcons("eu", "appearance", [29124, 7])).Result as OkObjectResult)?.Value as ForeverCollectionIcon[];
-Check(appearanceIcons?[0].icon == "https://example.com/item-100.jpg", "A named appearance's icon must come from its item's media");
-Check(appearanceIcons![1].icon == "https://render.worldofwarcraft.com/forever-eu/icons/56/907.jpg", "An unnamed appearance's media id is its icon file, used directly");
-Check(handler.Paths.Count == calls + 2, "Appearance icons need one media call for an item, and one appearance call for an unnamed one");
+Check(appearanceIcons?[0].icon == "https://render.worldofwarcraft.com/forever-eu/icons/56/30024.jpg", "An appearance newer than the game file must get its icon from Blizzard's appearance");
+Check(appearanceIcons![1].icon == "https://render.worldofwarcraft.com/forever-eu/icons/56/907.jpg", "An appearance's media id is its icon file, used directly");
+Check(handler.Paths.Count == calls + 2, "Appearance icons need one call each when the game file doesn't have them");
 calls = handler.Paths.Count;
 await controller.GetCollectionIcons("eu", "appearance", [29124, 7]);
 Check(handler.Paths.Count == calls, "Appearance icons must be cached");
+
+//which items a look can have come from
+var lookFile = Path.GetTempFileName();
+File.WriteAllLines(lookFile, [
+    "10\t555\t1:2:4:Wildheart Cowl\t2:4:3:Feralheart Cowl\t3:0:9:Monster - Hat, Red\t4:3:6:Never Released Cowl",
+    "11\t556\t5:1:4:Test Frost Res Head Cloth\t6:2:4:Cloaked Hood TEST\t7:2:4:Regal Cap",
+    "12\t557\t8:1:9:Swiftfeather Arrow",
+    "13\t558\t9::4:",
+    "14\t559\t20:2:5:Hidden Helm",
+    "16\t561\t30:4:8:Stalwart Helm\t31::4:",
+    "15\t560\t21:2:4:Band: of Colons",
+    "17\twowhead/8119728\t40:4:5:Tabard of Eternal Exploration",
+    "bad line"]);
+ForeverAppearances.Load(lookFile);
+HashSet<int> nothingWorn = [];
+string Names(int look, IEnumerable<ForeverAppearanceItem>? search = null, HashSet<int>? worn = null) => string.Join("|", ForeverAppearances.ItemsOf(look, search ?? [], worn ?? nothingWorn).Select(i => i.name ?? "#" + i.id));
+Check(Names(10) == "Wildheart Cowl|Feralheart Cowl", "Uncollectable and NPC items must not name a look");
+Check(Names(10, null, [2]) == "Feralheart Cowl|Wildheart Cowl", "The item the character has on must come first");
+Check(Names(11) == "Regal Cap", "Developer items must not name a look");
+Check(Names(12) == "Swiftfeather Arrow", "A real item marked as no valid look counts when nothing else is left");
+Check(Names(13) == "#9" && Names(13, [new ForeverAppearanceItem { id = 9, name = "New Hat", quality = "RARE" }]) == "New Hat", "An unnamed item must wait for its name, and take Blizzard's");
+Check(Names(10, [new ForeverAppearanceItem { id = 3, name = "Red Hat", quality = "COMMON" }]) == "Wildheart Cowl|Feralheart Cowl", "The search must not bring back an item the file rules out");
+Check(Names(16) == "Stalwart Helm|#31", "An item with no name yet must be kept beside a named one, for its name to be looked up");
+Check(Names(16, [new ForeverAppearanceItem { id = 31, name = "Farholde Horns", quality = "UNCOMMON" }]) == "Farholde Horns|Stalwart Helm", "Once named, the common item must come before the rare one");
+Check(Names(15) == "Band: of Colons" && Names(99) == "", "A name can hold a colon, and an unknown look has no items");
+Check(ForeverAppearances.IsHidden(ForeverAppearances.ItemsOf(14, [], nothingWorn)), "Hidden Helm-style looks must be recognised");
+calls = handler.Paths.Count;
+var fileIcon = ((await controller.GetCollectionIcons("eu", "appearance", [10])).Result as OkObjectResult)?.Value as ForeverCollectionIcon[];
+Check(fileIcon?[0].icon == "https://render.worldofwarcraft.com/forever-eu/icons/56/555.jpg" && handler.Paths.Count == calls, "The game file's icon must need no request");
+fileIcon = ((await controller.GetCollectionIcons("eu", "appearance", [17])).Result as OkObjectResult)?.Value as ForeverCollectionIcon[];
+Check(fileIcon?[0].icon == "https://wow.zamimg.com/images/wow/icons/large/8119728.jpg", "A picture Blizzard doesn't have must come from Wowhead");
+Check(ForeverAppearances.IsHidden(ForeverAppearances.ItemsOf(13, [], nothingWorn)), "A look with only unnamed items must be hidden");
+ForeverAppearances.data.Clear();
+File.Delete(lookFile);
+//toys Blizzard lists but has no page for come from the game file, without asking it
+var toyFile = Path.GetTempFileName();
+File.WriteAllLines(toyFile, ["1\t1973\tinv_misc_orb_02", "2\t77\t", "broken"]);
+ForeverToys.Load(toyFile);
+Check(ForeverToys.data.Count == 2 && ForeverToys.data[1] == (1973, "inv_misc_orb_02") && ForeverToys.data[2].icon == "", "The toy file gives each toy its item and icon");
+var toyCalls = handler.Paths.Count;
+var orb = ((await controller.GetCollectionIcons("us", "toy", [1])).Result as OkObjectResult)?.Value as ForeverCollectionIcon[];
+Check(orb is [{ itemId: 1973, icon: "https://wow.zamimg.com/images/wow/icons/large/inv_misc_orb_02.jpg" }], "A toy in the file has its icon and item");
+Check(handler.Paths.Count == toyCalls, "A toy in the file must not ask Blizzard");
+ForeverToys.data.Clear();
+File.Delete(toyFile);
 Check(collections.pets[0].CreatureDisplay?.Id == 5207, "A pet's own creature display must be kept for its preview");
 Check((await controller.GetCollectionIcons("eu", "heirloom", [1])).Result is BadRequestObjectResult, "Unknown collection kinds must be rejected");
 Check((await controller.GetCollectionIcons("eu", "pet", [])).Result is BadRequestObjectResult, "Empty icon batches must be rejected");
@@ -593,7 +649,7 @@ class BlizzardHandler : HttpMessageHandler
 {
 
     //Collections, their game data indexes and the static data their pictures come from.
-    //Two items share appearance 29124: it is named after the better one. 63427 has only the common item;
+    //Two items share appearance 29124: both are listed. 63427 has only the common item;
     //5, 6 and 7 have no item at all, as about a quarter of a real character's appearances do.
     //every fixture definition rewards "Earn 1 Legacy Point."; 9999 is missing from Blizzard
     public static string AchievementIndex = """{"achievements":[{"id":61997,"name":"a"},{"id":62015,"name":"b"},{"id":70001,"name":"c"}]}""";

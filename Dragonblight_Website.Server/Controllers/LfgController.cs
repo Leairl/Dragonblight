@@ -212,7 +212,7 @@ namespace Dragonblight_Website.Server.Controllers
         [HttpPost("SetAltVisibility")]
         public Task<ActionResult<LfgMeDto>> SetAltVisibility(LfgAltVisibilityRequest request)
         {
-            return Run(async (userId, game) => await characters.SetHiddenFromAlts(userId, game, request.Id, request.Hidden));
+            return Run(lfgOnly: false, change: async (userId, game) => await characters.SetHiddenFromAlts(userId, game, request.Id, request.Hidden));
         }
 
         //the portraits of the player's characters in every game (retail, MoP Classic, Forever), to pick a profile icon
@@ -541,10 +541,11 @@ namespace Dragonblight_Website.Server.Controllers
                 EmailAvailable = email.Available,
                 AvatarUrl = user.AvatarUrl,
             };
+            //Forever's are for the account page's alt list switches
+            var xp = await characters.Experience(game, [user.Id]);
+            dto.Characters = (await characters.Characters(user.Id, game)).Select(c => LfgCharacterService.ToDto(c, xp)).ToList();
             if (LfgCatalog.HasLfg(game))
             {
-                var xp = await characters.Experience(game, [user.Id]);
-                dto.Characters = (await characters.Characters(user.Id, game)).Select(c => LfgCharacterService.ToDto(c, xp)).ToList();
                 dto.Postings = await postings.Mine(user.Id, game);
             }
             return dto;

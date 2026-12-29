@@ -7,7 +7,6 @@ import { formatCount, formatShare } from "./stats-format";
 export interface StatsTableRow {
   key: string;
   name: React.ReactNode;
-  role?: string;
   count: number;
   barColor?: string;
   //the place in the whole list, which a filtered list keeps
@@ -27,7 +26,6 @@ interface StatsTableProps {
   //what the shares are out of, and the count that fills a whole bar
   total: number;
   max: number;
-  showRoles?: boolean;
   loading: boolean;
   skeletonRows: number;
   emptyText: string;
@@ -72,9 +70,8 @@ const StatsTable: React.FC<StatsTableProps> = (props) => {
             <tr>
               <th className="stats-rank">#</th>
               <th>{props.nameHeader}</th>
-              {props.showRoles && <th className="stats-role">Role</th>}
               <th className="stats-number">{props.countHeader}</th>
-              <th className="stats-number">Share</th>
+              <th className="stats-number stats-share">Popularity</th>
               <th className="stats-bar" aria-hidden="true"></th>
             </tr>
           </thead>
@@ -89,9 +86,8 @@ const StatsTable: React.FC<StatsTableProps> = (props) => {
                     <Skeleton width={90 + (i * 37) % 50 + "px"} height="12px" />
                   </div>
                 </td>
-                {props.showRoles && <td className="stats-role"><Skeleton width="44px" height="12px" /></td>}
                 <td className="stats-number"><Skeleton className="ml-auto" width="28px" height="12px" /></td>
-                <td className="stats-number"><Skeleton className="ml-auto" width="34px" height="12px" /></td>
+                <td className="stats-number stats-share"><Skeleton className="ml-auto" width="34px" height="12px" /></td>
                 <td className="stats-bar" aria-hidden="true"></td>
               </tr>
             ))}
@@ -99,7 +95,6 @@ const StatsTable: React.FC<StatsTableProps> = (props) => {
               <tr key={row.key} className={rowClass(row)} style={{ "--row-color": row.barColor } as React.CSSProperties}>
                 <td className="stats-rank">{row.rank}</td>
                 <td>{nameCell(row)}</td>
-                {props.showRoles && <td className="stats-role">{row.role}</td>}
                 <td className="stats-number">{formatCount(row.count)}</td>
                 <td className="stats-number stats-share">{formatShare(row.count, props.total)}</td>
                 <td className="stats-bar" aria-hidden="true">

@@ -23,10 +23,10 @@ import { rankOneRatingClass } from "../../helpers/ratingTierHelper";
 import { useCharacterRefreshes } from "../../helpers/ladder-refresh";
 import { bracketLabels, bracketSlug, isBlitzBracket, isShuffleBracket, specDisplayName } from "../../helpers/solo-bracket-specs";
 
-type ActivityView = "day" | "3days" | "7days" | "14days" | "recent";
+type ActivityView = "day" | "3days" | "7days" | "14days" | "month" | "recent";
 
 //what each view is called, and its shorter name for a phone
-const viewLabels: { view: ActivityView | "month"; label: string; short: string }[] = [
+const viewLabels: { view: ActivityView; label: string; short: string }[] = [
   { view: "day", label: "24 Hours", short: "24h" },
   { view: "3days", label: "3 Days", short: "3d" },
   { view: "7days", label: "7 Days", short: "7d" },
@@ -62,6 +62,7 @@ function Activity() {
   const [selectedSpecs, setSelectedSpecs] = useState<string[]>([]);
   const [hoveredAlts, setHoveredAlts] = useState<Dragonblight.CharacterIdentity[]>([]);
   const [ladders, setLadders] = useState<Dragonblight.LadderBracket[]>([]);
+  const [isSupporter, setIsSupporter] = useState<boolean>(false);
   const [rewards, setRewards] = useState<Dragonblight.PvpSeasonRewardWithRank[]>([]);
   const [hoveredPlayer, setHoveredPlayer] = useState<Dragonblight.ActivityCharacterSummary | null>(null);
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -69,6 +70,21 @@ function Activity() {
   //counts the lists picked, so an answer for an earlier one can be told apart
   const request = useRef<number>(0);
   const refreshes = useCharacterRefreshes(region);
+
+  //only a supporter can open the month
+  useEffect(() => {
+    let ignore = false;
+    new Dragonblight.SupporterClient().me()
+      .then((status) => {
+        if (!ignore) {
+          setIsSupporter(status?.isSupporter === true);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      ignore = true;
+    };
+  }, []);
 
   //rewards and ladders only change with the region, and a failed lookup just leaves the ratings uncolored
   useEffect(() => {
@@ -210,9 +226,10 @@ function Activity() {
     }
   }
 
-  function ViewClick(newView: ActivityView | "month") {
-    //the month is locked
-    if (newView == "month") {
+  function ViewClick(newView: ActivityView) {
+    //the month is for supporters
+    if (newView == "month" && !isSupporter) {
+      navigate("/support");
       return;
     }
     if (view != newView) {
@@ -239,17 +256,17 @@ function Activity() {
           <SegmentedControl.Root
             className="activity-view slider-border"
             value={view}
-            onValueChange={(value) => ViewClick(value as ActivityView | "month")}
+            onValueChange={(value) => ViewClick(value as ActivityView)}
           >
             {viewLabels.map((option) => {
-              const locked = option.view == "month";
+              const locked = option.view == "month" && !isSupporter;
               let className = "";
               if (locked) {
                 className = "locked";
               }
               return (
-                <SegmentedControl.Item key={option.view} value={option.view} aria-disabled={locked} className={className}>
-                  {locked && <LockClosedIcon aria-label="Locked" />}
+                <SegmentedControl.Item key={option.view} value={option.view} className={className}>
+                  {locked && <LockClosedIcon aria-label="Supporters" />}
                   <span className="activity-view-full">{option.label}</span>
                   <span className="activity-view-short">{option.short}</span>
                 </SegmentedControl.Item>

@@ -15,6 +15,10 @@ import { getPvpItemLevels } from '../../helpers/pvpItemLevel';
 import ItemLevelToggle from '../item-level-toggle/item-level-toggle';
 import { useMediaQuery } from '../../helpers/useMediaQuery';
 import { announceCharacterRefresh } from '../../helpers/ladder-refresh';
+import { prefetchAlts, selectAlts } from './profile-alts/use-alts';
+import CharacterSilhouette from './character-silhouette';
+import HiddenNameplate from './hidden-nameplate';
+import { characterRender } from '../../helpers/character-render';
 
 
 const Profile: FC = () => {
@@ -24,6 +28,7 @@ const Profile: FC = () => {
   const [previousNames, setPreviousNames] = useState<Dragonblight.PreviousCharacterName[]>();
   const [characterEquipmentSummary, setCharacterEquipmentSummary] = useState<Dragonblight.CharacterEquipmentSummary>();
   const [characterNotFound, setCharacterNotFound] = useState<boolean>(false);
+  const [hidden, setHidden] = useState<Dragonblight.HiddenProfile>();
   const [loading, setLoading] = useState<boolean>(true);
   const [cookies, setCookie] = useCookies(["showModelViewer"]);
   //makes sure showModelViewer is always set to true, and to use our cookies whenever we refresh (keeps the switch at the same spot)
@@ -71,22 +76,46 @@ const Profile: FC = () => {
     const CharacterClient = new Dragonblight.ProfileClient();
     const PvpLeaderboardClient = new Dragonblight.PvpLeaderboardClient();
     const slug = server?.replace(" ", "-")
+    //a slow answer for the character before this one is dropped
+    let cancelled = false;
 
+    selectAlts(region, slug, characterName);
     //profile data displayed before equipment sequentially
     setLoading(true)
     setCharacterEquipmentSummary(undefined);
     setcharacterSummary(undefined);
     setPreviousNames(undefined);
+    setHidden(undefined);
     setCharacterImage(undefined);
     setErr("");
     PvpLeaderboardClient.getPvPRewards(region)
-      .then((r) => setRewards(r))
-      .catch(() => setRewards([]));
+      .then((r) => {
+        if (!cancelled) {
+          setRewards(r);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setRewards([]);
+        }
+      });
     CharacterClient.getCharacterImage(slug, characterName, region)
-      .then((imgSrc) => setCharacterImage(imgSrc || undefined))
-      .catch(() => setCharacterImage(undefined));
+      .then((imgSrc) => {
+        if (!cancelled) {
+          setCharacterImage(imgSrc || undefined);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setCharacterImage(undefined);
+        }
+      });
     CharacterClient.getProfile(slug, characterName, region).then((data) => {
+      if (cancelled) {
+        return;
+      }
       if (data?.charSummary == null) {
+        setHidden(data?.hidden);
         setCharacterNotFound(true);
         setLoading(false);
         return;
@@ -96,14 +125,34 @@ const Profile: FC = () => {
       setSpecName(data.charSummary.active_spec?.name);
       setPreviousNames(data.previousNames);
       CharacterClient.getEquipment(slug, characterName, region).then((dataEquip) => {
+        if (cancelled) {
+          return;
+        }
         setCharacterEquipmentSummary(dataEquip);
-        getPvpItemLevels(dataEquip).then(setPvpLevels).catch(() => setPvpLevels(new Map()));
+        getPvpItemLevels(dataEquip)
+          .then((levels) => {
+            if (!cancelled) {
+              setPvpLevels(levels);
+            }
+          })
+          .catch(() => {
+            if (!cancelled) {
+              setPvpLevels(new Map());
+            }
+          });
         setLoading(false)
+        prefetchAlts(region, slug, characterName);
       })
     }).catch(() => {
+      if (cancelled) {
+        return;
+      }
       setCharacterNotFound(true);
       setLoading(false);
     });
+    return () => {
+      cancelled = true;
+    };
   },
     [server, characterName, region])
 
@@ -134,6 +183,23 @@ const Profile: FC = () => {
     modelViewerOn = false;
   }
 
+  //a hidden character has the page of one that isn't found, with who they are on it instead of the message
+  let pageClass = "profile-page grid";
+  if (characterNotFound) {
+    pageClass = "profile-page not-found grid";
+  }
+  let shownTab = currTab;
+  let hiddenParts;
+  if (hidden && !loading) {
+    pageClass = "profile-page not-found hidden-page grid";
+    shownTab = "gear";
+    hiddenParts = {
+      header: <HiddenNameplate character={hidden} server={server ?? ""} refreshing={refreshing} refreshMessage={refreshMessage}
+        onRefresh={RefreshCharacter} />,
+      figure: <CharacterSilhouette name={hidden.name} raceName={hidden.race} src={characterRender(region ?? "", hidden.realmSlug, hidden.id)} />
+    };
+  }
+
   return (((err && err != "") ?
     <div className="w-[70vw]">
       <Callout.Root color="red">
@@ -147,15 +213,15 @@ const Profile: FC = () => {
     </div>
     :
     // uses loading useState in profile.tsx, but is affected by useEffect in child profile components to allow change in display.
-    <div className={characterNotFound ? "profile-page not-found grid" : "profile-page grid"}>
-      <div className="button-row">
+    <div className={pageClass}>
+      <div className="button-row" inert={hiddenParts !== undefined}>
         <Text as="div" size="2">
           <Flex className='button-row' gap="2">
             {/* when setShowModelViewer changes, calls useEffect to use the correct ShowModelViewer on cookies*/}
             <div className={loading ? "div-disabled" : ""}>
               <SegmentedControl.Root
                 className=" w-[250px] grow-0"
-                value={currTab}
+                value={shownTab}
                 defaultValue={"gear"}
               >
                 <SegmentedControl.Item
@@ -227,7 +293,8 @@ const Profile: FC = () => {
       <div className='flex-wrap flex flex-row justify-center'>
         <div className='flex flex-col'>
           <ProfileEquipment
-            currTab={currTab}
+            currTab={shownTab}
+            hidden={hiddenParts}
             characterProfileSummary={characterSummary}
             characterEquipmentSummary={characterEquipmentSummary}
             specName={specName}
@@ -240,16 +307,16 @@ const Profile: FC = () => {
             rewards={rewards}
           ></ProfileEquipment>
           {/* makes the exp / rating row maintain accurate column size with profile card*/}
-          <div className='experience-rating-row flex flex-row w-0 min-w-full'>
+          {!hiddenParts && <div className='experience-rating-row flex flex-row w-0 min-w-full'>
             <ProfileExperience characterNotFound={characterNotFound}></ProfileExperience>
             <div className='profile-rating-column flex-1'>
               <ProfileRating characterNotFound={characterNotFound} characterClass={characterSummary?.character_class?.name} characterFaction={characterSummary?.faction?.type} rewards={rewards}></ProfileRating>
               <ProfileTitleRows characterNotFound={characterNotFound}></ProfileTitleRows>
 
             </div>
-          </div>
+          </div>}
         </div>
-        <ProfileStats characterProfileSummary={characterSummary} characterEquipmentSummary={characterEquipmentSummary} pvpLevels={pvpLevels} loading={loading} characterNotFound={characterNotFound}></ProfileStats>
+        <ProfileStats characterProfileSummary={characterSummary} characterEquipmentSummary={characterEquipmentSummary} pvpLevels={pvpLevels} loading={loading} characterNotFound={characterNotFound} hidden={hiddenParts !== undefined}></ProfileStats>
       </div>
     </div>
   ))

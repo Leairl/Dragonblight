@@ -20,10 +20,10 @@ function snowy(file: string, surface: number, scale: number): ClassPlatform {
 }
 
 const classPlatforms: Record<string, ClassPlatform> = {
-  "Death Knight": platform("deathknight", 0.495, 0.85),
+  "Death Knight": snowy("deathknight", 0.475, 1.08),
   "Demon Hunter": snowy("demonhunter", 0.555, 1.1),
   "Druid": snowy("druid", 0.559, 1.1),
-  "Evoker": snowy("evoker", 0.494, 1.15),
+  "Evoker": snowy("evoker", 0.494, 1),
   "Hunter": platform("hunter", 0.49, 0.96),
   "Mage": platform("mage", 0.53, 0.88),
   "Monk": snowy("monk", 0.536, 1.15),
@@ -34,6 +34,14 @@ const classPlatforms: Record<string, ClassPlatform> = {
   "Warlock": snowy("warlock", 0.588, 1.1),
   "Warrior": snowy("warrior", 0.575, 1.1),
 };
+
+//Tauren have the largest models, which run off the card at the size other races are drawn
+export function stageRenderClass(raceName: string | undefined): string {
+  if (raceName === "Tauren" || raceName === "Highmountain Tauren") {
+    return "stage-render stage-render-tauren";
+  }
+  return "stage-render";
+}
 
 export function classPlatform(className: string | undefined): ClassPlatform | undefined {
   return classPlatforms[className ?? ""];

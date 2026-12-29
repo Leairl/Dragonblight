@@ -1,22 +1,23 @@
-import { CSSProperties, FC, useEffect, useState } from "react";
-import { Link, useParams } from "react-router";
+import { CSSProperties, FC, useState } from "react";
+import { useParams } from "react-router";
 import { Card, ChevronDownIcon, Skeleton } from "@radix-ui/themes";
 import { Dragonblight } from "../../../clients/Dragonblight";
-import { ClassColor } from "../../../helpers/classColorHelper";
-import { formerNames, realmDisplayName } from "../../../helpers/realmNameHelper";
-import { retailTier, bestReward, ratingColor, RankOneColor } from "../../../helpers/ratingTierHelper";
-import { flavorHref, brackets as flavorBrackets } from "../../../helpers/game-flavor";
+import { realmDisplayName } from "../../../helpers/realmNameHelper";
+import { ratingColor } from "../../../helpers/ratingTierHelper";
+import { brackets as flavorBrackets } from "../../../helpers/game-flavor";
 import { SoloSpecIcon } from "../../../helpers/solo-bracket-specs";
+import AltCharacter from "./alt-character";
+import AltPending from "./alt-pending";
+import { type AltRow, useAlts } from "./use-alts";
 import "./profile-alts.css";
 
 interface profileAltProps {
     rewards: Dragonblight.PvpSeasonRewardWithRank[] | [];
 }
 const ProfileAlts: FC<profileAltProps> = (props) => {
-  const [alts, setAlts] = useState<Dragonblight.GetAltsResponse[]>();
-  const [loading, setLoading] = useState<boolean>(true);
   const [sortBracket, setSortBracket] = useState<string | null>(null);
   const { region, server, characterName } = useParams();
+  const { rows, state } = useAlts(region, server?.replace(" ", "-"), characterName);
 
   const rewardBracket: Record<string, string> = {
     "2v2": "ARENA_2v2",
@@ -26,27 +27,6 @@ const ProfileAlts: FC<profileAltProps> = (props) => {
     shuffle: "SHUFFLE",
     blitz: "BLITZ",
   };
-
-  //same pattern as the other profile panes: refetch whenever the looked up character changes
-  useEffect(() => {
-    if (region == null || server == null || characterName == null) {
-      return;
-    }
-    setLoading(true);
-    const AltClient = new Dragonblight.AltClient();
-    const slug = server?.replace(" ", "-");
-    //how it gets bracket data for character
-    AltClient.getAlts(slug, characterName, region)
-      .then((data) => {
-        setAlts(data);
-        setLoading(false);
-      })
-      .catch(() => {
-        setAlts([]);
-        setLoading(false);
-      });
-  },
-    [region, server, characterName]);
 
   const soloLadders: string[] = flavorBrackets().filter((b) => b === "shuffle" || b === "blitz");
   const brackets = flavorBrackets().filter((b) => !soloLadders.includes(b));
@@ -62,16 +42,17 @@ const ProfileAlts: FC<profileAltProps> = (props) => {
     }
     return best;
   }
-  let sortedAlts = alts ?? [];
+  let sortedRows = rows;
   if (sortBracket) {
-    // makes a copy of the alts array and sorts them by max
-    sortedAlts = [...sortedAlts];
-    sortedAlts.sort((alt1, alt2) => sortRating(alt2, sortBracket) - sortRating(alt1, sortBracket));
+    // makes a copy of the rows and sorts them by the bracket's rating, highest first
+    sortedRows = [...rows];
+    sortedRows.sort((row1, row2) => sortRating(row2.alt, sortBracket) - sortRating(row1.alt, sortBracket));
   }
 
   const gridStyle = {
-    "--alt-wide": `minmax(220px, 2fr) repeat(${flavorBrackets().length}, minmax(70px, 1fr))`,
-    //the ratings alone. Shuffle and Blitz also hold a spec icon, so they get more room
+    //Shuffle and Blitz hold two specs' ratings side by side
+    "--alt-wide": ["minmax(200px, 2fr)", ...brackets.map(() => "minmax(56px, 1fr)"), ...soloLadders.map(() => "minmax(126px, 1.6fr)")].join(" "),
+    //the ratings alone
     "--alt-narrow": [...brackets.map(() => "minmax(0, 1fr)"), ...soloLadders.map(() => "minmax(0, 1.6fr)")].join(" "),
   } as CSSProperties;
   return (
@@ -79,58 +60,59 @@ const ProfileAlts: FC<profileAltProps> = (props) => {
       <p className="alt-intro">
         Other characters on this Battle.net account.
       </p>
-      {loading && getSkeletons()}
-      {!loading && alts?.length === 0 && (
+      {state === "loading" && getSkeletons()}
+      {state === "done" && rows.length === 0 && (
         <p className="alt-empty">
           No known alts among the characters we have indexed.
         </p>
       )}
-      {!loading && (
+      {state === "failed" && rows.length === 0 && (
+        <p className="alt-empty">Couldn't load alts.</p>
+      )}
+      {rows.length > 0 && (
         <div className="alt-cards">
-          {alts && alts.length > 0 && (
-            <div className="alt-grid alt-grid-header" style={gridStyle}>
-              <span className="alt-character">Character</span>
-              {/* loops through each bracket and if we click a bracket itll set
-              that bracket to sortBracket which will compare each alts rating until it is
-              ordered by descending.
-              */}
-              {[...brackets, ...soloLadders].map((bracket) => (
-                <button
-                  key={bracket}
-                  className={`alt-sort ${sortBracket === bracket ? "alt-sort-active" : ""}`}
-                  onClick={() => setSortBracket(sortBracket === bracket ? null : bracket)}
-                >
-                  {bracket.toUpperCase()}{sortBracket === bracket && (
-                    <span className="chevron-icon">
-                    <ChevronDownIcon
-                    aria-hidden />
-                    </span>)}
+          <div className="alt-grid alt-grid-header" style={gridStyle}>
+            <span className="alt-character">Character</span>
+            {/* loops through each bracket and if we click a bracket itll set
+            that bracket to sortBracket which will compare each alts rating until it is
+            ordered by descending.
+            */}
+            {[...brackets, ...soloLadders].map((bracket) => (
+              <button
+                key={bracket}
+                className={`alt-sort ${sortBracket === bracket ? "alt-sort-active" : ""}`}
+                onClick={() => setSortBracket(sortBracket === bracket ? null : bracket)}
+              >
+                {bracket.toUpperCase()}{sortBracket === bracket && (
+                  <span className="chevron-icon">
+                  <ChevronDownIcon
+                  aria-hidden />
+                  </span>)}
 
-                </button>
-              ))}
-            </div>
-          )}
-          {sortedAlts?.map(getAltCard)}
+              </button>
+            ))}
+          </div>
+          {sortedRows.map(getAltCard)}
         </div>
       )}
     </div>
   );
-  function getRatingCell(bracket: string, rating: number | undefined) {
-    const color = ratingColor(props.rewards, rewardBracket[bracket], rating);
-    return (
-      <span className="alt-cell alt-rating" key={bracket}>
-        {rating ?
-          (
-            <span className={color}>{rating}</span>
-          ) : (
-            <span className="alt-none">–</span>
-          )}
-      </span>
-    );
+  function getRating(alt: Dragonblight.GetAltsResponse, bracket: string) {
+    const rating = alt.ratings?.[bracket];
+    if (rating === undefined && alt.pending) {
+      return <AltPending state={state} />;
+    }
+    if (!rating) {
+      return <span className="alt-none">–</span>;
+    }
+    return <span className={ratingColor(props.rewards, rewardBracket[bracket], rating)}>{rating}</span>;
   }
 
   function getSoloRatings(alt: Dragonblight.GetAltsResponse, ladder: string, label: string) {
     const specs = alt.soloRatings?.filter((s) => s.ladder === ladder) ?? [];
+    if (specs.length === 0 && alt.pending) {
+      return <span className="alt-cell" key={ladder}><AltPending state={state} /></span>;
+    }
     if (specs.length === 0) {
       return <span className="alt-cell alt-none" key={ladder}>–</span>;
     }
@@ -142,7 +124,7 @@ const ProfileAlts: FC<profileAltProps> = (props) => {
           const color = ratingColor(props.rewards, rewardBracket[ladder], s.rating, s.specId);
           return (
             <span className="alt-rating" key={s.slug} title={`${s.specName} · ${label}`}>
-              <img className="alt-spec-icon" src={SoloSpecIcon(s)} alt={s.specName} />
+              <img className="alt-spec-icon" src={SoloSpecIcon(s)} width={16} height={16} loading="lazy" decoding="async" alt={s.specName} />
               <span className={color}>{s.rating}</span>
             </span>
           );
@@ -152,35 +134,12 @@ const ProfileAlts: FC<profileAltProps> = (props) => {
   }
 
 
-  function getAltCard(alt: Dragonblight.GetAltsResponse, index: number) {
+  function getAltCard({ key, alt }: AltRow) {
     return (
-      <Card className="alt-card border-card" key={"Alt" + index}>
+      <Card className="alt-card border-card" key={key}>
         <div className="alt-grid" style={gridStyle}>
-          <div className="alt-cell alt-character">
-            <Link to={`/profile/${region}/${alt.realm}/${alt.name}`}>
-              <div className="alt-head">
-                <img
-                  src={`/ClassIcons/${alt.classchar}.png`}
-                  height="25px"
-                  width="25px"
-                  style={{ maxHeight: "25px", maxWidth: "25px" }}
-                  alt={alt.classchar ?? ""}
-                ></img>
-                <span
-                  className="alt-name"
-                  style={{ color: ClassColor.get(alt.classchar ?? "") }}
-                >
-                  {alt.name}
-                </span>
-                <span className="alt-realm">{realmDisplayName(alt.realm)}</span>
-              </div>
-            </Link>
-            {alt.previousNames?.length > 0 && (
-              <div className="alt-former">{formerNames(alt.previousNames, alt.realm)}</div>
-            )}
-            <span className="alt-spec">{alt.spec}</span>
-          </div>
-          {brackets.map((b) => getRatingCell(b, alt.ratings?.[b]))}
+          <AltCharacter alt={alt} to={`/profile/${region}/${alt.realm}/${alt.name}`} place={realmDisplayName(alt.realm)} />
+          {brackets.map((b) => <span className="alt-cell alt-rating" key={b}>{getRating(alt, b)}</span>)}
           {soloLadders.map((l) => getSoloRatings(alt, l, l === "shuffle" ? "Solo Shuffle" : "Blitz"))}
         </div>
 

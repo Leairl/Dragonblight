@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json.Serialization;
 using ArgentPonyWarcraftClient;
+using Dragonblight_Website.Server.Helpers;
 using Microsoft.AspNetCore.Mvc;
 using StackExchange.Redis;
 
@@ -14,9 +15,11 @@ namespace Dragonblight_Website.Server.Controllers
     {
         private readonly ILogger<ProfileController> _logger;
         private readonly IWarcraftRedisProxy _warcraftCachedData; //underscore is syntax to global variable
+        private readonly HiddenProfileService _hiddenProfiles;
 
-        public ProfileController(ILogger<ProfileController> logger, IWarcraftRedisProxy warcraftCachedData)
+        public ProfileController(ILogger<ProfileController> logger, IWarcraftRedisProxy warcraftCachedData, HiddenProfileService hiddenProfiles)
         {
+            _hiddenProfiles = hiddenProfiles;
             _logger = logger;
             _warcraftCachedData = warcraftCachedData; //dependency injection to IWarcraftRedisProxy cs file
         }
@@ -29,7 +32,7 @@ namespace Dragonblight_Website.Server.Controllers
         {
             try
             {
-                var result = await _warcraftCachedData.GetCharSummary(server.ToLower(), characterName.ToLower(), region, HttpContext.GetGameFlavor());
+                var (result, notFound) = await _warcraftCachedData.FindCharSummary(server.ToLower(), characterName.ToLower(), region, HttpContext.GetGameFlavor());
                 var specName = await _warcraftCachedData.GetCharacterSpecName(server.ToLower(), characterName.ToLower(), region, HttpContext.GetGameFlavor());
                 List<PreviousCharacterName> previousNames = [];
                 var flavor = HttpContext.GetGameFlavor();
@@ -39,12 +42,19 @@ namespace Dragonblight_Website.Server.Controllers
                     var identity = await _warcraftCachedData.GetCharacterIdentity(result.Id, region, flavor);
                     previousNames = identity?.PreviousNames ?? [];
                 }
+                HiddenProfile? hidden = null;
+                //only when Blizzard says it has no such profile, not when it couldn't answer
+                if (result == null && notFound)
+                {
+                    hidden = await _hiddenProfiles.Find(server, characterName, region, flavor);
+                }
                 return Ok(new CharacterProfileSummaryAndSpec
                 {
                     // 2 properties pulled from class below (rbgEntry is pulling all leaderboad data & ProfileSummaryEntry is pulling CharacterSummary data)
                     charSummary = result,
                     spec = specName,
-                    previousNames = previousNames
+                    previousNames = previousNames,
+                    hidden = hidden
                 });
             }
             catch (Exception ex)
@@ -148,6 +158,11 @@ namespace Dragonblight_Website.Server.Controllers
 
             [JsonPropertyName("previousNames")]
             public List<PreviousCharacterName> previousNames { get; init; } = [];
+
+            //set when there is no profile because the player hides it
+            [JsonPropertyName("hidden")]
+            [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+            public HiddenProfile? hidden { get; init; }
         }
     }
 }

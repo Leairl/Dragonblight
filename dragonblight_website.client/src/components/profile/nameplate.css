@@ -25,6 +25,14 @@
   margin: 0 8px;
   color: rgba(226, 236, 243, 0.55);
 }
+.nameplate-views {
+  font-variant-numeric: tabular-nums;
+}
+.nameplate-views > svg {
+  display: inline-block;
+  margin-right: 5px;
+  vertical-align: -2px;
+}
 .nameplate-side {
   display: flex;
   align-items: center;

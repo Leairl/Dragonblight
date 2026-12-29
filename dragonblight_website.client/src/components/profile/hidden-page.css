@@ -1,0 +1,53 @@
+/* The page a character who isn't found gets, except that the header and the figure in the middle are sharp */
+.hidden-page .center-column {
+  filter: none;
+  pointer-events: auto;
+  user-select: auto;
+}
+.hidden-page .paperdoll {
+  filter: blur(3px);
+  user-select: none;
+}
+.not-found .forever-character-stats {
+  filter: blur(3px);
+  pointer-events: none;
+  user-select: none;
+}
+.hidden-label {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 7px;
+  color: rgba(226, 236, 243, 0.85);
+  font-size: 15px;
+  font-weight: 500;
+}
+/* the guild and the label share the guild's line, so the gear below keeps its place */
+.hidden-guild {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+}
+.hidden-guild > a {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hidden-seen {
+  color: rgba(226, 236, 243, 0.9);
+  font-size: 14px;
+  white-space: nowrap;
+  text-shadow: 0 1px 3px #000;
+}
+.hidden-refresh-message {
+  font-size: 14px;
+  text-align: right;
+  color: rgba(226, 236, 243, 0.85);
+}
+@media only screen and (max-width: 500px) {
+  .hidden-seen {
+    font-size: 13px;
+  }
+}

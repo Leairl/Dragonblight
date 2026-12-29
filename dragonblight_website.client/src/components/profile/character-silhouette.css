@@ -1,0 +1,56 @@
+/* Stands in the class stage, at the place and size of the character's picture on other profiles */
+.silhouette-mist,
+.silhouette-snow,
+.silhouette-drift {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+}
+/* pale behind the dark figure, so its outline shows against the night sky */
+.silhouette-mist {
+  bottom: calc(var(--stage-ground) - 90px);
+  width: min(900px, 100%);
+  height: calc(var(--render-height) * 0.8);
+  background: radial-gradient(closest-side, rgba(134, 160, 178, 0.55), rgba(110, 138, 158, 0.3) 45%, rgba(90, 115, 135, 0));
+}
+/* drifting snow behind the legs, over what the artwork has standing there, and a thinner drift that the feet sink into */
+.silhouette-snow {
+  bottom: calc(var(--stage-ground) - 90px);
+  width: min(620px, 100%);
+  height: 270px;
+  background: radial-gradient(closest-side, rgba(84, 105, 122, 0.95), rgba(84, 105, 122, 0.78) 40%, rgba(84, 105, 122, 0.3) 72%, rgba(84, 105, 122, 0));
+}
+.silhouette-drift {
+  bottom: calc(var(--stage-ground) - 44px);
+  width: min(560px, 100%);
+  height: 76px;
+  background: radial-gradient(closest-side, rgba(92, 114, 131, 0.8), rgba(92, 114, 131, 0.42) 50%, rgba(92, 114, 131, 0));
+}
+.stage-render .silhouette-image {
+  filter: url(#silhouette-cut);
+  opacity: 0;
+}
+.stage-render .silhouette-image.silhouette-loaded {
+  opacity: 1;
+}
+.silhouette-neutral {
+  position: absolute;
+  left: 50%;
+  bottom: var(--stage-ground);
+  /* as tall as the characters are in their pictures */
+  width: calc(var(--render-height) * 0.2);
+  height: calc(var(--render-height) * 0.5);
+  transform: translateX(-50%);
+  fill: rgb(14, 18, 23);
+}
+/* the gear is short on a phone, where other profiles have no figure */
+@media only screen and (max-width: 800px) {
+  .hidden-page .stage-card {
+    --render-height: 600px;
+    /* in the middle of the gear, however long it is */
+    --stage-ground: calc(50% - 160px);
+  }
+  .silhouette .stage-render {
+    opacity: 1;
+  }
+}

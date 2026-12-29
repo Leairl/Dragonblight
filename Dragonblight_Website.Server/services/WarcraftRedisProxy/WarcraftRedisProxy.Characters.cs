@@ -89,20 +89,7 @@ partial class WarcraftRedisProxy
         logger.LogInformation("Getting char summary for" + " " + characterName + " " + server);
         //creates unique character key from their server, character name, and region (this will prevent any duplicates)
         var ns = GetProfileRegion(region, flavor);
-        var result = await GetBlizzardDataCached<CharacterProfileSummary>("GetCharacter" + server + characterName + ns, async () =>
-        {
-            //gets character data from wow api
-            //storing into GetCharacter and pulls data with server, characterName, and region
-            var GetCharacter = await warcraftClient.GetCharacterProfileSummaryAsync(server, characterName, ns, GetRegion(region), GetLocale(region));
-            //null when Blizzard couldn't be reached or answered with nothing
-            if (GetCharacter != null && GetCharacter.Success && GetCharacter.Value != null)
-            {
-                await InsertCacheCharacter(characterName, server, ns, flavor);
-                await RecordCharacter(GetCharacter.Value.Id, GetCharacter.Value.Name, GetCharacter.Value.Realm.Slug, region, flavor);
-                return GetCharacter.Value;
-            }
-            return null;
-        }, TimeSpan.FromDays(1)); //uses getredisproxy generic type of characterprofilesummer to get profile summary + region from redis
+        var result = (await FindCharSummary(server, characterName, region, flavor)).Summary;
         if (result == new CharacterProfileSummary())
         {
             redis.GetDatabase().KeyDelete(VersionedKey("GetCharacter" + server + characterName + ns));
@@ -120,6 +107,31 @@ partial class WarcraftRedisProxy
             }, TimeSpan.FromDays(1)); //uses getredisproxy generic type of characterprofilesummer to get profile summary + region from redis
         }
         return result;
+    }
+
+    //The summary, or why there is none: NotFound is Blizzard saying it has no such profile, which it says for a character
+    //that is hidden as well as for one that doesn't exist. False when Blizzard couldn't be reached or answered with an error.
+    public async Task<(CharacterProfileSummary? Summary, bool NotFound)> FindCharSummary(string server, string characterName, string region, GameFlavor flavor)
+    {
+        var ns = GetProfileRegion(region, flavor);
+        var key = "GetCharacter" + server + characterName + ns;
+        var cached = await GetRedisData<CharacterProfileSummary>(VersionedKey(key));
+        if (cached != null)
+        {
+            return (cached, false);
+        }
+        return await FetchOnce<(CharacterProfileSummary? Summary, bool NotFound)>(key, async () =>
+        {
+            var response = await warcraftClient.GetCharacterProfileSummaryAsync(server, characterName, ns, GetRegion(region), GetLocale(region));
+            if (response == null || !response.Success || response.Value == null)
+            {
+                return (null, response?.Error?.Code == 404);
+            }
+            await InsertCacheCharacter(characterName, server, ns, flavor);
+            await RecordCharacter(response.Value.Id, response.Value.Name, response.Value.Realm.Slug, region, flavor);
+            await SaveToRedis(VersionedKey(key), response.Value, TimeSpan.FromDays(1));
+            return (response.Value, false);
+        });
     }
 
     // get character summary in redis for character appearance

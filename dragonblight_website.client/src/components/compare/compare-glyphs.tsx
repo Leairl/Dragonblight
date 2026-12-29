@@ -4,7 +4,7 @@ import { CompareNotice, SideHeader, SlotRow, SpecPicker } from "./compare-shared
 import { CompareSide, useTalentSummaries } from "./talent-data";
 import { commonSpecs, defaultSpec, diffGlyphs, findSpec, slotChangeCount } from "./talent-diff";
 import "../retail-talent-viewer/retail-talent-viewer.css";
-declare const $WowheadPower: { refreshLinks: () => void };
+import { refreshWowheadLinks } from "../../helpers/wowhead-links";
 
 interface CompareGlyphsProps {
   left: CompareSide;
@@ -24,7 +24,7 @@ const CompareGlyphs: FC<CompareGlyphsProps> = (props) => {
   const changeCount = slotChangeCount(glyphs.major) + slotChangeCount(glyphs.minor);
 
   useEffect(() => {
-    if (!loading) $WowheadPower.refreshLinks();
+    if (!loading) refreshWowheadLinks();
   });
 
   if (failed) return <CompareNotice text="Glyphs could not be loaded. Try again in a moment." />;

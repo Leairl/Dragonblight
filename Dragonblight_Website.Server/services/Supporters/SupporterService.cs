@@ -122,6 +122,42 @@ public class SupporterService(LfgDbContext db, LfgAccountService accounts, Patre
             .AnyAsync(c => users.Contains(c.UserId) && c.Active && c.Game == flavor && c.Region == region && ids.Contains(c.BlizzardId));
     }
 
+    //the same for Forever, which has no realms: the account is told by the stored alt list, and its characters are
+    //matched by Blizzard's id. Nothing waits for Blizzard; a character that was never filed has no badge until it is.
+    public async Task<bool> HasForeverBadge(string characterSlug, string region)
+    {
+        var users = await SupporterUsers();
+        if (users.Count == 0)
+        {
+            return false;
+        }
+        var found = await warcraft.GetForeverAlts(characterSlug, region, false);
+        if (found == null)
+        {
+            return false;
+        }
+        var ids = found.Alts.Select(a => (long)a.Id).Append(found.Self.Id).ToList();
+        var rows = await db.Characters.AsNoTracking()
+            .Where(c => c.Active && c.Game == GameFlavor.Forever && c.Region == region && ids.Contains(c.BlizzardId))
+            .Select(c => new BadgeRow(c.BlizzardId, c.UserId, c.HiddenFromAlts))
+            .ToListAsync();
+        return ForeverBadge(found.Self.Id, rows, users);
+    }
+
+    //a character listed by Battle.net on a player's account
+    public record BadgeRow(long BlizzardId, long UserId, bool HiddenFromAlts);
+
+    //true when any of an account's characters is a supporter's, unless the one looked at is hidden: the badge would
+    //show whose alt it is
+    public static bool ForeverBadge(long selfId, IReadOnlyCollection<BadgeRow> rows, IReadOnlySet<long> supporters)
+    {
+        if (rows.Any(r => r.BlizzardId == selfId && r.HiddenFromAlts))
+        {
+            return false;
+        }
+        return rows.Any(r => supporters.Contains(r.UserId));
+    }
+
     //the Twitch ids of the channels of everyone who is a supporter right now
     public async Task<List<string>> TwitchIds()
     {
@@ -139,13 +175,18 @@ public class SupporterService(LfgDbContext db, LfgAccountService accounts, Patre
 
     //Patreon's page to connect an account; the state comes back with the player, and only works once, for this player,
     //in this browser
-    public string StartPatreon(long userId, HttpResponse response)
+    public string StartPatreon(long userId, string? flavor, HttpResponse response)
     {
         if (!patreon.Available)
         {
             throw new SupporterException("Patreon isn't set up on this site.", 404);
         }
-        var state = Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
+        //the version of the game goes along, so the player comes back to the account page they left
+        if (flavor != "classic" && flavor != "forever")
+        {
+            flavor = "retail";
+        }
+        var state = flavor + "-" + Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
         cache.Set($"supporter-state:{state}", userId, StateLifetime);
         response.Cookies.Append(StateCookie, state, new CookieOptions
         {

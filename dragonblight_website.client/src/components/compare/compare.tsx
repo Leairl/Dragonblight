@@ -17,11 +17,14 @@ import { diffEquipment, EquipmentDiff, SideDiff, SlotDiff } from "./equipment-di
 import CompareSearch from "./compare-search";
 import CompareGlyphs from "./compare-glyphs";
 import CompareTalents from "./compare-talents";
+import CompareDamage from "./compare-damage";
 import "./compare.css";
-declare const $WowheadPower: { refreshLinks: () => void };
+import { refreshWowheadLinks } from "../../helpers/wowhead-links";
 
 interface CharacterData {
   status: "idle" | "loading" | "loaded" | "notFound";
+  //set with notFound when the player hides their profile
+  hidden?: Dragonblight.HiddenProfile;
   summary?: Dragonblight.CharacterProfileSummary;
   equipment?: Dragonblight.CharacterEquipmentSummary;
   //each equipped item's PvP item level
@@ -50,6 +53,10 @@ function useCharacter(region?: string, server?: string, name?: string): Characte
     client
       .getProfile(slug, name, region)
       .then(async (profile) => {
+        if (profile?.hidden) {
+          done({ status: "notFound", hidden: profile.hidden });
+          return;
+        }
         if (profile?.charSummary == null) {
           throw new Error("not found");
         }
@@ -66,6 +73,45 @@ function useCharacter(region?: string, server?: string, name?: string): Characte
   return data.key == key ? data : { status: "loading" };
 }
 
+//Whether this server can simulate damage. One answer counts for the whole visit; an error only hides
+//the tab for the pair it came for.
+let damageProbe: boolean | undefined;
+function useDamageAvailable(pair: string | undefined, ask: () => Promise<Dragonblight.SimulationAnswer>): boolean | undefined {
+  const [state, setState] = useState<{ pair: string; available: boolean }>();
+  const askRef = useRef(ask);
+  useEffect(() => {
+    askRef.current = ask;
+  });
+  useEffect(() => {
+    if (pair == undefined || damageProbe != undefined) {
+      return;
+    }
+    let cancelled = false;
+    askRef
+      .current()
+      .then((answer) => {
+        damageProbe = answer.status != "unavailable";
+        return damageProbe;
+      })
+      .catch(() => false)
+      .then((available) => {
+        if (!cancelled) {
+          setState({ pair, available });
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [pair]);
+  if (damageProbe != undefined) {
+    return damageProbe;
+  }
+  if (state != undefined && state.pair == pair) {
+    return state.available;
+  }
+  return undefined;
+}
+
 const ProfileCompare: FC = () => {
   const { region, server, characterName, region2, server2, characterName2 } = useParams();
   const navigate = useNavigate();
@@ -79,7 +125,6 @@ const ProfileCompare: FC = () => {
   //Glyphs are the other way round: Blizzard's retail data has none. A ?tab=glyphs link followed
   //into retail opens on equipment too.
   const glyphsTab = !statsTab;
-  const tab = tabParam == "talents" || (tabParam == "stats" && statsTab) || (tabParam == "glyphs" && glyphsTab) ? tabParam : "equipment";
   const [ilvlMode] = useItemLevelMode();
   //MoP Classic has no PvP item level - its switch is hidden - so it never counts as PvP mode
   const pvp = getFlavor() == "retail" && ilvlMode == "pvp";
@@ -106,6 +151,35 @@ const ProfileCompare: FC = () => {
   const bothLoaded = left.status == "loaded" && right.status == "loaded";
   const classMismatch = bothLoaded && leftClass?.id != rightClass?.id;
 
+  let damagePair: string | undefined;
+  if (statsTab && bothLoaded && !classMismatch) {
+    damagePair = [region, server, characterName, region2, server2, characterName2].join("/");
+  }
+  //start=false only looks: the simulation itself starts with the button on the tab
+  const damageAvailable = useDamageAvailable(damagePair, () =>
+    new Dragonblight.SimulationClient().compare(
+      region,
+      server?.replace(" ", "-"),
+      characterName,
+      region2,
+      server2?.replace(" ", "-"),
+      characterName2,
+      true,
+      false
+    )
+  );
+  //a ?tab=damage link keeps the tab while the server is still being asked
+  const damageTab = statsTab && (damageAvailable == true || (damageAvailable == undefined && tabParam == "damage"));
+  let tab = "equipment";
+  if (
+    tabParam == "talents" ||
+    (tabParam == "stats" && statsTab) ||
+    (tabParam == "glyphs" && glyphsTab) ||
+    (tabParam == "damage" && damageTab)
+  ) {
+    tab = tabParam;
+  }
+
   const diff = useMemo<EquipmentDiff | undefined>(
     () =>
       bothLoaded && !classMismatch
@@ -120,7 +194,7 @@ const ProfileCompare: FC = () => {
   );
 
   useEffect(() => {
-    $WowheadPower.refreshLinks();
+    refreshWowheadLinks();
   });
 
   //Wowhead's tooltips list a tier set's bonuses for every specialization, like on the profile. The
@@ -164,9 +238,15 @@ const ProfileCompare: FC = () => {
 
   const leftPath = `/compare/${region}/${server}/${characterName}`;
 
+  //the − and + tell the sides of a difference apart, and next to a damage percent they would read as the answer
+  let headersClass = "compare-headers";
+  if (tab == "damage") {
+    headersClass += " compare-headers-plain";
+  }
+
   return (
     <div className="compare-page">
-      <div className="compare-headers">
+      <div className={headersClass}>
         {getCharacterCard(left, region, server, characterName, "left")}
         <div className="compare-swap">
           <IconButton
@@ -184,12 +264,13 @@ const ProfileCompare: FC = () => {
         ) : (
           <Card className="compare-char-card border-card">
             <Text size="2" color="gray" className="block mb-2">
-              Compare with another {leftClass?.name ?? "character"}
+              Compare with another {left.summary?.active_spec?.name} {leftClass?.name ?? "character"}
             </Text>
             <div className={left.status == "loaded" ? "" : "div-disabled"}>
               <CompareSearch
                 classId={leftClass?.id}
                 className={leftClass?.name}
+                spec={left.summary?.active_spec}
                 excludeId={left.summary?.id}
                 onPick={(r, s, n) => navigate(`${leftPath}/${r}/${s}/${n}${qs}`)}
               />
@@ -214,6 +295,7 @@ const ProfileCompare: FC = () => {
         <div className="compare-tabs">
           <SegmentedControl.Root value={tab} onValueChange={(v) => setParam("tab", v == "equipment" ? undefined : v)}>
             <SegmentedControl.Item value="equipment">Equipment</SegmentedControl.Item>
+            {damageTab && <SegmentedControl.Item value="damage">Damage Sim</SegmentedControl.Item>}
             <SegmentedControl.Item value="talents">Talents</SegmentedControl.Item>
             {glyphsTab && <SegmentedControl.Item value="glyphs">Glyphs</SegmentedControl.Item>}
             {statsTab && <SegmentedControl.Item value="stats">Stats</SegmentedControl.Item>}
@@ -248,6 +330,34 @@ const ProfileCompare: FC = () => {
           leftPvpLevels={left.pvpLevels}
           rightPvpLevels={right.pvpLevels}
         />
+      )}
+      {tab == "damage" && damageAvailable && diff && (
+        <CompareDamage
+          left={{
+            region: region!,
+            server: server!,
+            name: characterName!,
+            displayName: left.summary?.name ?? characterName!,
+            specId: left.summary?.active_spec?.id,
+            equipment: left.equipment,
+          }}
+          right={{
+            region: region2!,
+            server: server2!,
+            name: characterName2!,
+            displayName: right.summary?.name ?? characterName2!,
+            specId: right.summary?.active_spec?.id,
+            equipment: right.equipment,
+          }}
+          className={leftClass?.name}
+          pvp={pvp}
+          diff={diff}
+        />
+      )}
+      {tab == "damage" && region2 && !damageAvailable && !classMismatch && left.status != "notFound" && right.status != "notFound" && (
+        <Card className="compare-diff border-card p-4">
+          <Skeleton width="100%" height="320px" />
+        </Card>
       )}
       {(tab == "talents" || tab == "glyphs" || tab == "stats") && region2 && !bothLoaded && left.status != "notFound" && right.status != "notFound" && (
         <Card className="compare-diff border-card p-4">
@@ -301,6 +411,12 @@ const ProfileCompare: FC = () => {
     const summary = data.summary;
     const className = summary?.character_class?.name;
     const spec = summary?.active_spec?.name;
+    let missingText = `${n}-${realmDisplayName(s)} not found`;
+    let missingColor: "red" | "gray" = "red";
+    if (data.hidden) {
+      missingText = `${data.hidden.name}-${realmDisplayName(s)} · Profile hidden`;
+      missingColor = "gray";
+    }
     return (
       <Card className={`compare-char-card border-card compare-char-${side}`}>
         <div className="flex items-center">
@@ -331,8 +447,8 @@ const ProfileCompare: FC = () => {
               </div>
             </>
           ) : data.status == "notFound" ? (
-            <Text size="2" color="red" className="pl-2">
-              {n}-{realmDisplayName(s)} not found
+            <Text size="2" color={missingColor} className="pl-2">
+              {missingText}
             </Text>
           ) : (
             <div className="flex flex-col flex-1 min-w-0 m-1 pl-1">

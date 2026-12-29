@@ -47,8 +47,9 @@
     background: var(--db-accent-hover);
 }
 
-.stream-card {
-    overflow: hidden;
+/* the arrows stand outside the card, so it clips its own corners in the player instead */
+.stream-player {
+    border-radius: calc(var(--db-radius) - 1px) calc(var(--db-radius) - 1px) 0 0;
 }
 
 .stream-player {
@@ -61,7 +62,7 @@
     inset: 0;
     width: 100%;
     height: 100%;
-    border-radius: 0;
+    border-radius: inherit;
 }
 
 .stream-caption {
@@ -93,17 +94,43 @@
     transition: background-color 0.15s ease, color 0.15s ease;
 }
 
-.stream-arrow:first-child {
-    border-right: 1px solid var(--db-border);
-}
-
-.stream-arrow:last-child {
-    border-left: 1px solid var(--db-border);
-}
-
 .stream-arrow:hover {
-    background: var(--db-surface-hover);
+    background: rgba(255, 255, 255, 0.07);
     color: var(--db-text);
+}
+
+.stream-arrow.side {
+    display: none;
+    position: absolute;
+    top: 50%;
+    width: 48px;
+    height: 112px;
+    translate: 0 -50%;
+    border-radius: var(--db-radius);
+}
+
+.stream-arrow.side svg {
+    width: 32px;
+    height: 32px;
+}
+
+.stream-arrow.side.previous {
+    right: calc(100% + 12px);
+}
+
+.stream-arrow.side.next {
+    left: calc(100% + 12px);
+}
+
+/* the page column plus an arrow on each side */
+@media (min-width: 1360px) {
+    .stream-arrow.side {
+        display: inline-flex;
+    }
+
+    .stream-caption .stream-arrow {
+        display: none;
+    }
 }
 
 .stream-arrow:focus-visible {
@@ -214,11 +241,73 @@
     height: 50px;
 }
 
+/* the last row of the card: a place among the streams for the visitor's own */
+.stream-invite {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 48px;
+    padding: 4px 16px;
+    border-top: 1px solid var(--db-border);
+    border-radius: 0 0 calc(var(--db-radius) - 1px) calc(var(--db-radius) - 1px);
+    font-size: 13px;
+    color: var(--db-text-secondary);
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.stream-invite:hover {
+    background: var(--db-surface-hover);
+    color: var(--db-text);
+}
+
+.stream-invite:focus-visible {
+    outline: 2px solid var(--db-accent-hover);
+    outline-offset: -2px;
+}
+
+.stream-invite-text {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 10px;
+}
+
+.stream-invite-title {
+    font-family: var(--font-display);
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--db-text);
+}
+
+.stream-invite svg {
+    flex-shrink: 0;
+    margin-left: auto;
+}
+
 .stream-empty {
     padding: 40px 16px;
     font-size: 14px;
     text-align: center;
     color: var(--db-text-secondary);
+}
+
+/* arrows beside the name: name over title, centered between them */
+@media (max-width: 1359px) {
+    .stream-caption {
+        height: 60px;
+    }
+
+    .stream-caption-text {
+        flex-direction: column;
+        justify-content: center;
+        gap: 2px;
+        padding: 0 8px;
+        text-align: center;
+    }
+
+    .stream-caption-title {
+        max-width: 100%;
+    }
 }
 
 @media (max-width: 639px) {

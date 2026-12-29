@@ -3,6 +3,7 @@ import Select, { Option } from "rc-select";
 import debounce from "lodash/debounce";
 import { Dragonblight } from "../../clients/Dragonblight";
 import { ClassColor } from "../../helpers/classColorHelper";
+import { classIcon, specIcon } from "../../helpers/classIconHelper";
 import { realmSlug } from "../../helpers/realmNameHelper";
 import "../home-page/search-box.less";
 
@@ -10,6 +11,8 @@ interface CompareSearchProps {
   //only characters of this class are offered - a compare only makes sense within one class
   classId: number | undefined;
   className: string | undefined;
+  //and only those who logged out in this spec. Undefined where Blizzard doesn't say it (MoP Classic)
+  spec: Dragonblight.CharacterProfileSummary["active_spec"];
   //the character already on the left, so it is not offered against itself
   excludeId: number | undefined;
   onPick: (region: string, server: string, name: string) => void;
@@ -19,15 +22,27 @@ function regionOf(c: Dragonblight.CharacterProfileSummary) {
   return c._links?.self?.href?.includes("us.api") ? "us" : "eu";
 }
 
+function iconOf(c: Dragonblight.CharacterProfileSummary): string {
+  if (c.active_spec?.name) {
+    return specIcon(c.character_class?.name, c.active_spec.name);
+  }
+  return classIcon(c.character_class?.name);
+}
+
 //Picks the character for the right-hand side. Search results are the characters the site has
-//already seen, filtered to the left character's class; "Name-Realm" typed in full can also be
+//already seen, filtered to the left character's class and spec; "Name-Realm" typed in full can also be
 //compared directly, and the page checks its class once it loads.
 const CompareSearch: FC<CompareSearchProps> = (props) => {
   const [results, setResults] = useState<React.ReactElement[]>();
   const delayedSearch = useMemo(
     () => debounce((term: string) => search(term.trim()), 400),
-    [props.classId, props.excludeId]
+    [props.classId, props.spec?.id, props.excludeId]
   );
+
+  let kind = props.className ?? "";
+  if (props.spec?.name) {
+    kind = `${props.spec.name} ${kind}`;
+  }
 
   function search(term: string) {
     if (term == "") {
@@ -40,15 +55,18 @@ const CompareSearch: FC<CompareSearchProps> = (props) => {
       </Option>,
     ]);
     new Dragonblight.SearchClient()
-      .searchChar(term.replace("'", "").replace(" ", "-"))
+      .searchChar(term.replace("'", "").replace(" ", "-"), props.classId, props.spec?.id)
       .then((data) => {
         const matches = data.filter(
-          (c) => c.character_class?.id == props.classId && c.id != props.excludeId
+          (c) =>
+            c.character_class?.id == props.classId &&
+            (props.spec?.id == undefined || c.active_spec?.id == props.spec.id) &&
+            c.id != props.excludeId
         );
         const options = matches.map((c) => (
           <Option value={`${c.name}-${c.realm?.name}`} key={`${c.name}|${c.realm?.slug}|${regionOf(c)}`}>
             <div className="flex items-center">
-              <img src={`/ClassIcons/${c.character_class?.name}.png`} height="22px" width="22px" />
+              <img src={iconOf(c)} title={c.active_spec?.name} alt="" height="22px" width="22px" />
               <img className="ml-1" src={`/Factions/${c.faction?.name}.png`} height="22px" width="22px" />
               <span className="pl-2 flex-1 min-w-0 truncate" style={{ color: ClassColor.get(c.character_class?.name ?? "") }}>
                 {c.name}-{c.realm?.name}
@@ -80,7 +98,7 @@ const CompareSearch: FC<CompareSearchProps> = (props) => {
         if (options.length == 0) {
           options.push(
             <Option key="none" disabled>
-              No {props.className ?? ""} characters found
+              No {kind} characters found
             </Option>
           );
         }
@@ -102,7 +120,7 @@ const CompareSearch: FC<CompareSearchProps> = (props) => {
       getInputElement={() => (
         <input
           style={{ outline: "none", background: "transparent", width: "100%" }}
-          placeholder={`Search ${props.className ?? ""} to compare (Name-Realm)`}
+          placeholder={`Search ${kind} to compare (Name-Realm)`}
         />
       )}
       onChange={delayedSearch}

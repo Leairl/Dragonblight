@@ -1,0 +1,189 @@
+/* The Support Me page: plain rows in quiet cards */
+.support-page {
+  width: 100%;
+  max-width: 800px;
+  margin: 0 auto;
+  color: var(--db-text);
+}
+.support-page h1 {
+  font-family: var(--font-display);
+  font-size: 40px;
+  line-height: 48px;
+  font-weight: 600;
+  letter-spacing: -0.028em;
+  text-shadow: 0 2px 20px rgba(var(--db-bg-rgb), 0.7);
+}
+.support-intro {
+  max-width: 640px;
+  margin-top: 10px;
+  font-size: 16px;
+  line-height: 26px;
+  color: #dfe2e6;
+  text-wrap: pretty;
+  text-shadow: 0 1px 10px rgba(var(--db-bg-rgb), 0.9);
+}
+.support-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 36px 0 12px;
+}
+.support-heading h2 {
+  font-family: var(--font-display);
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 600;
+}
+.support-heading span { font-size: 14px; color: var(--db-text-secondary); }
+
+.support-list {
+  background: var(--db-surface);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 14px;
+}
+.support-list li {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 32px;
+  min-height: 76px;
+  padding: 15px 20px;
+}
+.support-list li + li::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 20px;
+  right: 0;
+  height: 1px;
+  background: var(--db-border);
+}
+.support-list h3 { font-size: 15px; line-height: 22px; font-weight: 600; }
+.support-list p {
+  max-width: 400px;
+  margin-top: 2px;
+  font-size: 14px;
+  line-height: 21px;
+  color: var(--db-text-secondary);
+  text-wrap: pretty;
+}
+.support-list li.support-help {
+  justify-content: start;
+  gap: 14px;
+  min-height: 66px;
+  padding-block: 14px;
+}
+.support-help img { flex: none; border-radius: 6px; }
+/* the lines between these rows start under their text */
+.support-list li.support-help + li.support-help::before { left: 72px; }
+
+.support-button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 44px;
+  padding: 0 18px;
+  font-family: var(--font-display);
+  font-size: 14px;
+  line-height: 1.3;
+  font-weight: 600;
+  background: #23262d;
+  border-radius: 10px;
+  transition: background-color 0.15s ease;
+}
+.support-button:hover { background: #30343d; }
+.support-button.patreon { color: #1d0b08; background: #ff6b57; }
+.support-button.patreon:hover { background: #ff8371; }
+.support-button:focus-visible { outline: 2px solid var(--db-aurora); outline-offset: 2px; }
+
+/* what a perk looks like on the site, at the row's right end */
+.support-example {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 11px;
+  font-family: var(--font-display);
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 600;
+}
+.support-stream {
+  position: relative;
+  width: 160px;
+  height: 90px;
+  margin-left: 5px;
+  background: url("/Background/stream-arena.webp") center / cover;
+  border-radius: 8px;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.12);
+}
+.support-live {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  padding: 0 5px;
+  font-family: var(--font-rating);
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  background: #c93a3f;
+  border-radius: 4px;
+}
+.support-twitch {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  background: #9146ff;
+  border-radius: 4px;
+}
+/* the dot and number of a stream on the home page */
+.support-viewers {
+  position: absolute;
+  bottom: 6px;
+  left: 6px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 5px;
+  font-size: 11px;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+  background: rgba(0, 0, 0, 0.72);
+  border-radius: 4px;
+}
+.support-viewers::before {
+  content: "";
+  width: 5px;
+  height: 5px;
+  background: #e5484d;
+  border-radius: 50%;
+}
+.support-periods { gap: 20px; font-size: 14px; font-weight: 500; color: var(--db-text-secondary); }
+.support-periods b {
+  font-weight: 600;
+  color: var(--db-text);
+  box-shadow: 0 6px 0 -4px var(--db-aurora);
+}
+
+@media (max-width: 640px) {
+  .support-list li.support-help + li.support-help::before { left: 69px; }
+  .support-page h1 { font-size: 34px; line-height: 42px; }
+  .support-intro { font-size: 15px; line-height: 24px; }
+  .support-heading { margin: 30px 0 10px; }
+  .support-list li { padding: 16px; }
+  .support-list li + li::before { left: 16px; }
+  .support-list li.support-action { flex-direction: column; align-items: stretch; }
+  .support-list li.support-perk { gap: 14px 16px; }
+  .support-button { gap: 8px; padding: 0 10px; }
+  .support-example { font-size: 14px; }
+  .support-example-name, .support-periods span { display: none; }
+  .support-stream { width: 144px; height: 81px; margin: 0; }
+}

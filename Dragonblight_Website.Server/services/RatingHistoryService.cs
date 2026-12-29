@@ -36,6 +36,16 @@ public class RatingHistoryService(IDbContextFactory<HistoryDbContext> historyFac
     private static Task<List<RatingPoint>> Points(IQueryable<CharacterRatingSnapshot> snapshots)
         => snapshots.Select(s => new RatingPoint(s.CharacterId, s.Name, s.Realm, s.Bracket, s.Rating, s.Rank, s.Won, s.Lost, s.RecordedAt, s.RatingBefore, s.RankBefore, s.WonBefore, s.LostBefore)).ToListAsync();
 
+    //when a sync last saw that a character had played. A row without the numbers before it only says they came onto the ladder
+    public async Task<DateTimeOffset?> GetLastPlayed(GameFlavor flavor, string region, int characterId)
+    {
+        var flavorName = flavor.ToString();
+        await using var history = await historyFactory.CreateDbContextAsync();
+        return await history.RatingSnapshots
+            .Where(s => s.Flavor == flavorName && s.Region == region && s.CharacterId == characterId && s.WonBefore != null)
+            .MaxAsync(s => (DateTimeOffset?)s.RecordedAt);
+    }
+
     public async Task<List<RatingHistoryPoint>> GetRatingHistory(GameFlavor flavor, string region, int characterId, string ladder, int season)
     {
         var flavorName = flavor.ToString();

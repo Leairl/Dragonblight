@@ -9,8 +9,17 @@ namespace Dragonblight_Website.Server.Controllers
     [Route("api/[controller]")]
     public class SupporterController(SupporterService supporters, PatreonService patreon, ILogger<SupporterController> logger) : ControllerBase
     {
-        private const string AccountPage = "/retail/account";
-        private const string PatreonFailed = AccountPage + "?error=patreon";
+        //the account page of the version the player came from, retail for anything else
+        private static string AccountPage(string? flavor)
+        {
+            if (flavor == "classic" || flavor == "forever")
+            {
+                return $"/{flavor}/account";
+            }
+            return "/retail/account";
+        }
+
+        private static string PatreonFailed(string? flavor) => AccountPage(flavor) + "?error=patreon";
 
         //signed out is not an error
         [HttpGet("Me")]
@@ -22,20 +31,20 @@ namespace Dragonblight_Website.Server.Controllers
         //the browser goes here to connect Patreon: it is sent on to Patreon
         [ApiExplorerSettings(IgnoreApi = true)]
         [HttpGet("ConnectPatreon")]
-        public IActionResult ConnectPatreon()
+        public IActionResult ConnectPatreon(string? flavor)
         {
             var userId = LfgAccountService.UserId(User);
             if (userId == null)
             {
-                return Redirect(PatreonFailed);
+                return Redirect(PatreonFailed(flavor));
             }
             try
             {
-                return Redirect(supporters.StartPatreon(userId.Value, Response));
+                return Redirect(supporters.StartPatreon(userId.Value, flavor, Response));
             }
             catch (SupporterException)
             {
-                return Redirect(PatreonFailed);
+                return Redirect(PatreonFailed(flavor));
             }
         }
 
@@ -44,25 +53,27 @@ namespace Dragonblight_Website.Server.Controllers
         [HttpGet("PatreonCallback")]
         public async Task<IActionResult> PatreonCallback(string? code, string? state)
         {
+            //the state starts with the version, see StartPatreon
+            var flavor = state?.Split('-')[0];
             var userId = LfgAccountService.UserId(User);
             if (userId == null)
             {
-                return Redirect(PatreonFailed);
+                return Redirect(PatreonFailed(flavor));
             }
             try
             {
                 await supporters.CompletePatreon(userId.Value, HttpContext, state, code);
-                return Redirect(AccountPage);
+                return Redirect(AccountPage(flavor));
             }
             catch (SupporterException ex)
             {
                 logger.LogInformation("Patreon wasn't connected for user {UserId}: {Reason}", userId, ex.Message);
-                return Redirect(PatreonFailed);
+                return Redirect(PatreonFailed(flavor));
             }
             catch (Exception ex)
             {
                 logger.LogError(ex, "Connecting Patreon failed for user {UserId}", userId);
-                return Redirect(PatreonFailed);
+                return Redirect(PatreonFailed(flavor));
             }
         }
 

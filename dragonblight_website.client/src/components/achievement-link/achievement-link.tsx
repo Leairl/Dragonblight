@@ -1,5 +1,6 @@
 import { ReactNode } from "react";
 import { wowheadUrl } from "../../helpers/game-flavor";
+import { placeTooltipBeside, stopPlacingTooltip } from "../../helpers/wowhead-tooltip-place";
 import "./achievement-link.css";
 
 interface AchievementLinkProps {
@@ -19,6 +20,12 @@ function AchievementLink({ id, className, children }: AchievementLinkProps) {
       href={wowheadUrl(`achievement=${id}`)}
       target="_blank"
       rel="noreferrer"
+      onPointerEnter={(e) => {
+        if (e.pointerType === "mouse") {
+          placeTooltipBeside(e.currentTarget);
+        }
+      }}
+      onPointerLeave={stopPlacingTooltip}
     >
       {children}
     </a>

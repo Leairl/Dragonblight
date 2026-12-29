@@ -9,7 +9,7 @@ import { wowheadUrl } from "../../helpers/game-flavor";
 import { loadTree } from "../../helpers/talentTreeHelper";
 import TalentArrows, { TALENT_CELL } from "./talent-arrows";
 import { capstoneNodeId, heroTreeOf, maxRankOf, normalizePicks, spellIdOf, splitTree } from "../compare/talent-diff";
-declare const $WowheadPower: { refreshLinks: () => void };
+import { refreshWowheadLinks } from "../../helpers/wowhead-links";
 
 // Retail talent panes, laid out the way Wowhead lays them out.
 //
@@ -121,7 +121,7 @@ const RetailTalentViewer: React.FC<RetailTalentViewerProps> = (props) => {
   // the document when told to, so it has to run after each render that adds nodes.
   useEffect(() => {
     if (!loading) {
-      $WowheadPower.refreshLinks();
+      refreshWowheadLinks();
     }
   });
 

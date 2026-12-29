@@ -355,10 +355,6 @@
 .profile-page .alt-rating [class*="text-orange"] {
   color: #ff9d57;
 }
-.profile-page .alt-solo-cell .alt-rating {
-  border-color: transparent;
-  background: var(--card-inset);
-}
 .profile-page :is(.alt-grid-header, .alt-intro, .alt-realm) {
   color: var(--card-label);
   opacity: 0.9;

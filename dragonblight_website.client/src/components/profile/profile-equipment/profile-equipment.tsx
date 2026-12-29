@@ -1,13 +1,12 @@
-import { FC, useEffect, useRef, useState } from "react";
+import { FC, ReactNode, useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router";
 import "./profile-equipment.css";
 import { Button, Callout, Card, ChevronDownIcon, DropdownMenu, Flex, Skeleton } from "@radix-ui/themes";
 import TapPopover from "../../tap-popover/tap-popover";
-import AchievementLink from "../../achievement-link/achievement-link";
+import TitleList from "../../achievement-link/title-list";
 import { customAchievementTiers, numberedIcon } from "../../../helpers/achievement-icons";
 import { Dragonblight } from "../../../clients/Dragonblight";
 import { RandEnchant } from "../../../helpers/randomEnchantHelper";
-declare const $WowheadPower: { refreshLinks: () => void };
 import { generateModels } from "../../../helpers/wow-model-viewer";
 import { WowModelViewer } from "../../../helpers/wow-model-viewer/types/wow_model_viewer";
 import { modelingType } from "../../../helpers/wow-model-viewer";
@@ -25,9 +24,13 @@ import LoadingSpinner from "../../loading-spinner/loading-spinner";
 import { useItemLevelMode } from "../../../helpers/itemLevelMode";
 import { secondaryStatsAttr } from "../../../helpers/wowhead-item-stats";
 import Nameplate, { NameplateSkeleton } from "../nameplate";
+import SupporterBadge from "../supporter-badge";
+import { useIsSupporter } from "../use-is-supporter";
+import { useProfileViews } from "../use-profile-views";
 import ClassStage from "../../class-stage/class-stage";
 import { plantModel } from "../../../helpers/plant-model";
 import { installViewerBlending } from "../../../helpers/viewer-blending";
+import { refreshWowheadLinks } from "../../../helpers/wowhead-links";
 
 interface profileEquipmentProps {
   characterProfileSummary: Dragonblight.CharacterProfileSummary | undefined;
@@ -39,6 +42,8 @@ interface profileEquipmentProps {
   showModelViewer: boolean;
   loading: boolean;
   characterNotFound: boolean;
+  // for a hidden character: their header, and their outline over the blurred gear, instead of the "not found" message
+  hidden?: { header: ReactNode; figure: ReactNode };
   rewards: Dragonblight.PvpSeasonRewardWithRank[] | [];
   // each equipped item's PvP item level, which tooltips are drawn at in PvP mode
   pvpLevels: Map<Dragonblight.EquippedItem, number>;
@@ -210,6 +215,7 @@ const ProfileEquipment: FC<profileEquipmentProps> = (props) => {
 
   window.onbeforeunload = () => setModelLoading(true);
   const { region, server, characterName } = useParams();
+  const views = useProfileViews(region, characterName, server?.replace(" ", "-"));
   //need a useeffect in the child component to change boolean
   function setAnimationAfterLoad(m: WowModelViewer, zoom: number) {
     setTimeout(() => {
@@ -375,7 +381,7 @@ const ProfileEquipment: FC<profileEquipmentProps> = (props) => {
     }
   }, [props.characterEquipmentSummary]); // useeffect changes when props character equipment data changes, called by props in profile.tsx
   useEffect(() => {
-    $WowheadPower.refreshLinks();
+    refreshWowheadLinks();
   });
   //the character's best PvP title per season, already picked and sorted by the server
   useEffect(() => {
@@ -400,30 +406,7 @@ const ProfileEquipment: FC<profileEquipmentProps> = (props) => {
       .catch(() => setIsDeveloper(false));
   }, [region, server, characterName]);
   //every character on a supporter's account carries the supporter badge
-  const [isSupporter, setIsSupporter] = useState<boolean>(false);
-  useEffect(() => {
-    setIsSupporter(false);
-    if (region == null || server == null || characterName == null) {
-      return;
-    }
-    //an answer for the last character must not land on this one
-    let current = true;
-    new Dragonblight.AltClient()
-      .isSupporter(server.replace(" ", "-"), characterName, region)
-      .then((result) => {
-        if (current) {
-          setIsSupporter(result == true);
-        }
-      })
-      .catch(() => {
-        if (current) {
-          setIsSupporter(false);
-        }
-      });
-    return () => {
-      current = false;
-    };
-  }, [region, server, characterName]);
+  const isSupporter = useIsSupporter(region, server?.replace(" ", "-"), characterName);
   //only Gladiator and Rank 1 have custom icons
   const customAchievements = customAchievementTiers(tiers);
   //the picture stands in when the viewer has no model for the character
@@ -435,7 +418,7 @@ const ProfileEquipment: FC<profileEquipmentProps> = (props) => {
   return (
     <div className={props.characterNotFound ? "page-container not-found" : "page-container"}>
       {/* the skeleton stays up, still and blurred, so the page keeps its shape behind the message */}
-      {props.characterNotFound && (
+      {props.characterNotFound && !props.hidden && (
         <div className="not-found-overlay">
           <Callout.Root color="red">
             <Callout.Icon>
@@ -449,7 +432,8 @@ const ProfileEquipment: FC<profileEquipmentProps> = (props) => {
       )}
       <div className="center-column">
         <Card className={props.characterNotFound ? "mb-3 header-card" :"mb-3 header-card border-card"}>
-          {(loading || props.characterNotFound) && <NameplateSkeleton />}
+          {(loading || props.characterNotFound) && !props.hidden && <NameplateSkeleton />}
+          {props.hidden?.header}
           {!loading && !props.characterNotFound && getNameplate()}
         </Card>
         {
@@ -484,6 +468,7 @@ const ProfileEquipment: FC<profileEquipmentProps> = (props) => {
                   </div>
                 </div>
               )}
+              {props.hidden?.figure}
               {!loading && !props.characterNotFound && (
                 <div>
                   <div className={modelLoading ? "model3d" : "model3d invisible"}>
@@ -640,6 +625,7 @@ const ProfileEquipment: FC<profileEquipmentProps> = (props) => {
         color={ClassColor.get(summary?.character_class?.name ?? "")}
         guild={guildLink(summary?.guild, region)}
         level={summary?.level}
+        views={views}
         icons={[
           `/ProfileClassIcons/${className?.replace(" ", "")}.png`,
           specIcon,
@@ -653,7 +639,7 @@ const ProfileEquipment: FC<profileEquipmentProps> = (props) => {
           </div>
         )}
         {isDeveloper && getDeveloperBadge()}
-        {isSupporter && getSupporterBadge()}
+        {isSupporter && <SupporterBadge />}
       </Nameplate>
     );
   }
@@ -1015,9 +1001,9 @@ const ProfileEquipment: FC<profileEquipmentProps> = (props) => {
     return (
       <TapPopover
         key={"achievementIcon" + a.tier}
-        side="top"
+        side="bottom"
         triggerClassName="cursor-default"
-        contentClassName="max-h-64 overflow-y-auto"
+        contentClassName="title-list-popup"
         trigger={
           <div className="pr-1">
             <img
@@ -1034,9 +1020,7 @@ const ProfileEquipment: FC<profileEquipmentProps> = (props) => {
           </div>
         }
       >
-        {a.achievements?.map((x) => (
-          <AchievementLink key={x.id} id={x.id}>{x.name}</AchievementLink>
-        ))}
+        <TitleList achievements={a.achievements} />
       </TapPopover>
     );
   }
@@ -1058,27 +1042,6 @@ const ProfileEquipment: FC<profileEquipmentProps> = (props) => {
         }
       >
         Developer of Dragonblight
-      </TapPopover>
-    );
-  }
-
-  function getSupporterBadge() {
-    return (
-      <TapPopover
-        side="top"
-        triggerClassName="cursor-default"
-        trigger={
-          <img
-            className="my-1"
-            src="/Badges/supporter.png"
-            alt="Supporter of Dragonblight"
-            height="34px"
-            width="34px"
-            style={{ maxHeight: "34px", maxWidth: "34px" }}
-          ></img>
-        }
-      >
-        Supporter of Dragonblight
       </TapPopover>
     );
   }

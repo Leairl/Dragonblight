@@ -38,6 +38,72 @@
     display: flex;
   }
 }
+/* the game version: a plain logo in the bar, and a small list under it */
+.version-button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 6px;
+  border-radius: var(--db-radius-sm);
+  color: var(--db-text-secondary);
+  cursor: pointer;
+  transition: color 0.15s ease;
+}
+.version-button:hover,
+.version-button[data-state="open"] {
+  color: #ffffff;
+}
+.version-button:focus-visible {
+  outline: 2px solid var(--db-aurora);
+  outline-offset: 0;
+}
+.version-arrow {
+  transition: transform 0.2s ease;
+}
+.version-button[data-state="open"] .version-arrow {
+  transform: rotate(180deg);
+}
+.version-menu {
+  z-index: 50;
+  width: 212px;
+  padding: 6px;
+  background: var(--db-surface);
+  border: 1px solid var(--db-border-strong);
+  border-radius: 10px;
+  box-shadow: 0 14px 38px -10px rgba(0, 0, 0, 0.8);
+  font-family: var(--font-display);
+}
+.version-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 42px;
+  padding: 0 10px;
+  border-radius: var(--db-radius-sm);
+  color: var(--db-text-secondary);
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  outline: none;
+}
+.version-item[data-highlighted] {
+  background: rgba(255, 255, 255, 0.05);
+  color: #ffffff;
+}
+.version-item[aria-current="true"] {
+  color: #ffffff;
+}
+.version-item[aria-current="true"] span {
+  box-shadow: 0 1px var(--db-aurora);
+}
+@media (prefers-reduced-motion: reduce) {
+  .version-button,
+  .version-arrow {
+    transition: none;
+  }
+}
 .nav-tab {
   display: flex;
   align-items: center;

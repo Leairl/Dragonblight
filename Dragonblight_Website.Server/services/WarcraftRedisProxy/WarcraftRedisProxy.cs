@@ -15,6 +15,7 @@ using StackExchange.Redis;
 //  .Activity              - rating changes between ladder syncs (Redis only)
 //  .CachedLists           - looked-up characters and per-class ladder lists (Redis only)
 //  .Alts                  - grouping characters by battle.net account
+//  .ForeverAlts           - the same for Forever, by the account's pets
 //  .Estimates             - live cutoff estimates for the percentage titles, and their history
 //  .GameData              - items and realms
 partial class WarcraftRedisProxy(WarcraftClient _warcraftClient, IConnectionMultiplexer redis, IMemoryCache memoryCache, ILogger<WarcraftRedisProxy> logger) : IWarcraftRedisProxy

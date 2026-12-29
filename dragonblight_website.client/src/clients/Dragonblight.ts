@@ -468,7 +468,7 @@ export class AltClient {
         this.baseUrl = baseUrl ?? "";
     }
 
-    getAlts(server: string | undefined, characterName: string | undefined, region: string | undefined): Promise<GetAltsResponse[]> {
+    getAlts(server: string | undefined, characterName: string | undefined, region: string | undefined, wait?: boolean | undefined): Promise<GetAltsResponse[]> {
         let url_ = this.baseUrl + "/api/Alt/GetAlts?";
         if (server === null)
             throw new globalThis.Error("The parameter 'server' cannot be null.");
@@ -482,6 +482,10 @@ export class AltClient {
             throw new globalThis.Error("The parameter 'region' cannot be null.");
         else if (region !== undefined)
             url_ += "region=" + encodeURIComponent("" + region) + "&";
+        if (wait === null)
+            throw new globalThis.Error("The parameter 'wait' cannot be null.");
+        else if (wait !== undefined)
+            url_ += "wait=" + encodeURIComponent("" + wait) + "&";
         url_ = url_.replace(/[?&]$/, "");
 
         let options_: RequestInit = {
@@ -504,6 +508,12 @@ export class AltClient {
             let result200: any = null;
             result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as GetAltsResponse[];
             return result200;
+            });
+        } else if (status === 202) {
+            return response.text().then((_responseText) => {
+            let result202: any = null;
+            result202 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as GetAltsResponse[];
+            return result202;
             });
         } else if (status !== 200 && status !== 204) {
             return response.text().then((_responseText) => {
@@ -1435,6 +1445,55 @@ export class GuildClient {
             });
         }
         return Promise.resolve<GuildPage>(null as any);
+    }
+
+    getRankings(region: string | undefined, sort: string | undefined, skip: number | undefined, take: number | undefined): Promise<GuildRankings> {
+        let url_ = this.baseUrl + "/api/Guild/GetRankings?";
+        if (region === null)
+            throw new globalThis.Error("The parameter 'region' cannot be null.");
+        else if (region !== undefined)
+            url_ += "region=" + encodeURIComponent("" + region) + "&";
+        if (sort === null)
+            throw new globalThis.Error("The parameter 'sort' cannot be null.");
+        else if (sort !== undefined)
+            url_ += "sort=" + encodeURIComponent("" + sort) + "&";
+        if (skip === null)
+            throw new globalThis.Error("The parameter 'skip' cannot be null.");
+        else if (skip !== undefined)
+            url_ += "skip=" + encodeURIComponent("" + skip) + "&";
+        if (take === null)
+            throw new globalThis.Error("The parameter 'take' cannot be null.");
+        else if (take !== undefined)
+            url_ += "take=" + encodeURIComponent("" + take) + "&";
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: RequestInit = {
+            method: "GET",
+            headers: {
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processGetRankings(_response);
+        });
+    }
+
+    protected processGetRankings(response: Response): Promise<GuildRankings> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as GuildRankings;
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<GuildRankings>(null as any);
     }
 }
 
@@ -2748,6 +2807,60 @@ export class ProfileClient {
     }
 }
 
+export class ProfileViewClient {
+    private http: { fetch(url: RequestInfo, init?: RequestInit): Promise<Response> };
+    private baseUrl: string;
+    protected jsonParseReviver: ((key: string, value: any) => any) | undefined = undefined;
+
+    constructor(baseUrl?: string, http?: { fetch(url: RequestInfo, init?: RequestInit): Promise<Response> }) {
+        this.http = http ? http : window as any;
+        this.baseUrl = baseUrl ?? "";
+    }
+
+    view(region?: string | undefined, characterName?: string | undefined, server?: string | null | undefined): Promise<number> {
+        let url_ = this.baseUrl + "/api/ProfileView/View?";
+        if (region === null)
+            throw new globalThis.Error("The parameter 'region' cannot be null.");
+        else if (region !== undefined)
+            url_ += "region=" + encodeURIComponent("" + region) + "&";
+        if (characterName === null)
+            throw new globalThis.Error("The parameter 'characterName' cannot be null.");
+        else if (characterName !== undefined)
+            url_ += "characterName=" + encodeURIComponent("" + characterName) + "&";
+        if (server !== undefined && server !== null)
+            url_ += "server=" + encodeURIComponent("" + server) + "&";
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: RequestInit = {
+            method: "POST",
+            headers: {
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processView(_response);
+        });
+    }
+
+    protected processView(response: Response): Promise<number> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as number;
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<number>(null as any);
+    }
+}
+
 export class PvpLeaderboardClient {
     private http: { fetch(url: RequestInfo, init?: RequestInit): Promise<Response> };
     private baseUrl: string;
@@ -3387,12 +3500,16 @@ export class SearchClient {
         this.baseUrl = baseUrl ?? "";
     }
 
-    searchChar(search: string | undefined): Promise<CharacterProfileSummary[]> {
+    searchChar(search: string | undefined, classId?: number | null | undefined, specId?: number | null | undefined): Promise<CharacterProfileSummary[]> {
         let url_ = this.baseUrl + "/api/Search/SearchChar?";
         if (search === null)
             throw new globalThis.Error("The parameter 'search' cannot be null.");
         else if (search !== undefined)
             url_ += "search=" + encodeURIComponent("" + search) + "&";
+        if (classId !== undefined && classId !== null)
+            url_ += "classId=" + encodeURIComponent("" + classId) + "&";
+        if (specId !== undefined && specId !== null)
+            url_ += "specId=" + encodeURIComponent("" + specId) + "&";
         url_ = url_.replace(/[?&]$/, "");
 
         let options_: RequestInit = {
@@ -3422,6 +3539,82 @@ export class SearchClient {
             });
         }
         return Promise.resolve<CharacterProfileSummary[]>(null as any);
+    }
+}
+
+export class SimulationClient {
+    private http: { fetch(url: RequestInfo, init?: RequestInit): Promise<Response> };
+    private baseUrl: string;
+    protected jsonParseReviver: ((key: string, value: any) => any) | undefined = undefined;
+
+    constructor(baseUrl?: string, http?: { fetch(url: RequestInfo, init?: RequestInit): Promise<Response> }) {
+        this.http = http ? http : window as any;
+        this.baseUrl = baseUrl ?? "";
+    }
+
+    compare(region: string | undefined, server: string | undefined, characterName: string | undefined, region2: string | undefined, server2: string | undefined, characterName2: string | undefined, pvp?: boolean | undefined, start?: boolean | undefined): Promise<SimulationAnswer> {
+        let url_ = this.baseUrl + "/api/Simulation/Compare?";
+        if (region === null)
+            throw new globalThis.Error("The parameter 'region' cannot be null.");
+        else if (region !== undefined)
+            url_ += "region=" + encodeURIComponent("" + region) + "&";
+        if (server === null)
+            throw new globalThis.Error("The parameter 'server' cannot be null.");
+        else if (server !== undefined)
+            url_ += "server=" + encodeURIComponent("" + server) + "&";
+        if (characterName === null)
+            throw new globalThis.Error("The parameter 'characterName' cannot be null.");
+        else if (characterName !== undefined)
+            url_ += "characterName=" + encodeURIComponent("" + characterName) + "&";
+        if (region2 === null)
+            throw new globalThis.Error("The parameter 'region2' cannot be null.");
+        else if (region2 !== undefined)
+            url_ += "region2=" + encodeURIComponent("" + region2) + "&";
+        if (server2 === null)
+            throw new globalThis.Error("The parameter 'server2' cannot be null.");
+        else if (server2 !== undefined)
+            url_ += "server2=" + encodeURIComponent("" + server2) + "&";
+        if (characterName2 === null)
+            throw new globalThis.Error("The parameter 'characterName2' cannot be null.");
+        else if (characterName2 !== undefined)
+            url_ += "characterName2=" + encodeURIComponent("" + characterName2) + "&";
+        if (pvp === null)
+            throw new globalThis.Error("The parameter 'pvp' cannot be null.");
+        else if (pvp !== undefined)
+            url_ += "pvp=" + encodeURIComponent("" + pvp) + "&";
+        if (start === null)
+            throw new globalThis.Error("The parameter 'start' cannot be null.");
+        else if (start !== undefined)
+            url_ += "start=" + encodeURIComponent("" + start) + "&";
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: RequestInit = {
+            method: "GET",
+            headers: {
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processCompare(_response);
+        });
+    }
+
+    protected processCompare(response: Response): Promise<SimulationAnswer> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as SimulationAnswer;
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<SimulationAnswer>(null as any);
     }
 }
 
@@ -4008,9 +4201,11 @@ export interface GetAltsResponse {
     realm?: string | undefined;
     classchar?: string | undefined;
     spec?: string | undefined;
+    level?: number | undefined;
     ratings: { [key: string]: number; };
     soloRatings: SoloRating[];
     previousNames: PreviousCharacterName[];
+    pending?: boolean | undefined;
 }
 
 export interface SoloRating {
@@ -4051,6 +4246,7 @@ export interface ForeverRulesetReference {
 export interface ForeverStatsCharacter {
     region: string;
     slug: string;
+    characterId: number;
     name: string;
     surname: string;
     guildName: string;
@@ -4540,6 +4736,11 @@ export interface ForeverAppearanceSlot {
 
 export interface ForeverAppearance {
     id: number;
+    items: ForeverAppearanceItem[];
+}
+
+export interface ForeverAppearanceItem {
+    id: number;
     name?: string | undefined;
     quality?: string | undefined;
 }
@@ -4757,6 +4958,9 @@ export interface GuildPage {
     realmName: string;
     faction: string;
     achievementPoints: number;
+    foundedAt?: Date | undefined;
+    score?: GuildScore | undefined;
+    specsPending?: boolean;
     members: GuildPageMember[];
 }
 
@@ -4767,6 +4971,55 @@ export interface GuildPageMember {
     level: number;
     className: string;
     raceName: string;
+    specName?: string | undefined;
+    ratings: GuildMemberRating[];
+}
+
+export interface GuildMemberRating {
+    bracket: string;
+    ladder: string;
+    rating: number;
+    won: number;
+    lost: number;
+}
+
+export interface GuildScore {
+    score: number;
+    position: number;
+    total: number;
+    rated: number;
+    brackets: GuildBracketScore[];
+}
+
+export interface GuildBracketScore {
+    bracket: string;
+    players: GuildBracketPlayer[];
+}
+
+export interface GuildBracketPlayer {
+    name: string;
+    realmSlug: string;
+    className: string;
+    ladder: string;
+    rating: number;
+}
+
+export interface GuildRankings {
+    updatedAt?: Date | undefined;
+    total: number;
+    guilds: GuildRankingRow[];
+}
+
+export interface GuildRankingRow {
+    position: number;
+    name: string;
+    slug: string;
+    realmSlug: string;
+    realmName: string;
+    faction: string;
+    score: number;
+    rated: number;
+    averages: { [key: string]: number; };
 }
 
 export interface ForeverStatsSummary {
@@ -5070,6 +5323,21 @@ export interface CharacterProfileSummaryAndSpec {
     charSummary: CharacterProfileSummary;
     spec: string;
     previousNames: PreviousCharacterName[];
+    hidden?: HiddenProfile | undefined;
+}
+
+export interface HiddenProfile {
+    name: string;
+    realm?: string | undefined;
+    realmSlug?: string | undefined;
+    id?: number | undefined;
+    level?: number | undefined;
+    className?: string | undefined;
+    specName?: string | undefined;
+    race?: string | undefined;
+    gender?: string | undefined;
+    faction?: string | undefined;
+    lastSeen?: Date | undefined;
 }
 
 export interface CharacterAppearanceSummary {
@@ -5261,6 +5529,8 @@ export interface RatingHistoryPoint {
     won: number;
     lost: number;
     recordedAt: Date;
+    title?: string | undefined;
+    cutoff?: number | undefined;
 }
 
 export interface CharacterPvpBracketStatistics {
@@ -5511,6 +5781,51 @@ export interface Stream {
     thumbnailUrl?: string | undefined;
     tagIds?: string[] | undefined;
     isMature: boolean;
+}
+
+export interface SimulationAnswer {
+    status?: string | undefined;
+    reason?: string | undefined;
+    position: number;
+    progress?: number;
+    result?: SimulationResult | undefined;
+}
+
+export interface SimulationResult {
+    specName?: string | undefined;
+    className?: string | undefined;
+    pvp: boolean;
+    leftDps: number;
+    gearDps: number;
+    rightDps: number;
+    gearPercent: number;
+    talentsPercent: number;
+    overallPercent: number;
+    errorPercent: number;
+    steps?: SimulationStep[] | undefined;
+    leftStats?: SimulationStats | undefined;
+    rightStats?: SimulationStats | undefined;
+    simulatedAt: Date;
+}
+
+export interface SimulationStep {
+    slots?: string[] | undefined;
+    kind?: string | undefined;
+    percent: number;
+    parts?: SimulationPart[] | undefined;
+}
+
+export interface SimulationPart {
+    kind?: string | undefined;
+    percent: number;
+}
+
+export interface SimulationStats {
+    primary: number;
+    crit: number;
+    haste: number;
+    mastery: number;
+    versatility: number;
 }
 
 export interface FileResponse {
