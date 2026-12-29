@@ -327,6 +327,12 @@
 .profile-page .profile-title-row.profile-title-row {
   background: rgba(16, 21, 26, 0.88) border-box;
 }
+/* on a phone they are all rows of one column, so they share one solid colour that the scene can't tint */
+@media only screen and (max-width: 800px) {
+  .profile-page :is(.border-card, .dropdown-accordionCard.dropdown-accordionCard, .talent-row, .profile-title-row.profile-title-row):not(.stage-card, .header-card) {
+    background: rgb(16, 21, 26) border-box;
+  }
+}
 /* cards within a card: a lighter patch, without an edge of their own */
 .profile-page .talent-row.talent-row .border-card {
   border-color: transparent;

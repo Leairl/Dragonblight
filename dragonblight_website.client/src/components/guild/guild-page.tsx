@@ -6,6 +6,7 @@ import { Dragonblight } from "../../clients/Dragonblight";
 import { rankOneRatingClass } from "../../helpers/ratingTierHelper";
 import { emptyGuildFilter, GuildFilter, factionName, formatNumber, profilePath } from "./guild-helpers";
 import { GuildBrackets, GuildMakeup, GuildMember, GuildMembers } from "./guild-members";
+import { plainRealmName } from "../../helpers/realmNameHelper";
 import "./guild-page.css";
 
 //how often a guild whose specs are still being looked up is asked for again, and how many times
@@ -106,7 +107,7 @@ function GuildView({ page }: { page: Dragonblight.GuildPage }) {
           <p className="guild-meta">
             <span className="block">
               <img src={`/Factions/${faction}.png`} alt={faction} title={faction} width="24" height="24" className={"guild-faction " + faction.toLowerCase()} />
-              <b>{page.realmName}</b> <small>· {region.toUpperCase()}</small>
+              <b>{plainRealmName(page.realmName)}</b> <small>· {region.toUpperCase()}</small>
             </span>
             <GuildFacts members={members} more={more} />
           </p>

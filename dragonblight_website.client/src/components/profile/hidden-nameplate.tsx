@@ -3,7 +3,7 @@ import { Button } from "@radix-ui/themes";
 import { ReloadIcon } from "@radix-ui/react-icons";
 import { Dragonblight } from "../../clients/Dragonblight";
 import { ClassColor } from "../../helpers/classColorHelper";
-import { realmDisplayName } from "../../helpers/realmNameHelper";
+import { realmName } from "../../helpers/realmNameHelper";
 import DeveloperBadge from "./developer-badge";
 import HiddenLabel from "./hidden-label";
 import Nameplate from "./nameplate";
@@ -56,7 +56,7 @@ function LastSeen({ at }: { at: Date }) {
 /** The header of a character whose player hides their profile, with only what is known. */
 const HiddenNameplate: FC<HiddenNameplateProps> = (props) => {
   const c = props.character;
-  const realm = c.realm ?? realmDisplayName(c.realmSlug ?? props.server);
+  const realm = realmName({ name: c.realm, slug: c.realmSlug ?? props.server });
   const known = [c.specName, c.className, c.race, c.faction].filter(Boolean).join(", ");
   let reloadIconClass = "";
   if (props.refreshing) {

@@ -9,6 +9,7 @@ import { retailTier, TitleColors } from "../../helpers/ratingTierHelper";
 import { bracketLabel, classColor, compLabel, errorMessage, lfgClient, signInHref, sortComps, timeAgo, voiceLabels } from "./lfg-helpers";
 import { ActiveLabel, CompChip, CopyBattleTag, RegionMark } from "./posting-parts";
 import { RatingHistoryChart } from "../profile/profile-rating/rating-history-dialog";
+import { plainRealmName } from "../../helpers/realmNameHelper";
 
 //the board's player card, sliding in from the right: who they are, this season's record per bracket from Blizzard,
 //the compositions they want and their note. posting is what the board already has, shown while the record loads.
@@ -84,7 +85,7 @@ function Card({ posting, catalog }: { posting: Dragonblight.LfgPostingDto; catal
             <Dialog.Title className="lfg-sheet-name" style={{ color }}>{c.name}</Dialog.Title>
             <RegionMark region={c.region} />
           </div>
-          <div className="text-[15px] text-white/65">{c.level} {shown.spec} {c.className} · {c.realmName}</div>
+          <div className="text-[15px] text-white/65">{c.level} {shown.spec} {c.className} · {plainRealmName(c.realmName)}</div>
           <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 lfg-muted">
             {shown.example && <span>Example</span>}
             {!shown.example && <span>Battle.net verified</span>}

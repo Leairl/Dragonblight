@@ -6,7 +6,7 @@ import { ClassColor } from "../../helpers/classColorHelper";
 import { Dragonblight } from "../../clients/Dragonblight";
 import { UsRealms, EuRealms } from "../../clients/ServerNames";
 import { flavorHref, getFlavor } from "../../helpers/game-flavor";
-import { realmDisplayName } from "../../helpers/realmNameHelper";
+import { plainRealmName, realmDisplayName } from "../../helpers/realmNameHelper";
 import { useTypedSearch } from "../../helpers/use-typed-search";
 import TypingInput from "./typing-input";
 
@@ -127,7 +127,7 @@ function CharacterSearch(props: { placeholder: string; className?: string }) {
       const mapData = data.map((characterSummary: Dragonblight.CharacterProfileSummary) => {
         return (
           <Option
-            value={`${characterSummary.name}-${characterSummary.realm?.name}`}
+            value={`${characterSummary.name}-${plainRealmName(characterSummary.realm?.name)}`}
             key={`${characterSummary.name}|${characterSummary.realm?.slug}|${GetRegion(characterSummary)}`}
           >
             <Link to={`/profile/${GetRegion(characterSummary)}/${characterSummary.realm?.slug}/${characterSummary.name}`}>
@@ -148,7 +148,7 @@ function CharacterSearch(props: { placeholder: string; className?: string }) {
                   style={{ maxHeight: "25px", maxWidth: "25px" }}
                 ></img>
                 <span className="pl-2 flex-1 min-w-0 break-words" style={{ color: `${ClassColor.get(characterSummary.character_class?.name ?? "")}` }}>
-                  {characterSummary.name}-{characterSummary.realm?.name}
+                  {characterSummary.name}-{plainRealmName(characterSummary.realm?.name)}
                 </span>
                 <img src={GetRegionImage(characterSummary)} className="flex" height="25px" width="25px" style={{ maxHeight: "25px", maxWidth: "25px" }}></img>
               </div>
@@ -174,12 +174,12 @@ function CharacterSearch(props: { placeholder: string; className?: string }) {
       }
 
       //if the character name and server is the same in the search bar as the character not loaded in redis
-      if (data.find((c) => c.name == characterName && c.realm?.name == UsServers) == undefined) {
+      if (data.find((c) => c.name == characterName && plainRealmName(c.realm?.name) == plainRealmName(UsServers)) == undefined) {
         if (UsServers != null) {
           mapData.push(GetAddCharacterOption(characterName, UsServers, "us"));
         }
       }
-      if (data.find((c) => c.name == characterName && c.realm?.name == EuServers) == undefined) {
+      if (data.find((c) => c.name == characterName && plainRealmName(c.realm?.name) == plainRealmName(EuServers)) == undefined) {
         if (EuServers != null) {
           mapData.push(GetAddCharacterOption(characterName, EuServers, "eu"));
         }

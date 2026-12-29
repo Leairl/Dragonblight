@@ -4,6 +4,7 @@ import { classIcon, specIcon } from "../../helpers/classIconHelper";
 import { bracketLabel, classColor, signInHref } from "./lfg-helpers";
 import { ActiveLabel, CopyBattleTag, Partners, RegionMark } from "./posting-parts";
 import LfgPlayerCard from "./lfg-player-card";
+import { plainRealmName } from "../../helpers/realmNameHelper";
 
 //postings as a table: the character, its ratings in both brackets, who they want to play with, and the BattleTag to
 //copy. A row opens the player card, which has the rest: note, voice, schedule and this season's record.
@@ -102,7 +103,7 @@ export function Character({ className, spec, level, realm, region, name, tag }: 
       <img src={icon} alt="" loading="lazy" onError={(e) => { e.currentTarget.src = classIcon(className); }} />
       <div>
         <div className="lfg-character-name">{name}<RegionMark region={region} />{tag}</div>
-        <div className="lfg-character-sub">{plays} · {realm}</div>
+        <div className="lfg-character-sub">{plays} · {plainRealmName(realm)}</div>
       </div>
     </div>
   );

@@ -204,21 +204,25 @@ const ProfileRating: FC<ProfileRatingProps> = ({ characterNotFound, characterCla
   }
   function getRatingCard(BracketStatistics: Dragonblight.CharacterPvpBracketStatistics | null, index: number): ReactElement {
     const rated = (BracketStatistics?.rating ?? 0) > 0;
+    let cardClass = "rating-padding border-card";
+    if (!rated) {
+      cardClass += " rating-unplayed";
+    }
     return (
       <div className={"pb-10 rating-card"} key={"GetRating" + index}>
 
-        <Card className="rating-padding border-card">
+        <Card className={cardClass}>
           <Heading size="3" className="text-center">
             {brackets()[index]?.replace("rbg", "RBG")}
           </Heading>
           <div>{getRatingValue(BracketStatistics, "text-3xl flex justify-center", "w-full")}</div>
           {rated && getWinLoss(BracketStatistics)}
           {/* mt-auto pushes the history button and the highest rating under it to the bottom of the card */}
-          <div className="mt-auto pt-2 flex flex-col items-center">
+          <div className="rating-card-foot mt-auto pt-2 flex flex-col items-center">
             {rated && getHistory(BracketStatistics, index)}
             {highestFor(BracketStatistics, index) > 0 && (
-              <span className="text-xs max-[800px]:text-[11px] text-center text-gray-400 mt-1">
-                Highest Rating: {highestFor(BracketStatistics, index)}
+              <span className="rating-highest text-xs text-center text-gray-400 mt-1">
+                Highest<span className="rating-highest-word"> Rating:</span> {highestFor(BracketStatistics, index)}
               </span>
             )}
           </div>

@@ -12,6 +12,7 @@ import { PatreonMark, TwitchMark } from "./brand-marks";
 import { getFlavor } from "../../helpers/game-flavor";
 import { ClassColor } from "../../helpers/classColorHelper";
 import { forgetAlts } from "../profile/profile-alts/use-alts";
+import { plainRealmName } from "../../helpers/realmNameHelper";
 import "./account.css";
 
 //match emails stay hidden until the Resend domain is ready to send; true shows the section again
@@ -549,7 +550,7 @@ function AltVisibility({ ref, me, onChange }: {
                 <img src={classIcon(c.className)} alt="" className="account-alt-icon" />
                 <div className="account-alt-who">
                   <Link to={profileHref(c)} style={{ color: ClassColor.get(c.className) }}>{shownName(c)}</Link>
-                  <div>{[c.className, c.realmName].filter(Boolean).join(" · ")} ({regionLabel(c.region)})</div>
+                  <div>{[c.className, plainRealmName(c.realmName)].filter(Boolean).join(" · ")} ({regionLabel(c.region)})</div>
                 </div>
                 <span className="account-alt-level">{c.level}</span>
                 <Switch color="jade" radius="full" size="2" checked={!c.hiddenFromAlts} disabled={busy === c.id} onCheckedChange={(v) => toggle(c, v)}

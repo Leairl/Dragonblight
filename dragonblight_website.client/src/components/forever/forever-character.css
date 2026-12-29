@@ -127,12 +127,8 @@
   }
 }
 
-/* the icons are centered on a phone, which leaves no room for the badge and the two buttons beside them */
+/* room for the badge and the two buttons beside the icons on a phone */
 @media only screen and (max-width: 500px) {
-  .forever-header .nameplate-icons {
-    justify-self: start;
-    justify-content: flex-start;
-  }
   .forever-header .nameplate-extras {
     gap: 6px;
   }

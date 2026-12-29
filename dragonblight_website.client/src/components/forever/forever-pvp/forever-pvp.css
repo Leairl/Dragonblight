@@ -102,6 +102,7 @@
 .forever-pvp-table th {
   font-weight: 500;
   text-align: left;
+  white-space: nowrap;
 }
 
 .forever-pvp-table thead th {
@@ -157,6 +158,21 @@
   .forever-pvp-ranks {
     grid-template-columns: repeat(7, minmax(0, 1fr));
   }
+
+  /* the names are as wide as they need, and the line has what is left */
+  .forever-pvp-table {
+    table-layout: auto;
+  }
+
+  .forever-pvp-table .forever-pvp-number,
+  .forever-pvp-table .forever-pvp-percent {
+    width: auto;
+    padding-left: 18px;
+  }
+
+  .forever-pvp-table .forever-pvp-bar {
+    width: 100%;
+  }
 }
 
 @container (max-width: 480px) {
@@ -168,12 +184,13 @@
     font-size: 13px;
   }
 
-  .forever-pvp-table .forever-pvp-number {
-    width: 40px;
+  .forever-pvp-table th:first-child {
+    width: 100%;
   }
 
+  .forever-pvp-table .forever-pvp-number,
   .forever-pvp-table .forever-pvp-percent {
-    width: 68px;
+    padding-left: 14px;
   }
 
   /* the line runs along the bottom of its row */
@@ -190,5 +207,17 @@
     position: absolute;
     inset: auto 0 0;
     height: 2px;
+  }
+}
+
+@container (max-width: 320px) {
+  .forever-pvp-table,
+  .forever-pvp-table thead th {
+    font-size: 11px;
+  }
+
+  .forever-pvp-table .forever-pvp-number,
+  .forever-pvp-table .forever-pvp-percent {
+    padding-left: 6px;
   }
 }

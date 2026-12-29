@@ -6,6 +6,7 @@ import { bracketLabels } from "../../helpers/solo-bracket-specs";
 import { useMediaQuery } from "../../helpers/useMediaQuery";
 import { LadderNotice, LadderPagination, RegionToggle } from "../ladder-controls/ladder-controls";
 import { factionName, formatNumber, guildBrackets } from "./guild-helpers";
+import { plainRealmName } from "../../helpers/realmNameHelper";
 import "../ladder-controls/ladder-page.css";
 import "./guild-rankings.css";
 
@@ -61,7 +62,7 @@ function GuildName(props: { guild: Dragonblight.GuildRankingRow; region: string;
       <span className="guild-row-name">{guild.name}</span>
       <span className="guild-row-realm">
         <img src={`/Factions/${faction}.png`} alt={faction} />
-        {guild.realmName} · {props.note}
+        {plainRealmName(guild.realmName)} · {props.note}
       </span>
     </Link>
   );

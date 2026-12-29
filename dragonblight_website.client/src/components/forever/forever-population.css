@@ -45,6 +45,8 @@
 .population-facts button:hover { color: var(--db-text); }
 
 .population-factions { display: flex; gap: 32px; }
+/* only phones have room for these: the longer name and the bar under the factions */
+.population-all, .population-split { display: none; }
 /* the rulesets and regions are tabs on one line, like the guild pages' */
 .population-options {
   grid-column: 1 / -1;
@@ -95,8 +97,19 @@
 }
 @media (max-width: 760px) {
   .population-card { grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 16px; }
-  .population-options { display: grid; gap: 14px; border-bottom: 0; }
-  .population-rulesets, .population-regions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 14px; }
+  /* two even columns all the way down: regions, rulesets, then the factions */
+  .population-options { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; border-bottom: 0; }
+  .population-rulesets, .population-regions, .population-factions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; }
+  .population-regions { order: -1; }
+  .population-factions { order: 1; row-gap: 6px; }
+  .population-factions > div:nth-child(2) { justify-self: end; }
+  .population-factions > div:nth-child(2) > span { justify-content: flex-end; }
+  .population-rulesets .population-name { gap: 4px; }
+  .population-rulesets .population-option:first-child { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: baseline; }
+  .population-all { display: inline; }
+  .population-split { grid-column: 1 / -1; display: flex; height: 4px; overflow: hidden; background: rgba(255, 255, 255, 0.12); border-radius: 4px; }
+  .population-split i:first-child { background: #3f78c4; }
+  .population-split i:last-child { background: #a5342f; }
   .population-option { margin: 0; padding-bottom: 5px; border-bottom-color: rgba(255, 255, 255, 0.12); }
   .population-count { gap: 6px; }
   .population-total b { font-size: 28px; line-height: 36px; }

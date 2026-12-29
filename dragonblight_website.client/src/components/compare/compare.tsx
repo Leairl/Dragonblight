@@ -4,7 +4,7 @@ import { Callout, Card, Heading, IconButton, SegmentedControl, Skeleton, Switch,
 import { Cross2Icon, InfoCircledIcon, LoopIcon } from "@radix-ui/react-icons";
 import { Dragonblight } from "../../clients/Dragonblight";
 import { ClassColor } from "../../helpers/classColorHelper";
-import { realmDisplayName } from "../../helpers/realmNameHelper";
+import { realmName, realmDisplayName } from "../../helpers/realmNameHelper";
 import { getFlavor, wowheadUrl } from "../../helpers/game-flavor";
 import { itemTooltipParams, QualityColor } from "../../helpers/equipmentHelper";
 import { averagePvpItemLevel, getPvpItemLevels } from "../../helpers/pvpItemLevel";
@@ -438,7 +438,7 @@ const ProfileCompare: FC = () => {
               <div className="pl-2 flex flex-col justify-center flex-1 min-w-0">
                 <Link to={`/profile/${r}/${s}/${n}`} className="block min-w-0">
                   <Heading size="3" className="truncate" style={{ color: ClassColor.get(className ?? "") }}>
-                    {summary.name} - {summary.realm?.name ?? realmDisplayName(s)}
+                    {summary.name} - {realmName({ name: summary.realm?.name, slug: s })}
                   </Heading>
                 </Link>
                 <Text as="div" size="1" color="gray" className="truncate">
