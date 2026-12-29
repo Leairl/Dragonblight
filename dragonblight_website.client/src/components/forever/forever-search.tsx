@@ -1,10 +1,10 @@
 import Select, { Option } from "rc-select";
-import React, { useMemo, useState } from "react";
+import React, { useState } from "react";
 import "../home-page/search-box.less";
-import debounce from "lodash/debounce";
 import { ClassColor } from "../../helpers/classColorHelper";
 import { Dragonblight } from "../../clients/Dragonblight";
 import { flavorHref } from "../../helpers/game-flavor";
+import { useTypedSearch } from "../../helpers/use-typed-search";
 import TypingInput from "../character-search/typing-input";
 
 //typed out in the empty search box
@@ -115,43 +115,30 @@ function messageOption(text: string) {
 // One letter is too little to say that nobody has that name
 const shortestSearch = 2;
 
-// Counts searches, so a slow answer to an earlier one can't replace the newest one's results.
-// Each call starts a search and returns a check for whether it is still the newest.
-function searchCounter(): () => () => boolean {
-  let newest = 0;
-  return () => {
-    newest += 1;
-    const thisSearch = newest;
-    return () => thisSearch === newest;
-  };
-}
-
 // The Forever counterpart of CharacterSearch: the same box and suggestion rows, searching
 // "Name Surname" instead of "Name-Realm". Suggestions are Forever characters someone has
 // already looked up; the "+" rows load one that isn't yet, in either region.
 function ForeverSearch(props: { placeholder: string; className?: string }) {
   const [searchResults, setSearchResults] = useState<React.ReactElement[]>();
-  const delayedSearch = useMemo(
-    () => {
-      const startSearch = searchCounter();
-      return debounce(async (searchTerm: string) => {
-        await searchAsync(searchTerm.trim(), startSearch());
-      }, 500);
-    },
-    []
-  );
+  const typedSearch = useTypedSearch(searchAsync);
 
   async function searchAsync(search: string, isNewest: () => boolean) {
-    setSearchResults([
-      <Option key={"loading"} disabled>
-        {" "}
-        Loading...{" "}
-      </Option>,
-    ]);
     if (search == "") {
       setSearchResults([]);
       return;
     }
+    // the last results stay until the new ones are here
+    setSearchResults((shown) => {
+      if (shown && shown.length > 0) {
+        return shown;
+      }
+      return [
+        <Option key={"loading"} disabled>
+          {" "}
+          Loading...{" "}
+        </Option>,
+      ];
+    });
     const client = new Dragonblight.ForeverCharacterClient();
     let data: Dragonblight.ForeverCharacterProfile[] = [];
     let failed = false;
@@ -210,35 +197,37 @@ function ForeverSearch(props: { placeholder: string; className?: string }) {
   }
 
   return (
-    <Select
-      onSelect={(_v, option) => {
-        const keySplit = String(option.key).split("|");
-        const slug = keySplit[0];
-        const region = keySplit[1];
-        window.location.href = flavorHref(`/character/${region}/${encodeURIComponent(slug)}`);
-      }}
-      mode="combobox"
-      // the server already matched these, ignoring accents and alt-code letters; rc-select's own
-      // filter compares text exactly and would hide "Lucid Ðreamx" when "lucid dreamx" was typed
-      filterOption={false}
-      notFoundContent={null}
-      defaultActiveFirstOption={true}
-      className={className}
-      getInputElement={() => (
-        <TypingInput
-          style={{
-            outline: "none",
-            background: "transparent",
-            width: "100%",
-          }}
-          placeholder={props.placeholder}
-          examples={exampleSearches}
-        />
-      )}
-      onChange={delayedSearch}
-    >
-      {searchResults}
-    </Select>
+    <div className="contents" onKeyDownCapture={typedSearch.onKeyDownCapture}>
+      <Select
+        onSelect={(_v, option) => {
+          const keySplit = String(option.key).split("|");
+          const slug = keySplit[0];
+          const region = keySplit[1];
+          window.location.href = flavorHref(`/character/${region}/${encodeURIComponent(slug)}`);
+        }}
+        mode="combobox"
+        // the server already matched these, ignoring accents and alt-code letters; rc-select's own
+        // filter compares text exactly and would hide "Lucid Ðreamx" when "lucid dreamx" was typed
+        filterOption={false}
+        notFoundContent={null}
+        defaultActiveFirstOption={true}
+        className={className}
+        getInputElement={() => (
+          <TypingInput
+            style={{
+              outline: "none",
+              background: "transparent",
+              width: "100%",
+            }}
+            placeholder={props.placeholder}
+            examples={exampleSearches}
+          />
+        )}
+        onChange={typedSearch.onChange}
+      >
+        {searchResults}
+      </Select>
+    </div>
   );
 }
 

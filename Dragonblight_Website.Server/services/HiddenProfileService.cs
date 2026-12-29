@@ -81,7 +81,8 @@ public class HiddenProfileService(IWarcraftRedisProxy proxy, GuildRankingService
         var brackets = await proxy.GetRedisData<List<LadderBracket>>(
             proxy.ExternalVersionedKey("getLadderBrackets" + proxy.GetDynamicRegion(region, flavor))) ?? [];
         var rated = (await guildRankings.Get(region, flavor))?.Characters.GetValueOrDefault(player.Id);
-        return HiddenProfiles.Describe(player, await StoredProfile(player, region, flavor), rated, brackets, await LastPlayed(player.Id, region, flavor));
+        var hidden = HiddenProfiles.Describe(player, await StoredProfile(player, region, flavor), rated, brackets, await LastPlayed(player.Id, region, flavor));
+        return hidden with { IsDeveloper = await proxy.IsDeveloperId(player.Id, region, flavor) };
     }
 
     //the profile a ladder was stored with, from before the player hid it. The spec ladders are the small ones, so they are read first

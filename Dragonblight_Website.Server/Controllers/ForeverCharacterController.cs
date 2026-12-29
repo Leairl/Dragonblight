@@ -1,5 +1,6 @@
 using System.Text;
 using ArgentPonyWarcraftClient;
+using Dragonblight_Website.Server.Helpers;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Dragonblight_Website.Server.Controllers
@@ -665,19 +666,11 @@ namespace Dragonblight_Website.Server.Controllers
             Response.Headers.CacheControl = "private, max-age=300";
         }
 
-        //Letters typed with alt codes that have no accent to strip, so RemoveDiacritics leaves
-        //them alone, mapped to the plain letters people type instead: "Ðreamx" is found by "dreamx".
-        private static readonly Dictionary<char, string> PlainLetters = new()
-        {
-            ['ð'] = "d", ['đ'] = "d", ['ø'] = "o", ['ł'] = "l", ['ı'] = "i",
-            ['æ'] = "ae", ['œ'] = "oe", ['þ'] = "th", ['ß'] = "b",
-        };
-
         //a name reduced to plain lowercase letters: accents stripped, alt-code letters mapped,
         //and any spaces or hyphens between name and surname made a single hyphen
         private static string FoldName(string text)
         {
-            var folded = SearchController.RemoveDiacritics(text.Trim().ToLowerInvariant());
+            var folded = CharacterIndex.PlainName(text.Trim());
             var builder = new StringBuilder(folded.Length);
             foreach (var c in folded)
             {
@@ -689,10 +682,6 @@ namespace Dragonblight_Website.Server.Controllers
                     {
                         builder.Append('-');
                     }
-                }
-                else if (PlainLetters.TryGetValue(c, out var plain))
-                {
-                    builder.Append(plain);
                 }
                 else
                 {

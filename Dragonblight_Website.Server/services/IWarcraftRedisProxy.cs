@@ -58,7 +58,8 @@ public interface IWarcraftRedisProxy
     Task RemoveForeverStatsCharacters(IEnumerable<ForeverStatsCharacter> characters);
     Task SaveForeverStatsSummary(ForeverStatsSummary summary);
     Task<ForeverStatsSummary?> GetForeverStatsSummary();
-    Task RecordCharacter(int id, string name, string realm, string region, GameFlavor flavor);
+    Task RecordCharacter(int id, string name, string realm, string region, GameFlavor flavor, bool confirmed = false);
+    Task<RenamedCharacter?> FindRenamed(string server, string characterName, string region, GameFlavor flavor);
     Task<CharacterIdentity?> GetCharacterIdentity(int id, string region, GameFlavor flavor);
     Task<PlayableSpecializationsIndex?> PlayableSpecializationsIndex(string region, GameFlavor flavor);
     Task<List<LadderBracket>> GetLadderBrackets(string region, GameFlavor flavor);
@@ -74,7 +75,6 @@ public interface IWarcraftRedisProxy
     Task InsertCacheCharacter(string characterName, string server, string region, GameFlavor flavor);
     Task InsertCacheClassCharacter(string bracket, PvpLeaderboardEntry player, CharacterProfileSummary summary, string specName, string region, GameFlavor flavor);
     Task ClearAllCachedClassCharacters(string bracket, string region, GameFlavor flavor);
-    Task<List<string>> CachedCharacters(GameFlavor flavor);
     Task<List<PvpLeaderboardEntry?>> CachedClassCharacters(string region, string characterClass, string bracket, GameFlavor flavor);
     Task BracketPlayerExpiration(string bracket, string region, GameFlavor flavor);
     Task InsertToBracketActivityPage(string bracket, string region, PvpLeaderboardEntry oldPlayer, PvpLeaderboardEntry newPlayer, string specName, GameFlavor flavor);
@@ -119,6 +119,7 @@ public interface IWarcraftRedisProxy
     Task<(HashSet<string>? Played, int CharacterId, bool NotFound)> GetPlayedPvpBrackets(string server, string characterName, string region, GameFlavor flavor);
     Task<int?> GetSeasonRating(string server, string characterName, string pvpBracket, int season, string region, GameFlavor flavor);
     Task<bool> IsDeveloper(string server, string characterName, string region, GameFlavor flavor);
+    Task<bool> IsDeveloperId(int characterId, string region, GameFlavor flavor);
     Task<bool> IsSupporter(string server, string characterName, string region, GameFlavor flavor);
     Task<List<long>> GetAltIds(string server, string characterName, string region, GameFlavor flavor);
     Task<RealmsIndex?> GetRealms(string region, GameFlavor flavor);

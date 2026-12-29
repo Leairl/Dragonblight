@@ -25,3 +25,6 @@ public class PreviousCharacterName
     [JsonPropertyName("changed_at")]
     public DateTimeOffset ChangedAt { get; set; } = DateTimeOffset.Now;
 }
+
+//the name a character has now, for a page opened by its old one
+public record RenamedCharacter([property: JsonPropertyName("name")] string Name, [property: JsonPropertyName("realm")] string Realm);

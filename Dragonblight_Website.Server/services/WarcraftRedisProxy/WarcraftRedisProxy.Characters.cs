@@ -1,4 +1,5 @@
 using ArgentPonyWarcraftClient;
+using Dragonblight_Website.Server.Helpers;
 using StackExchange.Redis;
 using YamlDotNet.Core.Tokens;
 
@@ -128,7 +129,7 @@ partial class WarcraftRedisProxy
                 return (null, response?.Error?.Code == 404);
             }
             await InsertCacheCharacter(characterName, server, ns, flavor);
-            await RecordCharacter(response.Value.Id, response.Value.Name, response.Value.Realm.Slug, region, flavor);
+            await RecordCharacter(response.Value.Id, response.Value.Name, response.Value.Realm.Slug, region, flavor, true);
             await SaveToRedis(VersionedKey(key), response.Value, TimeSpan.FromDays(1));
             return (response.Value, false);
         });
@@ -264,6 +265,12 @@ partial class WarcraftRedisProxy
         }
         Collect(response.Value.Categories);
         await SaveToRedis(key, highest, TimeSpan.FromHours(2));
+        var best = highest.Values.DefaultIfEmpty().Max();
+        if (best > 0)
+        {
+            //kept for good, since the search lists the most experienced first
+            await redis.GetDatabase().HashSetAsync(CharacterSearchService.ExperienceKey(flavor), CharacterIndex.Entry(characterName, server, ns), best);
+        }
         return highest;
     }
     // get character summary in redis for character equipment

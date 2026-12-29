@@ -49,99 +49,169 @@ public class SupporterService(LfgDbContext db, LfgAccountService accounts, Patre
         return (await SupporterUsers()).Contains(userId);
     }
 
-    //every player who is a supporter right now: the active patrons, and the owners of the named characters, going by the
-    //characters Battle.net listed on their account
+    //supporters: everyone who has what a supporter has, the developers too
+    private record BadgeUsers(HashSet<long> Supporters, HashSet<long> Developers);
+
     private async Task<HashSet<long>> SupporterUsers()
     {
-        if (cache.TryGetValue<HashSet<long>>(UsersKey, out var cached) && cached != null)
+        return (await GetBadgeUsers()).Supporters;
+    }
+
+    //every player who is a supporter right now: the active patrons, and the owners of the named characters, going by the
+    //characters Battle.net listed on their account
+    private async Task<BadgeUsers> GetBadgeUsers()
+    {
+        if (cache.TryGetValue<BadgeUsers>(UsersKey, out var cached) && cached != null)
         {
             return cached;
         }
-        var users = (await db.Supporters.AsNoTracking().Where(s => s.IsPatron).Select(s => s.UserId).ToListAsync()).ToHashSet();
-        var servers = SupporterCharacters.All.Select(c => c.Server).ToList();
+        var supporters = (await db.Supporters.AsNoTracking().Where(s => s.IsPatron).Select(s => s.UserId).ToListAsync()).ToHashSet();
+        var developers = new HashSet<long>();
+        var servers = SupporterCharacters.All.Concat(DeveloperCharacters.All).Select(c => c.Server).Distinct().ToList();
         var candidates = await db.Characters.AsNoTracking()
             .Where(c => c.Active && c.BlizzardId > 0 && c.Game == GameFlavor.Retail && servers.Contains(c.RealmSlug))
             .Select(c => new { c.UserId, c.RealmSlug, c.Name, c.Region })
             .ToListAsync();
         foreach (var c in candidates)
         {
-            if (IsNamed(c.RealmSlug, c.Name, c.Region))
+            var badge = NamedBadge(c.RealmSlug, c.Name, c.Region);
+            if (badge != AccountBadge.None)
             {
-                users.Add(c.UserId);
+                supporters.Add(c.UserId);
+            }
+            if (badge == AccountBadge.Developer)
+            {
+                developers.Add(c.UserId);
             }
         }
+        var users = new BadgeUsers(supporters, developers);
         cache.Set(UsersKey, users, TimeSpan.FromMinutes(1));
         return users;
     }
 
-    private static bool IsNamed(string realmSlug, string name, string region)
+    //the badge of a character named by hand
+    public static AccountBadge NamedBadge(string realmSlug, string name, string region)
     {
-        return SupporterCharacters.All.Any(s => s.Server == realmSlug && s.Region == region && string.Equals(s.Name, name, StringComparison.OrdinalIgnoreCase));
+        bool IsIn((string Server, string Name, string Region)[] named)
+            => named.Any(s => s.Server == realmSlug && s.Region == region && string.Equals(s.Name, name, StringComparison.OrdinalIgnoreCase));
+        if (IsIn(DeveloperCharacters.All))
+        {
+            return AccountBadge.Developer;
+        }
+        if (IsIn(SupporterCharacters.All))
+        {
+            return AccountBadge.Supporter;
+        }
+        return AccountBadge.None;
     }
 
-    //true for every character on a supporter's account: the ones Battle.net listed when they signed in, and any other
-    //that shares its alt list with one of those, except the ones their owner hid from alt lists. Asked on every
-    //profile view, so the cheap checks come first.
-    public async Task<bool> HasBadge(string server, string characterName, string region, GameFlavor flavor)
+    private static AccountBadge BadgeOf(IReadOnlyCollection<long> userIds, BadgeUsers users)
+    {
+        if (userIds.Any(users.Developers.Contains))
+        {
+            return AccountBadge.Developer;
+        }
+        if (userIds.Any(users.Supporters.Contains))
+        {
+            return AccountBadge.Supporter;
+        }
+        return AccountBadge.None;
+    }
+
+    //The badge on every character of a supporter's or developer's account: the ones Battle.net listed when they signed in,
+    //and any other that shares its alt list with one of those, except the ones their owner hid from alt lists. Asked on
+    //every profile view, so the cheap checks come first.
+    public async Task<AccountBadge> GetBadge(string server, string characterName, string region, GameFlavor flavor)
     {
         region = region.ToLowerInvariant();
         var slug = LfgCharacterService.Slug(server);
-        if (flavor == GameFlavor.Retail && IsNamed(slug, characterName, region))
+        if (flavor == GameFlavor.Retail)
         {
-            return true;
+            var named = NamedBadge(slug, characterName, region);
+            if (named != AccountBadge.None)
+            {
+                return named;
+            }
         }
-        var users = await SupporterUsers();
+        var users = await GetBadgeUsers();
+        var supporters = users.Supporters;
         var rows = await db.Characters.AsNoTracking()
-            .Where(c => c.Active && c.Game == flavor && c.Region == region && c.RealmSlug == slug && (c.HiddenFromAlts || users.Contains(c.UserId)))
+            .Where(c => c.Active && c.Game == flavor && c.Region == region && c.RealmSlug == slug && (c.HiddenFromAlts || supporters.Contains(c.UserId)))
             .Select(c => new { c.UserId, c.Name, c.HiddenFromAlts })
             .ToListAsync();
         var own = rows.Where(c => string.Equals(c.Name, characterName, StringComparison.OrdinalIgnoreCase)).ToList();
         //the badge would show whose alt it is, which its owner chose to hide
         if (own.Any(c => c.HiddenFromAlts))
         {
-            return false;
+            return AccountBadge.None;
         }
-        if (own.Count > 0)
+        var listed = BadgeOf(own.Select(c => c.UserId).ToList(), users);
+        if (listed == AccountBadge.Developer || await IsDeveloper(server, characterName, region, flavor))
         {
-            return true;
+            return AccountBadge.Developer;
         }
-        if (await warcraft.IsSupporter(server, characterName, region, flavor))
+        if (listed == AccountBadge.Supporter || await warcraft.IsSupporter(server, characterName, region, flavor))
         {
-            return true;
+            return AccountBadge.Supporter;
         }
-        if (users.Count == 0)
+        if (supporters.Count == 0)
         {
-            return false;
+            return AccountBadge.None;
         }
         var ids = await warcraft.GetAltIds(server, characterName, region, flavor);
         if (ids.Count == 0)
         {
+            return AccountBadge.None;
+        }
+        var owners = await db.Characters.AsNoTracking()
+            .Where(c => supporters.Contains(c.UserId) && c.Active && c.Game == flavor && c.Region == region && ids.Contains(c.BlizzardId))
+            .Select(c => c.UserId)
+            .ToListAsync();
+        return BadgeOf(owners, users);
+    }
+
+    //a character whose alt list can't be read can still be a supporter's
+    private async Task<bool> IsDeveloper(string server, string characterName, string region, GameFlavor flavor)
+    {
+        try
+        {
+            return await warcraft.IsDeveloper(server, characterName, region, flavor);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Could not check whether {CharacterName} on {Server} is a developer's", characterName, server);
             return false;
         }
-        return await db.Characters.AsNoTracking()
-            .AnyAsync(c => users.Contains(c.UserId) && c.Active && c.Game == flavor && c.Region == region && ids.Contains(c.BlizzardId));
     }
 
     //the same for Forever, which has no realms: the account is told by the stored alt list, and its characters are
     //matched by Blizzard's id. Nothing waits for Blizzard; a character that was never filed has no badge until it is.
-    public async Task<bool> HasForeverBadge(string characterSlug, string region)
+    public async Task<AccountBadge> GetForeverBadge(string characterSlug, string region)
     {
-        var users = await SupporterUsers();
-        if (users.Count == 0)
+        var users = await GetBadgeUsers();
+        if (users.Supporters.Count == 0)
         {
-            return false;
+            return AccountBadge.None;
         }
         var found = await warcraft.GetForeverAlts(characterSlug, region, false);
         if (found == null)
         {
-            return false;
+            return AccountBadge.None;
         }
         var ids = found.Alts.Select(a => (long)a.Id).Append(found.Self.Id).ToList();
         var rows = await db.Characters.AsNoTracking()
             .Where(c => c.Active && c.Game == GameFlavor.Forever && c.Region == region && ids.Contains(c.BlizzardId))
             .Select(c => new BadgeRow(c.BlizzardId, c.UserId, c.HiddenFromAlts))
             .ToListAsync();
-        return ForeverBadge(found.Self.Id, rows, users);
+        if (ForeverBadge(found.Self.Id, rows, users.Developers))
+        {
+            return AccountBadge.Developer;
+        }
+        if (ForeverBadge(found.Self.Id, rows, users.Supporters))
+        {
+            return AccountBadge.Supporter;
+        }
+        return AccountBadge.None;
     }
 
     //a character listed by Battle.net on a player's account

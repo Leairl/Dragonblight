@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Skeleton } from "@radix-ui/themes";
 import { Link } from "react-router";
-import { ChevronLeftIcon, ChevronRightIcon, StarFilledIcon } from "@radix-ui/react-icons";
+import { ChevronLeftIcon, ChevronRightIcon } from "@radix-ui/react-icons";
 import { Dragonblight } from "../../clients/Dragonblight";
 import "./featured-stream.css";
 
@@ -141,33 +141,12 @@ const FeaturedStream: React.FC = () => {
         };
     }, []);
 
-    // the badge needs more room than the star to be recognizable
-    const getStarSize = (label: string): number => {
-        if (label === "Supporter") {
-            return 16;
-        }
-        return 11;
+    const isSupporter = (stream?: Dragonblight.Stream): boolean => {
+        return stream !== undefined && includesStream(supporters, stream);
     }
 
-    // supporter wins when a stream is both
-    const getStarLabel = (stream?: Dragonblight.Stream): string => {
-        if (!stream) {
-            return "";
-        }
-        if (includesStream(supporters, stream)) {
-            return "Supporter";
-        }
-        if (getLogin(stream) === getLogin(topStreams[0])) {
-            return "Top Streamer";
-        }
-        return "";
-    }
-
-    const getStarIcon = (label: string, size: number) => {
-        if (label === "Supporter") {
-            return <img className="stream-supporter-icon" src="/Badges/supporter.png" width={size} height={size} alt="" />;
-        }
-        return <StarFilledIcon width={size} height={size} aria-hidden />;
+    const getSupporterIcon = (size: number) => {
+        return <img className="stream-supporter-icon" src="/Badges/supporter.png" width={size} height={size} alt="" />;
     }
 
     const streamList = buildStreamList(topStreams, supporters, selected);
@@ -235,8 +214,6 @@ const FeaturedStream: React.FC = () => {
         </Link>;
     }
 
-    const selectedLabel = getStarLabel(selected);
-
     return (
         <section className="stream-section" aria-labelledby="stream-heading" aria-busy={loading}>
             <h2 id="stream-heading" className="sr-only">Featured Stream</h2>
@@ -245,9 +222,9 @@ const FeaturedStream: React.FC = () => {
                     <span className="stream-dot" aria-hidden="true"></span>
                     Live on Twitch
                 </a>
-                {selectedLabel && <span className="stream-badge">
-                    <span className="stream-badge-star">{getStarIcon(selectedLabel, 22)}</span>
-                    {selectedLabel}
+                {isSupporter(selected) && <span className="stream-badge">
+                    {getSupporterIcon(22)}
+                    Supporter
                 </span>}
             </div>
 
@@ -292,7 +269,6 @@ const FeaturedStream: React.FC = () => {
                         <li key={index}><Skeleton className="stream-button-skeleton" /></li>
                     ))}
                     {streamList.map((streamer) => {
-                        const starLabel = getStarLabel(streamer);
                         return (
                             <li key={getLogin(streamer)}>
                                 <button
@@ -302,9 +278,9 @@ const FeaturedStream: React.FC = () => {
                                     onClick={() => setSelected(streamer)}>
                                     <span className="stream-button-heading">
                                         <span className="stream-button-name" title={getName(streamer)}>{getName(streamer)}</span>
-                                        {starLabel && <span className="stream-button-star" title={starLabel}>
-                                            {getStarIcon(starLabel, getStarSize(starLabel))}
-                                            <span className="sr-only"> {starLabel}</span>
+                                        {isSupporter(streamer) && <span className="stream-button-supporter" title="Supporter">
+                                            {getSupporterIcon(16)}
+                                            <span className="sr-only"> Supporter</span>
                                         </span>}
                                     </span>
                                     <span className="stream-button-viewers">

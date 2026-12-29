@@ -24,8 +24,9 @@ import LoadingSpinner from "../../loading-spinner/loading-spinner";
 import { useItemLevelMode } from "../../../helpers/itemLevelMode";
 import { secondaryStatsAttr } from "../../../helpers/wowhead-item-stats";
 import Nameplate, { NameplateSkeleton } from "../nameplate";
+import DeveloperBadge from "../developer-badge";
 import SupporterBadge from "../supporter-badge";
-import { useIsSupporter } from "../use-is-supporter";
+import { useIsDeveloper, useIsSupporter } from "../use-account-badge";
 import { useProfileViews } from "../use-profile-views";
 import ClassStage from "../../class-stage/class-stage";
 import { plantModel } from "../../../helpers/plant-model";
@@ -393,18 +394,8 @@ const ProfileEquipment: FC<profileEquipmentProps> = (props) => {
       .then(setTiers)
       .catch(() => setTiers([]));
   }, [region, server, characterName]);
-  //every character on the site developer's account carries the developer badge
-  const [isDeveloper, setIsDeveloper] = useState<boolean>(false);
-  useEffect(() => {
-    setIsDeveloper(false);
-    if (region == null || server == null || characterName == null) {
-      return;
-    }
-    new Dragonblight.AltClient()
-      .isDeveloper(server.replace(" ", "-"), characterName, region)
-      .then((result) => setIsDeveloper(result == true))
-      .catch(() => setIsDeveloper(false));
-  }, [region, server, characterName]);
+  //every character on a developer's account carries the developer badge
+  const isDeveloper = useIsDeveloper(region, server?.replace(" ", "-"), characterName);
   //every character on a supporter's account carries the supporter badge
   const isSupporter = useIsSupporter(region, server?.replace(" ", "-"), characterName);
   //only Gladiator and Rank 1 have custom icons
@@ -638,7 +629,7 @@ const ProfileEquipment: FC<profileEquipmentProps> = (props) => {
             {customAchievements.map(getAchievementIcon)}
           </div>
         )}
-        {isDeveloper && getDeveloperBadge()}
+        {isDeveloper && <DeveloperBadge />}
         {isSupporter && <SupporterBadge />}
       </Nameplate>
     );
@@ -1021,27 +1012,6 @@ const ProfileEquipment: FC<profileEquipmentProps> = (props) => {
         }
       >
         <TitleList achievements={a.achievements} />
-      </TapPopover>
-    );
-  }
-
-  function getDeveloperBadge() {
-    return (
-      <TapPopover
-        side="top"
-        triggerClassName="cursor-default"
-        trigger={
-          <img
-            className="my-1"
-            src="/Badges/developer.png"
-            alt="Developer of Dragonblight"
-            height="34px"
-            width="34px"
-            style={{ maxHeight: "34px", maxWidth: "34px" }}
-          ></img>
-        }
-      >
-        Developer of Dragonblight
       </TapPopover>
     );
   }
