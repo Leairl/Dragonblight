@@ -121,20 +121,28 @@ function CutoffChange({ change }: { change?: number }) {
   return <span className="cutoff-change down">{change} (24h)</span>;
 }
 
-//MoP's list while it loads
+const arenaTitles = ["Grievous Gladiator", "Gladiator", "Duelist", "Rival", "Challenger"];
+const titleSkeletons = [
+  { name: "2v2", className: "", titles: arenaTitles },
+  { name: "3v3", className: "", titles: arenaTitles },
+  { name: "5v5", className: "", titles: arenaTitles },
+  { name: "RBG", className: "no-icons", titles: ["Hero of the Faction", "Duelist", "Rival", "Challenger"] },
+];
+
+//MoP's list while it loads. Its hidden words are as long as the real ones, so the rows get their real height
 function TitleListSkeleton() {
   return (
     <div className="cutoff-titles">
-      {["2v2", "3v3", "5v5", "Rated Battlegrounds"].map((name) => (
-        <section key={name}>
-          <h2><Skeleton>{name}</Skeleton></h2>
+      {titleSkeletons.map((section) => (
+        <section key={section.name} className={section.className}>
+          <h2><Skeleton>{section.name}</Skeleton></h2>
           <ul>
-            {[0, 1, 2, 3, 4].map((row) => (
-              <li key={row}>
+            {section.titles.map((title) => (
+              <li key={title}>
                 <span className="cutoff-row-icon" />
-                <span className="cutoff-tier-title"><Skeleton>Gladiator</Skeleton></span>
+                <span className="cutoff-tier-title"><Skeleton>{title}</Skeleton></span>
                 <span />
-                <span className="cutoff-value"><Skeleton>2400</Skeleton></span>
+                <span className="cutoff-value"><span className="cutoff-rating-glow"><Skeleton>2400</Skeleton></span></span>
                 <span className="cutoff-ranks"><Skeleton>1 - 200</Skeleton></span>
               </li>
             ))}
@@ -151,12 +159,10 @@ function BracketsSkeleton() {
     <div className="cutoff-brackets">
       {[0, 1].map((card) => (
         <section key={card} className="cutoff-bracket single">
-          <Skeleton width="50px" height="50px" />
-          <div>
-            <div className="cutoff-bracket-head"><Skeleton>Rated Battlegrounds</Skeleton></div>
-            <div className="cutoff-tier-title"><Skeleton>Venomous Gladiator</Skeleton></div>
-          </div>
-          <div className="cutoff-value"><Skeleton>2400</Skeleton></div>
+          <Skeleton className="cutoff-icon" />
+          <div><Skeleton width="200px" height="24px" maxWidth="100%" /></div>
+          {/* blank, so the card keeps its height on a phone */}
+          <div className="cutoff-value">&nbsp;</div>
         </section>
       ))}
     </div>
@@ -166,10 +172,10 @@ function BracketsSkeleton() {
 function SpecsSkeleton() {
   return (
     <>
-      {Array.from({ length: 12 }, (_, row) => (
+      {Array.from({ length: 40 }, (_, row) => (
         <tr key={row}>
           <td className="cutoff-spec"><Skeleton>Restoration Druid</Skeleton></td>
-          <td><Skeleton>2400</Skeleton></td>
+          <td><span className="cutoff-rating-glow"><Skeleton>2400</Skeleton></span></td>
           <td><Skeleton>1 - 12</Skeleton></td>
         </tr>
       ))}
@@ -425,13 +431,14 @@ const CutoffsPage: FC = () => {
     return (
       <section className="cutoff-specs">
         <header className="cutoff-specs-head">
-          {loading && <Skeleton width="42px" height="42px" />}
+          {loading && <Skeleton width="200px" height="24px" />}
           {!loading && <TitleIcon src={titleIcon(ladder.toUpperCase(), season, title ?? "")} />}
-          <div>
-            <h2>{name}</h2>
-            {loading && <Skeleton width="150px" height="20px" />}
-            {!loading && <div className={TitleColors(title ?? "")}>{title}</div>}
-          </div>
+          {!loading && (
+            <div>
+              <h2>{name}</h2>
+              <div className={TitleColors(title ?? "")}>{title}</div>
+            </div>
+          )}
         </header>
         <table className="cutoff-spec-table">
           <thead>
@@ -490,7 +497,7 @@ const CutoffsPage: FC = () => {
 
       {hasSoloLadders && (loading || soloSorted.length > 0) && (
         <>
-          <ClassFilter region={region} onChange={(classes, specs) => {
+          <ClassFilter region={region} loading={loading} onChange={(classes, specs) => {
             setSelectedClasses(classes);
             setSelectedSpecs(specs);
           }} />

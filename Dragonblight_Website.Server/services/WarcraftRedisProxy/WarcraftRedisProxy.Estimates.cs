@@ -422,8 +422,12 @@ partial class WarcraftRedisProxy
         }
     }
 
-    //every saved estimate for the region, without the inside lists the page doesn't need
+    //every saved estimate for the region, without the inside lists the page doesn't need. Reading them all is slow and
+    //they only change with a sync, so the answer is kept for a minute
     public async Task<List<EstimatedCutoff>> GetEstimatedCutoffs(string region, GameFlavor flavor)
+        => await KeptInMemory(flavor.KeyPrefix() + "EstimatedCutoffs-" + region, TimeSpan.FromMinutes(1), () => ReadEstimatedCutoffs(region, flavor));
+
+    private async Task<List<EstimatedCutoff>> ReadEstimatedCutoffs(string region, GameFlavor flavor)
     {
         var rewards = await GetPvPRewards(region, flavor);
         var estimates = new List<EstimatedCutoff>();

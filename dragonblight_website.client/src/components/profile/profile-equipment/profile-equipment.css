@@ -46,7 +46,6 @@
 
 .paperdoll-card {
   display: flex;
-  padding: 1 !important;
   flex-direction: column;
   position: relative;
   background-color: #292c31;
@@ -57,7 +56,6 @@
 }
 .header-card {
   display: flex;
-  padding: 1 !important;
   flex-direction: column;
   position: relative;
   background-color: #292c31;

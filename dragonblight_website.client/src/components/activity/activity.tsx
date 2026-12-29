@@ -334,7 +334,7 @@ function Activity() {
             </Table.Header>
 
             <Table.Body>
-              {loading && <LadderSkeletonRows />}
+              {loading && <LadderSkeletonRows desktopColumns={4} />}
               {/* map acts as a for loop to find character data in ladder */}
               {ladderData?.map((characterEntry, i) => {
                 return (

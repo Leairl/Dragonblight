@@ -25,14 +25,14 @@ public static partial class SecurityHeaders
             "object-src 'none'",
             "form-action 'self'",
             NoFraming,
-            //jQuery, and Wowhead's tooltips and model viewer
-            "script-src 'self'" + string.Concat(hashes) + " 'wasm-unsafe-eval' https://code.jquery.com https://wow.zamimg.com https://nether.wowhead.com",
+            //jQuery, Wowhead's tooltips and model viewer, and the visitor statistics Cloudflare adds to every page
+            "script-src 'self'" + string.Concat(hashes) + " 'wasm-unsafe-eval' https://code.jquery.com https://wow.zamimg.com https://nether.wowhead.com https://static.cloudflareinsights.com",
             "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://wow.zamimg.com",
             "font-src 'self' data: https://fonts.gstatic.com https://wow.zamimg.com",
             //blue posts show pictures from any host
             "img-src 'self' data: blob: https:",
             "media-src 'self' blob: https://wow.zamimg.com",
-            "connect-src 'self' blob: https://nether.wowhead.com https://wow.zamimg.com",
+            "connect-src 'self' blob: https://nether.wowhead.com https://wow.zamimg.com https://cloudflareinsights.com",
             "worker-src 'self' blob:",
             "frame-src https://player.twitch.tv");
     }
