@@ -1,0 +1,339 @@
+SimulationCraft: apply the game's PvP coefficients when pvp=1
+
+This is a modification of SimulationCraft (https://github.com/simulationcraft/simc),
+commit 2415d1e36115f35723552e0a72ada0032048c37f, and is under the same licence as
+SimulationCraft itself: the GNU General Public License, version 3.
+
+Upstream, pvp=1 only lowers critical damage and applies PvP item levels. With this patch:
+- The points of every spell effect a player uses (damage, auras, talents, set bonuses,
+  item effects) are multiplied by the effect's PvP coefficient, once, when the spell is
+  cloned into the player's spell data.
+- Damage effects without an amount of their own (filled in by a trinket, for example)
+  apply their coefficient to the damage of the action.
+- The PvP-only modifiers of the specialization passives (auras 646-649) count, except
+  the ones for absorbs.
+pvp=1 must come before the first player. Nothing changes with pvp=0.
+
+diff --git a/engine/action/action.cpp b/engine/action/action.cpp
+index 399ecd9..b62eb34 100644
+--- a/engine/action/action.cpp
++++ b/engine/action/action.cpp
+@@ -441,6 +441,8 @@ action_t::action_t( action_e ty, util::string_view token, player_t* p, const spe
+     base_td(),
+     base_dd_multiplier( 1.0 ),
+     base_td_multiplier( 1.0 ),
++    pvp_dd_multiplier( 1.0 ),
++    pvp_td_multiplier( 1.0 ),
+     base_multiplier( 1.0 ),
+     base_hit(),
+     base_crit(),
+@@ -818,6 +820,11 @@ void action_t::parse_effect_direct_mods( const spelleffect_data_t& spelleffect_d
+   attack_power_mod.direct = spelleffect_data.ap_coeff();
+   amount_delta            = spelleffect_data.m_delta();
+ 
++  // PvP: a coefficient that had no amount to scale in the spell data applies to whatever amount the action is given
++  pvp_dd_multiplier = 1.0;
++  if ( sim->pvp_mode && !spelleffect_data.has_amount() )
++    pvp_dd_multiplier = spelleffect_data.pvp_coeff();
++
+   if ( !item_scaling )
+   {
+     if ( !spelleffect_data.sp_coeff() && !spelleffect_data.ap_coeff() )
+@@ -840,6 +847,11 @@ void action_t::parse_effect_periodic_mods( const spelleffect_data_t& spelleffect
+   spell_power_mod.tick = spelleffect_data.sp_coeff();
+   attack_power_mod.tick = spelleffect_data.ap_coeff();
+ 
++  // PvP: see parse_effect_direct_mods()
++  pvp_td_multiplier = 1.0;
++  if ( sim->pvp_mode && !spelleffect_data.has_amount() )
++    pvp_td_multiplier = spelleffect_data.pvp_coeff();
++
+   if ( !item_scaling )
+   {
+     if ( !spelleffect_data.sp_coeff() && !spelleffect_data.ap_coeff() )
+@@ -1463,6 +1475,7 @@ double action_t::calculate_tick_amount( action_state_t* state, double dot_multip
+   amount += state->composite_attack_power() * attack_tick_power_coefficient( state );
+   amount *= state->composite_ta_multiplier();
+   amount *= state->composite_rolling_ta_multiplier();
++  amount *= pvp_td_multiplier;
+ 
+   double init_tick_amount = amount;
+ 
+@@ -1537,6 +1550,7 @@ double action_t::calculate_direct_amount( action_state_t* state ) const
+     amount += bonus_da( state );
+ 
+   amount *= state->composite_da_multiplier();
++  amount *= pvp_dd_multiplier;
+ 
+   // damage variation in WoD is based on the delta field in the spell data, applied to entire amount
+   double delta_mod = amount_delta_modifier( state );
+diff --git a/engine/action/action.hpp b/engine/action/action.hpp
+index 19f1e8d..4b28cc6 100644
+--- a/engine/action/action.hpp
++++ b/engine/action/action.hpp
+@@ -387,6 +387,10 @@ public:
+   /// base tick damage multiplier
+   double base_td_multiplier;
+ 
++  /// PvP coefficients of damage effects whose amount does not come from the effect itself, 1.0 outside of PvP
++  double pvp_dd_multiplier;
++  double pvp_td_multiplier;
++
+   /// base damage multiplier (direct and tick damage)
+   double base_multiplier;
+ 
+diff --git a/engine/dbc/dbc.hpp b/engine/dbc/dbc.hpp
+index a36171b..fc1e1b8 100644
+--- a/engine/dbc/dbc.hpp
++++ b/engine/dbc/dbc.hpp
+@@ -127,6 +127,9 @@ struct custom_dbc_data_t
+   // Effectively a copy-assignement operator
+   void copy_from( const custom_dbc_data_t& other );
+ 
++  // PvP: multiply the values of every effect cloned from here on by the effect's PvP coefficient
++  bool pvp_scaling = false;
++
+ private:
+   spell_data_t* create_clone( const spell_data_t* s );
+ 
+@@ -582,6 +585,9 @@ public:
+   // Clone a single spell
+   const spell_data_t* clone_spell( const spell_data_t*, bool ptr );
+ 
++  // PvP: scale all spells that are cloned into this database by their PvP coefficients
++  void enable_pvp_scaling();
++
+   const spell_data_t* find_spell( unsigned, bool ptr = false ) const;
+   const spelleffect_data_t* find_effect( unsigned, bool ptr = false ) const;
+   const spellpower_data_t* find_power( unsigned, bool ptr = false ) const;
+@@ -639,9 +645,11 @@ const spell_data_t* find_spell( const T* obj, U data )
+   // always clone matching class spell family or label
+   if constexpr ( std::is_base_of_v<T, player_t> )
+   {
+-    if ( !obj->disable_class_spell_auto_cloning &&
+-         ( as<int>( return_spell->class_family() ) == dbc::get_class_spell_family( obj->type ) ||
+-           return_spell->affected_by_label( dbc::get_class_spell_label( obj->type ) ) ) )
++    // PvP: clone everything, as the clones carry the PvP coefficients
++    if ( obj->sim->pvp_mode ||
++         ( !obj->disable_class_spell_auto_cloning &&
++           ( as<int>( return_spell->class_family() ) == dbc::get_class_spell_family( obj->type ) ||
++             return_spell->affected_by_label( dbc::get_class_spell_label( obj->type ) ) ) ) )
+     {
+       return_spell = T::clone_dbc_override_spell( obj->get_owner_or_self(), return_spell );
+     }
+diff --git a/engine/dbc/sc_data.cpp b/engine/dbc/sc_data.cpp
+index eb3b25c..532469d 100644
+--- a/engine/dbc/sc_data.cpp
++++ b/engine/dbc/sc_data.cpp
+@@ -704,6 +704,19 @@ spell_data_t* custom_dbc_data_t::create_clone( const spell_data_t* source )
+     e_clone = e_source;
+     add_effect( &e_clone );
+ 
++    // PvP: the game multiplies the points of an effect by its PvP coefficient. Everything reads the player's clones, so
++    // doing it here, once per clone, covers damage, auras, talents, set bonuses and item effects alike.
++    if ( pvp_scaling && e_clone._pvp_coeff != 1.0 )
++    {
++      e_clone._base_value *= e_clone._pvp_coeff;
++      e_clone._real_ppl *= e_clone._pvp_coeff;
++      e_clone._pp_combo_points *= e_clone._pvp_coeff;
++      e_clone._sp_coeff *= e_clone._pvp_coeff;
++      e_clone._ap_coeff *= e_clone._pvp_coeff;
++      e_clone._m_coeff *= e_clone._pvp_coeff;
++      e_clone._m_unk *= e_clone._pvp_coeff;
++    }
++
+     // Link cloned spell to cloned effect
+     e_clone._spell = clone;
+ 
+@@ -934,6 +947,9 @@ std::unique_ptr<dbc_override_t> dbc_override_t::clone() const
+   clone_->override_entries_ = override_entries_;
+   clone_->override_db_[ 0 ].copy_from( override_db_[ 0 ] );
+   clone_->override_db_[ 1 ].copy_from( override_db_[ 1 ] );
++  // PvP: only after the copy, the spells above are already scaled
++  for ( size_t i = 0; i < override_db_.size(); i++ )
++    clone_->override_db_[ i ].pvp_scaling = override_db_[ i ].pvp_scaling;
+   return clone_;
+ }
+ 
+@@ -970,3 +986,9 @@ const spell_data_t* dbc_override_t::clone_spell( const spell_data_t* spell, bool
+ {
+   return override_db_[ ptr ].clone_spell( spell );
+ }
++
++void dbc_override_t::enable_pvp_scaling()
++{
++  for ( auto& db : override_db_ )
++    db.pvp_scaling = true;
++}
+diff --git a/engine/dbc/spell_data.hpp b/engine/dbc/spell_data.hpp
+index d82fb73..64f69af 100644
+--- a/engine/dbc/spell_data.hpp
++++ b/engine/dbc/spell_data.hpp
+@@ -295,6 +295,11 @@ struct spelleffect_data_t
+   double pvp_coeff() const
+   { return _pvp_coeff; }
+ 
++  // PvP: true if the effect holds an amount of its own that can be scaled by the PvP coefficient in the data. Damage and
++  // heal effects without one get their amount from elsewhere (e.g. the value of a trinket driver).
++  bool has_amount() const
++  { return _base_value != 0 || _sp_coeff != 0 || _ap_coeff != 0 || _m_coeff != 0; }
++
+   timespan_t period() const
+   { return timespan_t::from_millis( _amplitude ); }
+ 
+diff --git a/engine/player/player.cpp b/engine/player/player.cpp
+index 6a60692..4fe31d1 100644
+--- a/engine/player/player.cpp
++++ b/engine/player/player.cpp
+@@ -1156,6 +1156,9 @@ player_t::player_t( sim_t* s, player_e t, util::string_view n, race_e r )
+     azerite_essence = azerite::create_essence_state( this );
+     dbc_override_ = std::make_unique<dbc_override_t>( dbc_override );
+     dbc_override = dbc_override_.get();
++
++    if ( sim->pvp_mode )
++      dbc_override_->enable_pvp_scaling();
+   }
+ 
+   // Set the gear object to a special default value, so we can support gear_x=0 properly.
+@@ -3343,6 +3346,9 @@ void player_t::init_talents()
+             name(), trait->name, spell->id(), trait->id_trait_node_entry, rank, effect_id,
+             effect_point.effect_index + 1U,
+             spell->effectN( effect_point.effect_index + 1U ).base_value(), value );
++          // PvP: the rank value replaces the scaled one, so it needs the coefficient as well
++          if ( sim->pvp_mode )
++            value *= as<float>( spell->effectN( eff_idx ).pvp_coeff() );
+           dbc_override_->register_effect( *dbc, effect_id, "base_value", value );
+           break;
+         case TRAIT_OP_MUL:
+@@ -15308,6 +15314,39 @@ std::string_view get_field_from_type( int type )
+   return {};
+ }
+ 
++// PvP: auras 646-649 are the counterparts of 107, 108, 219 and 218 that only count in PvP combat
++effect_subtype_t get_pvp_modifier_type( effect_subtype_t sub_type )
++{
++  switch ( sub_type )
++  {
++    case A_MOD_FLAT_PVP_MULTIPLIER:  // 646
++      return A_ADD_FLAT_MODIFIER;
++    case A_MOD_PCT_PVP_MULTIPLIER:  // 647
++      return A_ADD_PCT_MODIFIER;
++    case A_MOD_FLAT_LABEL_PVP_MULTIPLIER:  // 648
++      return A_ADD_FLAT_LABEL_MODIFIER;
++    case A_MOD_PCT_LABEL_PVP_MULTIPLIER:  // 649
++      return A_ADD_PCT_LABEL_MODIFIER;
++    default:
++      return sub_type;
++  }
++}
++
++int get_pvp_property_type( int type )
++{
++  switch ( type )
++  {
++    case P_PVP_DIRECT:   return P_GENERIC;
++    case P_PVP_PERIODIC: return P_TICK_DAMAGE;
++    case P_PVP_EFFECT_1: return P_EFFECT_1;
++    case P_PVP_EFFECT_2: return P_EFFECT_2;
++    case P_PVP_EFFECT_3: return P_EFFECT_3;
++    case P_PVP_EFFECT_4: return P_EFFECT_4;
++    case P_PVP_EFFECT_5: return P_EFFECT_5;
++    default:             return -1;  // absorbs, not implemented
++  }
++}
++
+ int get_type_from_field( std::string_view field )
+ {
+   for ( auto [ t, f ] : field_type_map )
+@@ -15394,7 +15433,11 @@ std::vector<const spell_data_t*> player_t::spells_affected_by_passive( const spe
+ {
+   std::vector<const spell_data_t*> affected_spells;
+ 
+-  switch ( eff.subtype() )
++  auto sub_type = eff.subtype();
++  if ( sim->pvp_mode )
++    sub_type = get_pvp_modifier_type( sub_type );
++
++  switch ( sub_type )
+   {
+     case A_ADD_FLAT_MODIFIER:  // 107
+     case A_ADD_PCT_MODIFIER:  // 108
+@@ -15487,6 +15530,8 @@ bool player_t::register_passive_effect( const spelleffect_data_t& modifying_eff,
+ {
+   auto modifying_spell = modifying_eff.spell();
+   auto sub_type = modifying_eff.subtype();
++  if ( sim->pvp_mode )
++    sub_type = get_pvp_modifier_type( sub_type );
+   auto success = false;
+   auto property = false;
+ 
+@@ -15870,6 +15915,8 @@ bool player_t::register_passive_effect( const spelleffect_data_t& modifying_eff,
+     else if ( property )
+     {
+       field_type = modifying_eff.property_type();
++      if ( sub_type != modifying_eff.subtype() )
++        field_type = get_pvp_property_type( modifying_eff.misc_value1() );
+ 
+       switch ( field_type )
+       {
+@@ -16198,9 +16245,14 @@ bool player_t::register_passive_effect( const spelleffect_data_t& modifying_eff,
+           register_passive_effect( *eff, true );
+         }
+ 
++        // PvP: ( base + flat ) * coefficient, the base value is already scaled
++        auto flat_eff = flat_val;
++        if ( sim->pvp_mode )
++          flat_eff *= eff->pvp_coeff();
++
+         auto data_val = eff->average( this );
+         auto [ prev, now ] =
+-          add_passive_effect_modifier( passive_effect_modifiers_, id, field_type, data_val, flat_val, pct_val );
++          add_passive_effect_modifier( passive_effect_modifiers_, id, field_type, data_val, flat_eff, pct_val );
+ 
+         do_debug(
+           fmt::format( "eff#{} by {:.7g}{} (orig={:.7g} prev={:.7g}[{:.7g}/{:.7g}%] now={:.7g}[{:.7g}/{:.7g}%])",
+@@ -16532,6 +16584,10 @@ void player_t::register_passive_effect_override( const spelleffect_data_t& effec
+ 
+ const spell_data_t* player_t::clone_dbc_override_spell( const player_t* p, const spell_data_t* s )
+ {
++  // Enemies have no override database
++  if ( !p->dbc_override_ )
++    return s;
++
+   return p->dbc_override_->clone_spell( s, p->dbc->ptr );
+ }
+ 
+diff --git a/engine/sim/sim.cpp b/engine/sim/sim.cpp
+index dfef983..90733b3 100644
+--- a/engine/sim/sim.cpp
++++ b/engine/sim/sim.cpp
+@@ -659,6 +659,20 @@ bool parse_fight_style( sim_t*             sim,
+   return true;
+ }
+ 
++// parse_pvp ================================================================
++
++bool parse_pvp( sim_t* sim, util::string_view /* name */, util::string_view value )
++{
++  bool pvp = util::to_int( value ) != 0;
++
++  // The PvP coefficients are applied while a player's spell data is set up
++  if ( pvp != sim->pvp_mode && !sim->actor_list.empty() )
++    throw std::invalid_argument( "Option must come before the first player." );
++
++  sim->pvp_mode = pvp;
++  return true;
++}
++
+ // parse_override_spell_data ================================================
+ 
+ bool parse_override_spell_data( sim_t*             sim,
+@@ -3919,7 +3933,7 @@ void sim_t::create_options()
+   add_option( opt_string( "disable_4_set", disable_4_set ) );
+   add_option( opt_string( "enable_2_set", enable_2_set ) );
+   add_option( opt_string( "enable_4_set", enable_4_set ) );
+-  add_option( opt_bool( "pvp", pvp_mode ) );
++  add_option( opt_func( "pvp", parse_pvp ) );
+   add_option( opt_bool( "auto_attacks_always_land", auto_attacks_always_land ) );
+   add_option( opt_bool( "log_spell_id", log_spell_id ) );
+   add_option( opt_int( "desired_targets", desired_targets ) );

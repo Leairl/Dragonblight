@@ -10,8 +10,8 @@ import ScoreTabs, { ScoreTab } from "./score-tabs";
 import SpecPicker from "./spec-picker";
 import { baseWeight, CompositionScore, scoreComposition, ScoreRow, SpecProfile, specsForFlavor, specSummary } from "../../helpers/composition-score";
 import "./composition-score.css";
+import { refreshWowheadLinks } from "../../helpers/wowhead-links";
 
-declare const $WowheadPower: { refreshLinks: () => void };
 
 const healerSlot = 2;
 //The URL keeps each slot's pick, like ?dps1=Death+Knight:Unholy, so a refresh or a shared link shows the same team
@@ -107,7 +107,7 @@ const ScoreResults: React.FC<{
 
   //Wowhead's script only finds the buff links when told to, so it runs after every render
   useEffect(() => {
-    $WowheadPower.refreshLinks();
+    refreshWowheadLinks();
   });
 
   function bulletItems(rows: ScoreRow[]) {

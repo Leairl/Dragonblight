@@ -7,7 +7,6 @@ import { useNavigate, useParams, useSearchParams } from "react-router";
 import { ClassColor } from '../../helpers/classColorHelper';
 import { RegionToggle } from "../ladder-controls/ladder-controls";
 import { specIcon } from "../../helpers/classIconHelper";
-import { specRole } from "../../helpers/spec-role";
 import { brackets, getFlavor } from "../../helpers/game-flavor";
 import { bracketLabels, bracketSlug } from "../../helpers/solo-bracket-specs";
 import CompositionsCard from "./compositions-card";
@@ -161,7 +160,6 @@ const ClassAnalytics: React.FC = () => {
         key: specFullName,
         className: s.className,
         name: <><img src={specIcon(s.className, s.specName)} alt="" /><span title={specFullName}>{specFullName}</span></>,
-        role: specRole(s.className, s.specName, isClassic),
         count: s.count,
         rank: index + 1,
         barColor: ClassColor.get(s.className),
@@ -306,7 +304,6 @@ const ClassAnalytics: React.FC = () => {
               rows={specRows}
               total={totalPlayers}
               max={sortedSpecs[0]?.count ?? 1}
-              showRoles
               loading={loading}
               skeletonRows={skeletonSpecs}
               emptyText="No players"

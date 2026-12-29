@@ -32,6 +32,34 @@ partial class WarcraftRedisProxy
         }, TimeSpan.FromHours(12));
     }
 
+    //A guild member's spec straight from Blizzard, and none of the rest is cached: a whole guild's profiles would fill
+    //Redis for one word each. 0 and "" when Blizzard has no such profile, null when it couldn't answer.
+    public async Task<(int CharacterId, string SpecName)?> AskCharacterSpec(string server, string characterName, string region, GameFlavor flavor)
+    {
+        var ns = GetProfileRegion(region, flavor);
+        if (flavor == GameFlavor.Retail)
+        {
+            var profile = await warcraftClient.GetCharacterProfileSummaryAsync(server, characterName, ns, GetRegion(region), GetLocale(region));
+            return SpecAnswer(profile, p => (p.Id, p.ActiveSpec?.Name ?? ""));
+        }
+        //a classic profile doesn't have the spec
+        var talents = await warcraftClient.GetCharacterSpecializationsSummaryAsync(server, characterName, ns, GetRegion(region), GetLocale(region));
+        return SpecAnswer(talents, t => (t.Character?.Id ?? 0, t.ActiveSpecialization?.Name ?? ""));
+    }
+
+    private static (int CharacterId, string SpecName)? SpecAnswer<T>(RequestResult<T>? response, Func<T, (int, string)> read)
+    {
+        if (response?.Error?.Code == 404)
+        {
+            return (0, "");
+        }
+        if (response == null || !response.Success || response.Value == null)
+        {
+            return null;
+        }
+        return read(response.Value);
+    }
+
     //class and race names by id, from the flavor's game data
     public async Task<ForeverNameLists?> GetNameLists(string region, GameFlavor flavor)
     {

@@ -53,7 +53,7 @@ function threeAcross(cardWidth: number, oneColumn: boolean): boolean {
   return !oneColumn && cardWidth >= threeAcrossWidth;
 }
 
-// what the shared tab loader shows when the request fails; the tab only opens once the profile has loaded
+// what the shared tab loader shows when the request fails
 const talentsMessages = {
   missing: "Couldn't load this character's talents. Try again in a minute.",
   failed: "Couldn't load this character's talents. Try again in a minute.",
@@ -297,7 +297,8 @@ function ForeverTalents(props: { region: string; characterSlug: string; classNam
   }, []);
 
   let page: Dragonblight.ForeverTalentsPage | undefined = undefined;
-  if (talents.status === "loaded") {
+  // the class names the trees' icons, and can arrive after the trees
+  if (talents.status === "loaded" && props.className !== "") {
     page = talents.data;
   }
   const failed = talents.status === "error";

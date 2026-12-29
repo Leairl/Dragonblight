@@ -1,6 +1,6 @@
 import { CSSProperties, FC } from "react";
 import "./class-stage.css";
-import { classPlatform } from "../../helpers/class-platforms";
+import { classPlatform, stageRenderClass } from "../../helpers/class-platforms";
 import { ClassColor } from "../../helpers/classColorHelper";
 
 interface ClassStageProps {
@@ -12,11 +12,6 @@ interface ClassStageProps {
 /** The class's platform, set in the artwork's snow, with the character standing on it behind the gear. The card needs `stage-card`. */
 const ClassStage: FC<ClassStageProps> = ({ className, raceName, render }) => {
   const platform = classPlatform(className);
-  //Tauren have the largest models, which run off the card at the size other races are drawn
-  let renderClass = "stage-render";
-  if (raceName === "Tauren" || raceName === "Highmountain Tauren") {
-    renderClass = "stage-render stage-render-tauren";
-  }
   return (
     <div className="class-stage" aria-hidden="true">
       {platform && (
@@ -40,7 +35,7 @@ const ClassStage: FC<ClassStageProps> = ({ className, raceName, render }) => {
       )}
       {render && (
         <div className="stage-figure">
-          <div className={renderClass}>
+          <div className={stageRenderClass(raceName)}>
             <img src={render} alt="" />
           </div>
         </div>

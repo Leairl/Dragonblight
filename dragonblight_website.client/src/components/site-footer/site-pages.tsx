@@ -1,10 +1,8 @@
-import React, { useEffect, useState } from "react";
+import React from "react";
 import { Card } from "@radix-ui/themes";
 import { Link } from "react-router";
-import { Dragonblight } from "../../clients/Dragonblight";
+import { discordUrl } from "../../helpers/site-links";
 
-const discordUrl = "https://discord.gg/3P9em5bKQb";
-const patreonUrl = "https://www.patreon.com/cw/dragonblight/membership";
 const lastUpdated = "November 8, 2026";
 
 //updated overrides the shared date, for a page that changed on its own
@@ -14,7 +12,7 @@ const SitePage: React.FC<{ title: string; showUpdated?: boolean; updated?: strin
     updated = props.updated;
   }
   return (
-    <Card className="w-full max-w-[800px] [--card-background-color:#292c31]">
+    <Card className="w-full max-w-[800px] mx-auto [--card-background-color:#292c31]">
       <div className="p-2 text-sm leading-6 text-gray-200 sm:p-4">
         <h1 className="text-2xl font-bold text-white">{props.title}</h1>
         {props.showUpdated && <p className="mt-1 text-xs text-gray-400">Last updated {updated}</p>}
@@ -211,7 +209,7 @@ export function TermsPage() {
 
 export function CookiePage() {
   return (
-    <SitePage title="Cookie Policy" showUpdated>
+    <SitePage title="Cookie Policy" showUpdated updated="December 29, 2026">
       <p className="mt-4">
         This page explains what Dragonblight saves in your web browser when you visit, why, and how you can remove it. It
         also covers what the site's advertising and visitor statistics partners, and other services on the site, may save.
@@ -231,12 +229,12 @@ export function CookiePage() {
 
       <Section title="The short version">
         <BulletList>
-          <li>Dragonblight itself saves only three small notes, and all of them are about how pages look or load.</li>
+          <li>Dragonblight itself saves only a few small notes: how pages look or load, and one that keeps profile views from being counted twice.</li>
           <li>
             The site shows ads and counts how it's used. The companies that provide the ads and the visit statistics save
             their own cookies, including some that help choose ads based on your interests.
           </li>
-          <li>The site has no accounts or logins, so none of these cookies hold your name or email address.</li>
+          <li>If you sign in with Battle.net, a cookie keeps you signed in. No cookie from Dragonblight holds your name or email address in readable form.</li>
           <li>The live Twitch stream on the home page comes from Twitch, which also saves its own cookies.</li>
         </BulletList>
       </Section>
@@ -250,6 +248,24 @@ export function CookiePage() {
               <li><strong>What it remembers:</strong> whether you turned on the 3D character model on profile pages. It only holds "true" or "false".</li>
               <li><strong>Why:</strong> so the switch stays where you left it when you open another profile or refresh the page.</li>
               <li><strong>How long it lasts:</strong> until you close your browser.</li>
+            </BulletList>
+          </div>
+          <div>
+            <p className="font-semibold text-white">Signing in</p>
+            <BulletList>
+              <li><strong>Saved as:</strong> a cookie named "dragonblight_lfg", only if you sign in with Battle.net.</li>
+              <li><strong>What it remembers:</strong> that you're signed in, in encrypted form.</li>
+              <li><strong>Why:</strong> so you don't have to sign in again on every page.</li>
+              <li><strong>How long it lasts:</strong> until you sign out, or 30 days after your last visit.</li>
+            </BulletList>
+          </div>
+          <div>
+            <p className="font-semibold text-white">Profile views</p>
+            <BulletList>
+              <li><strong>Saved as:</strong> a cookie named "dragonblight_visitor".</li>
+              <li><strong>What it remembers:</strong> a random code. It holds nothing about you or the profiles you open.</li>
+              <li><strong>Why:</strong> so opening the same profile again doesn't add to its view count.</li>
+              <li><strong>How long it lasts:</strong> 24 hours.</li>
             </BulletList>
           </div>
           <div>
@@ -279,7 +295,7 @@ export function CookiePage() {
 
       <Section title="What Dragonblight doesn't save">
         <BulletList>
-          <li>No login or account details, because the site doesn't have accounts.</li>
+          <li>No password. Signing in happens on Battle.net, which never gives it to us.</li>
           <li>No list of the characters you've searched for, kept by Dragonblight itself.</li>
           <li>
             Your choice of Retail or MoP, region and bracket is part of the page's web address, not a saved note. The same
@@ -466,7 +482,8 @@ export function PrivacyPage() {
         <BulletList>
           <li>
             <strong>Patreon:</strong> your Patreon account's ID number, whether your pledge to Dragonblight is active, when
-            it was last checked and when the next payment is due. It's used to show the supporter badge on your characters.
+            it was last checked and when the next payment is due. It's used to show the supporter badge on your characters
+            and to open the month of activity for you.
             The site also keeps an encrypted access token from Patreon, which it uses to check again whether your pledge is
             still active.
           </li>
@@ -493,6 +510,11 @@ export function PrivacyPage() {
             address (IP address) and basic details about your browser when pages load. This is needed to send the page back to
             you. The server also writes a running log of what it's doing, which can include the pages requested. It's used to
             keep the site working and fix problems, not to build a picture of visitors.
+          </li>
+          <li>
+            <strong>Profile views:</strong> each profile shows how often it's been opened. To count a visitor once a day, the
+            server keeps a scrambled code made from your IP address and one made from a random cookie for 24 hours. The
+            address itself isn't saved with the count.
           </li>
           <li>
             <strong>Visit statistics:</strong> the site counts how it's used, such as how many people visit, which pages they
@@ -589,56 +611,6 @@ export function PrivacyPage() {
       <Section title="Changes to this policy">
         <p>If the site starts handling information in a new way, this page will be updated. The date at the top shows the latest version.</p>
       </Section>
-    </SitePage>
-  );
-}
-
-export function SupportPage() {
-  const [patreonAvailable, setPatreonAvailable] = useState(false);
-  useEffect(() => {
-    let ignore = false;
-    new Dragonblight.SupporterClient().me()
-      .then((status) => {
-        if (!ignore) {
-          setPatreonAvailable(status?.patreonAvailable === true);
-        }
-      })
-      .catch(() => undefined);
-    return () => {
-      ignore = true;
-    };
-  }, []);
-
-  return (
-    <SitePage title="Support Me">
-      <p className="mt-4">
-        Dragonblight is free to use. Ads and supporters help pay for the servers that keep the rankings, profiles and stats
-        up to date. If you find the site useful, here's how you can help.
-      </p>
-      <Section title="Become a supporter on Patreon">
-        <p>
-          A monthly pledge on Patreon is the most direct way to keep Dragonblight running and growing. Every bit helps, and
-          it means a lot.
-        </p>
-        <a
-          className="mt-3 inline-block rounded-sm bg-[#4fc6ff]/70 px-6 py-2 font-display font-bold text-white hover:bg-[#4fc6ff]"
-          href={patreonUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          Support Dragonblight on Patreon
-        </a>
-        {patreonAvailable && <p className="mt-3"><PageLink to="/account">Link your Patreon</PageLink></p>}
-      </Section>
-      <Section title="Other ways to help">
-        <BulletList>
-          <li>Share the site with your team, guild or friends.</li>
-          <li>Report bugs and wrong data so they can be fixed.</li>
-          <li>Suggest features you'd like to see.</li>
-        </BulletList>
-        <p className="mt-2">All of that happens on Discord: <DiscordLink>join the Dragonblight Discord</DiscordLink>.</p>
-      </Section>
-      <p className="mt-4">Thank you for using the site!</p>
     </SitePage>
   );
 }

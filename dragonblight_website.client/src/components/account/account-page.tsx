@@ -1,15 +1,18 @@
-import { FormEvent, ReactNode, useCallback, useEffect, useState } from "react";
+import { FormEvent, ReactNode, RefObject, useCallback, useEffect, useId, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { Badge, Button, Callout, Dialog, Flex, Switch, Text, TextField } from "@radix-ui/themes";
 import { Pencil1Icon } from "@radix-ui/react-icons";
 import { Dragonblight } from "../../clients/Dragonblight";
 import { classIcon } from "../../helpers/classIconHelper";
-import { battleName, classColor, errorMessage, lfgClient, publishMe, regionLabel, signInHref, useLfgCatalog } from "../lfg/lfg-helpers";
+import { battleName, errorMessage, lfgClient, publishMe, regionLabel, signInHref } from "../lfg/lfg-helpers";
 import { DevSignIn } from "../lfg/lfg-page";
+import BattleNetMark from "../lfg/battle-net-mark";
 import ProfileIcon from "./profile-icon";
+import { PatreonMark, TwitchMark } from "./brand-marks";
 import { getFlavor } from "../../helpers/game-flavor";
 import { ClassColor } from "../../helpers/classColorHelper";
-import "../lfg/lfg.css";
+import { forgetAlts } from "../profile/profile-alts/use-alts";
+import "./account.css";
 
 //match emails stay hidden until the Resend domain is ready to send; true shows the section again
 const showEmail = false;
@@ -19,7 +22,6 @@ const supporterClient = new Dragonblight.SupporterClient();
 //the player's Dragonblight account: signing up and in are both Battle.net sign-in. Signed in, they choose whether
 //to get LFG match emails and which of their characters show on the profiles' alt lists.
 export default function AccountPage() {
-  const catalog = useLfgCatalog();
   const [search, setSearch] = useSearchParams();
   const notice = search.get("notice");
   const problem = search.get("error");
@@ -56,23 +58,8 @@ export default function AccountPage() {
     problemText = "Couldn't connect Patreon";
   }
 
-  //signed in, the page is named after the player's Battle.net name
-  let title = "Account";
-  if (me?.signedIn) {
-    title = battleName(me.battleTag);
-  }
-
   return (
-    <div className="lfg-page account-page">
-      <header className="account-header">
-        {me?.signedIn && <ProfileIconPicker me={me} onChange={setMe} />}
-        <div className="min-w-0 flex-1">
-          <h1 className="lfg-title truncate">{title}</h1>
-          {me?.signedIn && <Text as="div" size="2" color="gray" className="tabular-nums">{me.battleTag}</Text>}
-        </div>
-        {me?.signedIn && <Button variant="soft" color="gray" onClick={signOut}>Sign out</Button>}
-      </header>
-
+    <div className="account-page">
       {notice && (
         <Callout.Root color="green" mb="4">
           <Callout.Text>{notice} <button className="underline" onClick={dismiss}>Dismiss</button></Callout.Text>
@@ -87,26 +74,86 @@ export default function AccountPage() {
 
       {!me && !error && <Text color="gray">Loading…</Text>}
       {me && !me.signedIn && <SignedOut onSignedIn={setMe} />}
-      {me?.signedIn && (
-        <div className="flex flex-col gap-4">
-          <SupporterSection key={me.battleTag} />
-          {/* alt lists are on retail and MoP Classic profiles */}
-          {getFlavor() !== "forever" && <AltVisibility me={me} catalog={catalog} onChange={setMe} />}
-          {showEmail && <EmailSection me={me} onChange={setMe} />}
-        </div>
-      )}
+      {me?.signedIn && <SignedIn key={me.battleTag} me={me} onChange={setMe} onSignOut={signOut} />}
     </div>
   );
 }
 
-function Section({ title, aside, children }: { title: string; aside?: ReactNode; children: ReactNode }) {
+type SectionRef = RefObject<HTMLElement | null>;
+
+//the page's sections, with a menu of them under the player's name
+function SignedIn({ me, onChange, onSignOut }: {
+  me: Dragonblight.LfgMeDto;
+  onChange: (me: Dragonblight.LfgMeDto) => void;
+  onSignOut: () => void;
+}) {
+  const [supporter, setSupporter] = useState<Dragonblight.SupporterStatus | null>(null);
+  const supporterRef = useRef<HTMLElement>(null);
+  const altsRef = useRef<HTMLElement>(null);
+  const emailRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    let ignore = false;
+    supporterClient.me()
+      .then((next) => {
+        if (!ignore) {
+          setSupporter(next);
+        }
+      })
+      //the rest of the account works without it
+      .catch(() => undefined);
+    return () => {
+      ignore = true;
+    };
+  }, []);
+
+  const showSupporter = hasSupporterSection(supporter);
+
   return (
-    <section className="lfg-section">
-      <div className="flex items-center justify-between gap-3 mb-3">
-        <h2 className="lfg-section-title">{title}</h2>
+    <div className="account-layout">
+      <aside className="account-side">
+        <div className="account-who">
+          <ProfileIconPicker me={me} onChange={onChange} />
+          <div className="min-w-0">
+            <h1 className="account-title">{battleName(me.battleTag)}</h1>
+            <div className="account-tag">{me.battleTag}</div>
+          </div>
+        </div>
+        <nav className="account-menu" aria-label="Account">
+          {showSupporter && <button type="button" onClick={() => goToSection(supporterRef)}>Supporter</button>}
+          <button type="button" onClick={() => goToSection(altsRef)}>Alt tracking</button>
+          {showEmail && <button type="button" onClick={() => goToSection(emailRef)}>Email</button>}
+          <button type="button" onClick={onSignOut}>Sign out</button>
+        </nav>
+      </aside>
+      <div className="min-w-0">
+        {supporter && showSupporter && <SupporterSection ref={supporterRef} status={supporter} onChange={setSupporter} />}
+        <AltVisibility ref={altsRef} me={me} onChange={onChange} />
+        {showEmail && <EmailSection ref={emailRef} me={me} onChange={onChange} />}
+      </div>
+    </div>
+  );
+}
+
+//the keyboard carries on from the section too
+function goToSection(ref: SectionRef) {
+  let behavior: ScrollBehavior = "smooth";
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    behavior = "auto";
+  }
+  ref.current?.focus({ preventScroll: true });
+  ref.current?.scrollIntoView({ behavior });
+}
+
+function Section({ ref, title, aside, children }: { ref: SectionRef; title: string; aside?: ReactNode; children: ReactNode }) {
+  const titleId = useId();
+  return (
+    <section ref={ref} className="account-section" tabIndex={-1} aria-labelledby={titleId}>
+      <div className="account-section-head">
+        <h2 id={titleId} className="account-section-title">{title}</h2>
         {aside}
       </div>
-      {children}
+      <div className="account-card">{children}</div>
     </section>
   );
 }
@@ -158,11 +205,11 @@ function ProfileIconPicker({ me, onChange }: {
     <Dialog.Root open={open} onOpenChange={show}>
       <Dialog.Trigger>
         <button type="button" className="account-avatar" aria-label="Change profile icon">
-          <ProfileIcon url={me.avatarUrl} size={56} />
+          <ProfileIcon url={me.avatarUrl} size={84} />
           <span className="account-avatar-edit"><Pencil1Icon width={20} height={20} aria-hidden /></span>
         </button>
       </Dialog.Trigger>
-      <Dialog.Content maxWidth="720px" className="account-avatar-dialog">
+      <Dialog.Content maxWidth="720px">
         <Dialog.Title align="center" size="6" mb="5">Choose a profile icon</Dialog.Title>
         {!choices && !error && <Text as="div" align="center" color="gray">Loading…</Text>}
         {choices && choices.length === 0 && <Text as="div" align="center" color="gray">No portraits</Text>}
@@ -173,7 +220,7 @@ function ProfileIconPicker({ me, onChange }: {
           }
           return (
             <section key={game.key} className="account-avatar-game">
-              <h3 className="lfg-section-title">{game.label}</h3>
+              <h3>{game.label}</h3>
               <div className="account-avatar-grid">
                 {inGame.map((c) => {
                   let className = "account-avatar-choice";
@@ -204,43 +251,44 @@ function ProfileIconPicker({ me, onChange }: {
 
 function SignedOut({ onSignedIn }: { onSignedIn: (me: Dragonblight.LfgMeDto) => void }) {
   return (
-    <section className="lfg-section max-w-xl">
-      <Flex direction="column" gap="3" align="start">
-        <Text size="4" weight="bold">Sign up or log in</Text>
-        <Button size="3" asChild><a href={signInHref("account")}>Continue with Battle.net</a></Button>
-        {import.meta.env.DEV && getFlavor() !== "forever" && <DevSignIn onSignedIn={onSignedIn} />}
-      </Flex>
+    <section className="max-w-xl">
+      <h1 className="account-title mb-3.5">Account</h1>
+      <div className="account-card account-card-body">
+        <Flex direction="column" gap="4" align="start">
+          <h2 className="account-section-title">Sign up or log in</h2>
+          <a className="account-button primary" href={signInHref("account")}><BattleNetMark /> Continue with Battle.net</a>
+          {import.meta.env.DEV && getFlavor() !== "forever" && <DevSignIn onSignedIn={onSignedIn} />}
+        </Flex>
+      </div>
     </section>
   );
 }
 
+//whether there's anything to show: the site has Patreon, or something saved that can always be removed, whatever the
+//site or the pledge is up to now. In development it always shows, as the site has no Patreon there
+function hasSupporterSection(status: Dragonblight.SupporterStatus | null): boolean {
+  if (!status?.signedIn) {
+    return false;
+  }
+  return import.meta.env.DEV || status.patreonAvailable || status.patreonLinked || status.isSupporter || Boolean(status.twitchLogin);
+}
+
 //the player's Patreon pledge, and the Twitch channel a supporter is featured with on the home page
-function SupporterSection() {
-  const [status, setStatus] = useState<Dragonblight.SupporterStatus | null>(null);
-  const [login, setLogin] = useState("");
+function SupporterSection({ ref, status, onChange }: {
+  ref: SectionRef;
+  status: Dragonblight.SupporterStatus;
+  onChange: (status: Dragonblight.SupporterStatus) => void;
+}) {
+  const saved = status.twitchLogin ?? "";
+  const [login, setLogin] = useState(saved);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [twitchError, setTwitchError] = useState<string | null>(null);
 
   function show(next: Dragonblight.SupporterStatus) {
-    setStatus(next);
-    setLogin(next?.twitchLogin ?? "");
+    onChange(next);
+    setLogin(next.twitchLogin ?? "");
   }
-
-  useEffect(() => {
-    let ignore = false;
-    supporterClient.me()
-      .then((next) => {
-        if (!ignore) {
-          show(next);
-        }
-      })
-      //the rest of the account works without it
-      .catch(() => undefined);
-    return () => {
-      ignore = true;
-    };
-  }, []);
 
   async function disconnect() {
     if (!confirm("Disconnect Patreon?")) {
@@ -274,74 +322,118 @@ function SupporterSection() {
     saveTwitch(login.trim());
   }
 
-  if (!status?.signedIn) {
-    return null;
-  }
-  const saved = status.twitchLogin ?? "";
-  //what is saved can always be removed, whatever the site or the pledge is up to now
-  if (!status.patreonAvailable && !status.patreonLinked && !status.isSupporter && !saved) {
-    return null;
-  }
-
   const unchanged = login.trim().toLowerCase() === saved.toLowerCase();
   let twitchErrorId: string | undefined;
   if (twitchError) {
     twitchErrorId = "twitch-error";
   }
+  //with neither Patreon nor a pledge there is only the saved channel left to remove
+  const showPatreon = import.meta.env.DEV || status.patreonAvailable || status.patreonLinked || status.isSupporter;
+
+  //beside the badge the row is already named Patreon
+  //the version Patreon sends the player back to
+  const connectUrl = `/api/Supporter/ConnectPatreon?flavor=${getFlavor()}`;
+  let connectLabel = "Connect Patreon";
+  if (status.isSupporter) {
+    connectLabel = "Connect";
+  }
 
   return (
-    <Section title="Supporter" aside={status.isSupporter && <img src="/Badges/supporter.png" alt="Supporter of Dragonblight" width={34} height={34} />}>
-      <Flex direction="column" gap="4">
-        {(status.patreonAvailable || status.patreonLinked) && (
-          <Flex align="center" justify="between" gap="3" wrap="wrap">
-            <Text size="2" weight="bold">Patreon</Text>
-            {!status.patreonLinked && <Button variant="soft" asChild><a href="/api/Supporter/ConnectPatreon">Connect</a></Button>}
-            {status.patreonLinked && (
-              <Flex align="center" gap="3">
-                {!status.patreonReconnect && <Badge color="green" variant="soft">Linked</Badge>}
-                {status.patreonReconnect && status.patreonAvailable && <Button variant="soft" asChild><a href="/api/Supporter/ConnectPatreon">Reconnect</a></Button>}
-                <Button variant="soft" color="gray" disabled={busy} onClick={disconnect}>Disconnect</Button>
-              </Flex>
-            )}
-          </Flex>
-        )}
-        {error && <Callout.Root color="red" size="1"><Callout.Text>{error}</Callout.Text></Callout.Root>}
-        {status.isSupporter && (
-          <form onSubmit={submitTwitch}>
-            <Text as="label" htmlFor="twitch-login" size="2" weight="bold" className="mb-2 block">Twitch</Text>
-            <Flex gap="2" wrap="wrap">
-              <TextField.Root id="twitch-login" className="flex-1 min-w-48" placeholder="Twitch name" maxLength={100}
-                autoComplete="off" autoCapitalize="none" spellCheck={false} value={login}
-                aria-invalid={twitchError !== null} aria-describedby={twitchErrorId}
-                onChange={(e) => {
-                  setLogin(e.target.value);
-                  setTwitchError(null);
-                }} />
-              <Button type="submit" variant="soft" disabled={busy || unchanged || !login.trim()}>Save</Button>
-              {saved && <Button type="button" variant="soft" color="gray" disabled={busy} onClick={() => saveTwitch(null)}>Remove</Button>}
-            </Flex>
-            {twitchError && <Text as="div" id="twitch-error" role="alert" size="2" color="red" mt="2">{twitchError}</Text>}
-          </form>
-        )}
-        {!status.isSupporter && saved && (
-          <div>
-            <Flex align="center" justify="between" gap="3" wrap="wrap">
-              <Text size="2" weight="bold">Twitch</Text>
-              <Flex align="center" gap="3">
-                <Text size="2">{saved}</Text>
-                <Button variant="soft" color="gray" disabled={busy} onClick={() => saveTwitch(null)}>Remove</Button>
-              </Flex>
-            </Flex>
-            {twitchError && <Text as="div" role="alert" size="2" color="red" mt="2">{twitchError}</Text>}
+    <Section ref={ref} title="Supporter">
+      {showPatreon && (
+        <div className="account-patreon">
+          <PatreonState status={status} />
+          <div className="account-actions">
+            {!status.patreonLinked && status.patreonAvailable && <a className="account-button primary" href={connectUrl}>{connectLabel}</a>}
+            {status.patreonLinked && status.patreonReconnect && status.patreonAvailable && <a className="account-button primary" href={connectUrl}>Reconnect</a>}
+            {status.patreonLinked && <button type="button" className="account-quiet" disabled={busy} onClick={disconnect}>Disconnect</button>}
           </div>
-        )}
-      </Flex>
+        </div>
+      )}
+      {error && <div role="alert" className="account-error">{error}</div>}
+      {status.isSupporter && (
+        <form className="account-twitch" onSubmit={submitTwitch}>
+          <label htmlFor="twitch-login" className="account-brand"><TwitchMark /> Twitch name</label>
+          <input id="twitch-login" className="account-input" maxLength={100}
+            autoComplete="off" autoCapitalize="none" spellCheck={false} value={login}
+            aria-invalid={twitchError !== null} aria-describedby={twitchErrorId}
+            onChange={(e) => {
+              setLogin(e.target.value);
+              setTwitchError(null);
+            }} />
+          <button type="submit" className="account-button" disabled={busy || unchanged || !login.trim()}>Save</button>
+          {saved && <button type="button" className="account-quiet" disabled={busy} onClick={() => saveTwitch(null)}>Remove</button>}
+          {twitchError && <div id="twitch-error" role="alert" className="account-error">{twitchError}</div>}
+        </form>
+      )}
+      {!status.isSupporter && saved && (
+        <div className="account-twitch">
+          <div className="account-brand"><TwitchMark /> <span>{saved}</span></div>
+          <button type="button" className="account-quiet" aria-label="Remove Twitch name" disabled={busy} onClick={() => saveTwitch(null)}>Remove</button>
+          {twitchError && <div role="alert" className="account-error">{twitchError}</div>}
+        </div>
+      )}
     </Section>
   );
 }
 
+//the badge for a supporter, Patreon's mark for anyone else, and how the pledge stands
+function PatreonState({ status }: { status: Dragonblight.SupporterStatus }) {
+  const label = patreonLabel(status);
+  if (status.isSupporter) {
+    let className = "account-state";
+    if (label === "Connected") {
+      className += " on";
+    }
+    return (
+      <>
+        <img src="/Badges/supporter.png" alt="Supporter of Dragonblight" className="account-badge" />
+        <div>
+          <div className="account-patreon-name">Patreon</div>
+          {label && <div className={className}>{label}</div>}
+        </div>
+      </>
+    );
+  }
+  //the connect button already says Patreon
+  const named = status.patreonLinked || !status.patreonAvailable;
+  return (
+    <div className="account-brand">
+      <PatreonMark />
+      <span className="account-brand-text">
+        {named && <span>Patreon</span>}
+        <span className="account-state">{label}</span>
+      </span>
+    </div>
+  );
+}
+
+function patreonLabel(status: Dragonblight.SupporterStatus): string {
+  if (!status.patreonLinked && status.patreonAvailable) {
+    return "Not connected";
+  }
+  if (!status.patreonLinked) {
+    //only development shows this; elsewhere a site without Patreon says nothing about it
+    if (import.meta.env.DEV) {
+      return "Not set up";
+    }
+    return "";
+  }
+  if (status.patreonReconnect) {
+    return "Expired";
+  }
+  if (status.isSupporter) {
+    return "Connected";
+  }
+  return "Not active";
+}
+
 //where match emails go: Battle.net doesn't share the player's address, so they add one and confirm it
-function EmailSection({ me, onChange }: { me: Dragonblight.LfgMeDto; onChange: (me: Dragonblight.LfgMeDto) => void }) {
+function EmailSection({ ref, me, onChange }: {
+  ref: SectionRef;
+  me: Dragonblight.LfgMeDto;
+  onChange: (me: Dragonblight.LfgMeDto) => void;
+}) {
   const [address, setAddress] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -382,8 +474,8 @@ function EmailSection({ me, onChange }: { me: Dragonblight.LfgMeDto; onChange: (
   }
 
   return (
-    <Section title="Email notifications">
-      <Flex direction="column" gap="3">
+    <Section ref={ref} title="Email notifications">
+      <Flex direction="column" gap="3" className="account-card-body">
         {!me.emailAvailable && (
           <Callout.Root color="amber" size="1"><Callout.Text>Emails aren't set up on this site yet, so none will be sent.</Callout.Text></Callout.Root>
         )}
@@ -411,19 +503,29 @@ function EmailSection({ me, onChange }: { me: Dragonblight.LfgMeDto; onChange: (
 }
 
 //a switch per character: shown on the alt lists of profiles, or hidden
-function AltVisibility({ me, catalog, onChange }: {
+function AltVisibility({ ref, me, onChange }: {
+  ref: SectionRef;
   me: Dragonblight.LfgMeDto;
-  catalog: Dragonblight.LfgCatalogDto | null;
   onChange: (me: Dragonblight.LfgMeDto) => void;
 }) {
   const [busy, setBusy] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  //the switch is disabled while it saves, which drops the keyboard's place in the list
+  const usedSwitch = useRef<Element | null>(null);
+  useEffect(() => {
+    if (busy === null && document.activeElement === document.body && usedSwitch.current instanceof HTMLElement) {
+      usedSwitch.current.focus({ preventScroll: true });
+    }
+  }, [busy]);
+
   async function toggle(c: Dragonblight.LfgCharacterDto, shown: boolean) {
+    usedSwitch.current = document.activeElement;
     setError(null);
     setBusy(c.id);
     try {
       onChange(await lfgClient.setAltVisibility({ id: c.id, hidden: !shown }));
+      forgetAlts();
     } catch (e) {
       setError(errorMessage(e));
     } finally {
@@ -436,38 +538,46 @@ function AltVisibility({ me, catalog, onChange }: {
   const characters = [...me.characters].sort(byLevelThenName);
 
   return (
-    <Section title="Alt tracking" aside={hiddenCount > 0 && <Badge color="gray" variant="soft">{hiddenCount} hidden</Badge>}>
-      <Flex direction="column" gap="3">
-        {error && <Callout.Root color="red" size="1"><Callout.Text>{error}</Callout.Text></Callout.Root>}
-        {characters.length === 0 && (
-          <Text size="2" color="gray">No characters found.</Text>
-        )}
-        {characters.length > 0 && (
-          <div className="lfg-list">
-            {characters.map((c) => (
-              <label key={c.id} className={altRowClass(c)}>
-                <img src={classIcon(c.className)} alt="" className="account-alt-icon"
-                  style={{ borderColor: classColor(catalog, c.className) }} />
-                <div className="min-w-0 flex-1">
-                  <Link to={`/profile/${c.region}/${c.realmSlug}/${c.name}`} className="font-semibold hover:underline" style={{ color: classColor(catalog, c.className) }}>
-                    {c.name}
-                  </Link>
-                  <div className="text-xs text-white/50">{c.className} · {c.realmName} ({regionLabel(c.region)})</div>
+    <Section ref={ref} title="Alt tracking" aside={hiddenCount > 0 && <span className="account-count">{hiddenCount} hidden</span>}>
+      {error && <div role="alert" className="account-error">{error}</div>}
+      {characters.length === 0 && <div className="account-empty">No characters found.</div>}
+      {characters.length > 0 && (
+        <ul>
+          {characters.map((c) => (
+            <li key={c.id}>
+              <label className="account-alt">
+                <img src={classIcon(c.className)} alt="" className="account-alt-icon" />
+                <div className="account-alt-who">
+                  <Link to={profileHref(c)} style={{ color: ClassColor.get(c.className) }}>{shownName(c)}</Link>
+                  <div>{[c.className, c.realmName].filter(Boolean).join(" · ")} ({regionLabel(c.region)})</div>
                 </div>
-                <div className="account-alt-level">
-                  <span>Level</span>
-                  <b>{c.level}</b>
-                </div>
-                <Text size="1" color="gray" className="w-12 text-right">{shownLabel(c)}</Text>
-                <Switch checked={!c.hiddenFromAlts} disabled={busy === c.id} onCheckedChange={(v) => toggle(c, v)}
-                  aria-label={`Show ${c.name} on alt lists`} />
+                <span className="account-alt-level">{c.level}</span>
+                <Switch color="jade" radius="full" size="2" checked={!c.hiddenFromAlts} disabled={busy === c.id} onCheckedChange={(v) => toggle(c, v)}
+                  aria-label={`Show ${shownName(c)} on alt lists`} />
               </label>
-            ))}
-          </div>
-        )}
-      </Flex>
+            </li>
+          ))}
+        </ul>
+      )}
     </Section>
   );
+}
+
+//Forever characters have no realm: their "name-surname" slug is kept in its place
+function profileHref(c: Dragonblight.LfgCharacterDto): string {
+  if (getFlavor() === "forever") {
+    return `/character/${c.region}/${encodeURIComponent(decodeURIComponent(c.realmSlug))}`;
+  }
+  return `/profile/${c.region}/${c.realmSlug}/${c.name}`;
+}
+
+//an account's Forever characters can share a first name, so the surname from the slug goes with it
+function shownName(c: Dragonblight.LfgCharacterDto): string {
+  if (getFlavor() !== "forever" || c.name.includes(" ")) {
+    return c.name;
+  }
+  const surname = decodeURIComponent(c.realmSlug).split("-")[1] ?? "";
+  return `${c.name} ${surname.charAt(0).toUpperCase()}${surname.slice(1)}`.trim();
 }
 
 function byLevelThenName(a: Dragonblight.LfgCharacterDto, b: Dragonblight.LfgCharacterDto): number {
@@ -481,18 +591,4 @@ function byLevelThenName(a: Dragonblight.LfgCharacterDto, b: Dragonblight.LfgCha
     return 1;
   }
   return 0;
-}
-
-function altRowClass(c: Dragonblight.LfgCharacterDto): string {
-  if (c.hiddenFromAlts) {
-    return "account-alt hidden-alt";
-  }
-  return "account-alt";
-}
-
-function shownLabel(c: Dragonblight.LfgCharacterDto): string {
-  if (c.hiddenFromAlts) {
-    return "Hidden";
-  }
-  return "Shown";
 }

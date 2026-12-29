@@ -18,6 +18,19 @@ function StatRows({ rows }: { rows: StatRow[] }) {
   );
 }
 
+function StatsSkeleton() {
+  return (
+    <div className="forever-stats-skeleton">
+      {[120, 180, 180, 48, 48, 48].map((height, index) => <Skeleton key={index} height={`${height}px`} mb="3" />)}
+    </div>
+  );
+}
+
+// The sidebar's shape on the page of a character without a profile, which asks for nothing.
+export function EmptyCharacterStats() {
+  return <aside className="forever-character-stats" aria-hidden="true"><StatsSkeleton /></aside>;
+}
+
 function ForeverCharacterStats() {
   const { region, characterSlug } = useParams();
   //Kept mounted across tabs, keyed by character, independently of the paperdoll request.
@@ -32,11 +45,7 @@ function ForeverCharacterStats() {
 
   return (
     <aside className="forever-character-stats" aria-label="Character stats" aria-busy={state.status === "loading"}>
-      {state.status === "loading" && (
-        <div className="forever-stats-skeleton" role="status" aria-label="Loading stats">
-          {[120, 180, 180, 48, 48, 48].map((height, index) => <Skeleton key={index} height={`${height}px`} mb="3" />)}
-        </div>
-      )}
+      {state.status === "loading" && <div role="status" aria-label="Loading stats"><StatsSkeleton /></div>}
       {state.status === "error" && (
         <Card className="border-card" role="alert">
           <Heading size="2" mb="2">Stats</Heading>

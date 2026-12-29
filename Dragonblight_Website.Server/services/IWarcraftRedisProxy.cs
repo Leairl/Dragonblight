@@ -24,6 +24,11 @@ public interface IWarcraftRedisProxy
     Task<CharacterMediaSummary?> GetForeverMedia(string characterSlug, string region);
     Task<ForeverMountsCollection?> GetForeverMounts(string characterSlug, string region);
     Task<ForeverPetsCollection?> GetForeverPets(string characterSlug, string region);
+    Task FileForeverPets(string characterSlug, string region, ForeverPetsCollection? pets);
+    Task<ForeverAltFiling> CrawlForeverPets(ForeverStatsCharacter character);
+    Task<List<ForeverStatsCharacter>> ForeverCharactersToFile(IEnumerable<ForeverStatsCharacter> characters, DateTimeOffset filedBefore);
+    Task<ForeverAltList?> GetForeverAlts(string characterSlug, string region, bool wait = true);
+    Task RefreshForeverAlt(string characterSlug, string region);
     Task<ForeverToysCollection?> GetForeverToys(string characterSlug, string region);
     Task<ForeverTransmogsCollection?> GetForeverTransmogs(string characterSlug, string region);
     Task<ForeverCollectionTotals?> GetForeverCollectionTotals(string region);
@@ -31,8 +36,8 @@ public interface IWarcraftRedisProxy
     Task<string?> GetForeverPetIcon(int petId, string region);
     Task<string?> GetForeverToyIcon(int toyId, string region);
     Task<int?> GetForeverToyItemId(int toyId, string region);
-    Task<Dictionary<int, ForeverAppearanceName>> GetForeverAppearanceNames(IReadOnlyCollection<int> appearanceIds, string region);
-    Task<string?> GetForeverAppearanceIcon(int appearanceId, int? catalogMediaId, string region);
+    Task<Dictionary<int, ForeverAppearanceItem[]>> GetForeverAppearanceItems(IReadOnlyCollection<int> appearanceIds, string region);
+    Task<string?> GetForeverAppearanceIcon(int appearanceId, string region);
     Task<List<string>> ForeverCachedCharacters();
     Task InsertForeverCachedCharacter(string characterSlug, string region);
     Task<ForeverGuild?> GetForeverGuild(string guildSlug, string region);
@@ -42,6 +47,7 @@ public interface IWarcraftRedisProxy
     Task<ForeverNameLists?> GetForeverNameLists(string region);
     Task<Guild?> GetGuild(string realmSlug, string guildSlug, string region, GameFlavor flavor);
     Task<GuildRoster?> GetGuildRoster(string realmSlug, string guildSlug, string region, GameFlavor flavor);
+    Task<(int CharacterId, string SpecName)?> AskCharacterSpec(string server, string characterName, string region, GameFlavor flavor);
     Task<ForeverNameLists?> GetNameLists(string region, GameFlavor flavor);
     Task SaveForeverStatsCharacters(IEnumerable<ForeverStatsCharacter> characters);
     Task<List<ForeverStatsCharacter>> GetForeverStatsCharacters();
@@ -75,6 +81,7 @@ public interface IWarcraftRedisProxy
     Task<IEnumerable<PlayerActivity?>> GetBracketActivityPage(string bracket, string region, GameFlavor flavor);
     Task<IReadOnlyDictionary<string, PvpLeaderboardEntry>> GetCurrentStandings(string bracket, string region, GameFlavor flavor);
     Task<CharacterProfileSummary> GetCharSummary(string server, string characterName, string region, GameFlavor flavor);
+    Task<(CharacterProfileSummary? Summary, bool NotFound)> FindCharSummary(string server, string characterName, string region, GameFlavor flavor);
     Task<PvpRewardsIndex> GetPvPRewards(string region, GameFlavor flavor);
     Task<CharacterAppearanceSummary> GetCharAppearance(string server, string characterName, string region, GameFlavor flavor);
     Task<CharacterEquipmentSummary> GetCharEquipment(string server, string characterName, string region, GameFlavor flavor);
@@ -108,6 +115,9 @@ public interface IWarcraftRedisProxy
     Task InsertAltList(string server, string characterName, string region, CharacterAchievementsSummary achievements, GameFlavor flavor);
     Task IndexAltList(string server, string characterName, string region, GameFlavor flavor);
     Task<List<CharacterIdentity>> GetAlts(string server, string characterName, string region, GameFlavor flavor);
+    Task<List<CharacterIdentity>?> GetAltMembers(string server, string characterName, string region, GameFlavor flavor, bool ask);
+    Task<(HashSet<string>? Played, int CharacterId, bool NotFound)> GetPlayedPvpBrackets(string server, string characterName, string region, GameFlavor flavor);
+    Task<int?> GetSeasonRating(string server, string characterName, string pvpBracket, int season, string region, GameFlavor flavor);
     Task<bool> IsDeveloper(string server, string characterName, string region, GameFlavor flavor);
     Task<bool> IsSupporter(string server, string characterName, string region, GameFlavor flavor);
     Task<List<long>> GetAltIds(string server, string characterName, string region, GameFlavor flavor);
@@ -119,6 +129,7 @@ public interface IWarcraftRedisProxy
     Task UpdateEstimatedCutoffs(string bracket, string region, PvpLeaderboardEntry[] ladder, GameFlavor flavor);
     Task<List<EstimatedCutoff>> GetEstimatedCutoffs(string region, GameFlavor flavor);
     Task<int?> GetCutoffChange(PvpSeasonReward reward, string region, GameFlavor flavor);
+    Task<List<TitleCutoffs>> GetTitleCutoffs(string bracketType, int? specId, string? faction, string region, GameFlavor flavor);
     Task<EstimateDetail> GetEstimateDetail(string bracket, int achievementId, string region, GameFlavor flavor);
 
 }

@@ -70,6 +70,30 @@ Release and deploys it over SSH. On the server, `deploy/remote-deploy.sh`:
 3. Install Nginx. Proxy to `127.0.0.1:5000` and serve `/gear-planner` the same way the old server does
    (see `EC2-MIGRATION-PLAN.md`).
 
+   The site counts profile views and limits damage sims by the visitor's IP address, so Nginx has to take it from
+   Cloudflare and from nobody else. Without this a visitor can send a `CF-Connecting-IP` header of their own and pass as
+   someone new each time. Write Cloudflare's addresses to a file (run it again when https://www.cloudflare.com/ips/
+   changes):
+   ```bash
+   { curl -fsS https://www.cloudflare.com/ips-v4; echo; curl -fsS https://www.cloudflare.com/ips-v6; echo; } \
+     | sed '/^$/d; s/.*/set_real_ip_from &;/' | sudo tee /etc/nginx/cloudflare-ips.conf
+   ```
+   In the site's `server` block:
+   ```nginx
+   include /etc/nginx/cloudflare-ips.conf;
+   real_ip_header CF-Connecting-IP;
+   ```
+   In the `location` that proxies to `127.0.0.1:5000`, next to its other `proxy_set_header` lines (a `location` with any
+   of its own ignores the ones from `server`):
+   ```nginx
+   proxy_set_header X-Real-IP $remote_addr;
+   proxy_set_header X-Forwarded-For $remote_addr;
+   # replaces what the client sent; behind Cloudflare it is the same address
+   proxy_set_header CF-Connecting-IP $remote_addr;
+   ```
+   `$remote_addr` is then the visitor's address for requests from Cloudflare, and the sender's own for any other. Check
+   with `sudo nginx -t`, then `sudo systemctl reload nginx`.
+
 4. Give the SSH user passwordless `sudo`. This is already set up for `ubuntu` on Lightsail/EC2 images.
 
 5. Set up daily Postgres backups (see [Backups](#backups)).
@@ -97,6 +121,28 @@ The site asks Patreon again about every connected player once a day, which catch
 Changing the client secret makes the stored tokens unreadable: players keep their badge and the webhook still updates
 them, but the daily check stops until they press Reconnect on the Account page. Without that and without a webhook,
 the badge ends 40 days after their next charge was due, or after 400 days when Patreon didn't say when that is.
+
+## Damage sims
+
+The compare page's damage sim runs [SimulationCraft](https://github.com/simulationcraft/simc) on the server. The deploy
+compiles it with `deploy/simc/build.sh` and ships it as `app/simc/simc`; it is compiled again only when something in
+`deploy/simc` changes. If that fails, or the server's Ubuntu is too old for the program, the site goes out without the
+sim. Sims run one at a time at the lowest priority (`nice`), and a result is kept for a day.
+When that build is broken, untick "Compile the sim engine" when starting a deploy, so that it isn't tried again.
+
+Optional lines for the environment file, with their defaults:
+
+```
+Simulation__Threads=<half the cores, 4 at most>
+Simulation__Iterations=10000
+Simulation__TimeoutSeconds=600
+Simulation__MaxQueue=20
+```
+
+One comparison takes 10 to 60 seconds of CPU time on a fast desktop core, and about 200 MB of memory. `Simulation__Path`
+points the site at another SimulationCraft program, which is how to use one in local development.
+
+After a game patch, change `SIMC_COMMIT` in `deploy/simc/build.sh` to a newer SimulationCraft commit.
 
 ## Backups
 

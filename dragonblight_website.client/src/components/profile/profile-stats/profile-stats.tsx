@@ -32,6 +32,8 @@ interface ProfileStatsProps {
   pvpLevels: Map<Dragonblight.EquippedItem, number>;
   loading: boolean;
   characterNotFound?: boolean;
+  // a hidden character keeps the blurred placeholders and nothing else
+  hidden?: boolean;
 }
 
 const ProfileStats: FC<ProfileStatsProps> = (props) => {
@@ -124,7 +126,7 @@ const ProfileStats: FC<ProfileStatsProps> = (props) => {
   return (
     <div className={props.characterNotFound ? "not-found" : ""}>
       <div>{(loading || props.characterNotFound) && getSkeletonStatCards()}</div>
-      <div>{!loading && getStats()}</div>
+      <div>{!loading && !props.hidden && getStats()}</div>
     </div>
   );
   function getSkeleton(i: number) {

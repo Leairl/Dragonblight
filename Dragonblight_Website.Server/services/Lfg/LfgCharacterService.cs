@@ -83,6 +83,16 @@ public partial class LfgCharacterService(LfgDbContext db)
         return rows.Select(c => AltKey(c.RealmSlug, c.Name)).ToHashSet();
     }
 
+    //the same characters by Blizzard's id
+    public async Task<HashSet<long>> HiddenIdsFromAlts(GameFlavor game, string region)
+    {
+        var ids = await db.Characters.AsNoTracking()
+            .Where(c => c.Game == game && c.Region == region && c.Active && c.HiddenFromAlts)
+            .Select(c => c.BlizzardId)
+            .ToListAsync();
+        return ids.ToHashSet();
+    }
+
     public static string AltKey(string realmSlug, string name)
     {
         return realmSlug.ToLowerInvariant() + "/" + name.ToLowerInvariant();

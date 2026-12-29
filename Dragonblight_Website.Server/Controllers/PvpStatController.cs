@@ -1,4 +1,5 @@
 ﻿using ArgentPonyWarcraftClient;
+using Dragonblight_Website.Server.Helpers;
 using Microsoft.AspNetCore.Mvc;
 
 
@@ -29,12 +30,33 @@ namespace Dragonblight_Website.Server.Controllers
                 var profile = await _warcraftCachedData.GetCharSummary(server.ToLower(), characterName.ToLower(), region, flavor);
                 var ladder = await _warcraftCachedData.RewardLadder(bracketType, region, specId, flavor);
                 var season = await _warcraftCachedData.GetSeason(region, flavor);
-                return Ok(await _ratingHistory.GetRatingHistory(flavor, region, profile.Id, ladder, season));
+                var titlesTask = GetTitleCutoffs(bracketType, specId, profile.Faction?.Type, region, flavor);
+                var points = await _ratingHistory.GetRatingHistory(flavor, region, profile.Id, ladder, season);
+                var titles = await titlesTask;
+                foreach (var point in points)
+                {
+                    (point.Title, point.Cutoff) = RatingCutoffs.Find(point.Rating, point.RecordedAt, titles);
+                }
+                return Ok(points);
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "An error occurred while fetching rating history.");
                 return StatusCode(500, "An error occurred while processing your request.");
+            }
+        }
+
+        //the history is still worth showing without its cutoffs, so an error here leaves them out
+        private async Task<List<TitleCutoffs>> GetTitleCutoffs(string bracketType, int? specId, string? faction, string region, GameFlavor flavor)
+        {
+            try
+            {
+                return await _warcraftCachedData.GetTitleCutoffs(bracketType, specId, faction, region, flavor);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "An error occurred while fetching the cutoffs for the rating history.");
+                return [];
             }
         }
 

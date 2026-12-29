@@ -374,6 +374,10 @@ partial class WarcraftRedisProxy
 
     public async Task<string?> GetForeverToyIcon(int toyId, string region)
     {
+        if (ForeverToys.data.TryGetValue(toyId, out var known) && known.icon != "")
+        {
+            return $"https://wow.zamimg.com/images/wow/icons/large/{known.icon}.jpg";
+        }
         var ns = GetStaticRegion(region, GameFlavor.Forever);
         var mediaId = await GetForeverStaticCached<ForeverToy, int>("ForeverToyMediaLookup" + toyId + ns,
             () => warcraftClient.GetForeverToyAsync(toyId, ns, GetRegion(region), GetLocale(region)), toy => toy.Media?.Id ?? 0);
@@ -393,6 +397,10 @@ partial class WarcraftRedisProxy
     //The item a toy is, for its Wowhead tooltip; null when Blizzard doesn't say.
     public async Task<int?> GetForeverToyItemId(int toyId, string region)
     {
+        if (ForeverToys.data.TryGetValue(toyId, out var known))
+        {
+            return known.itemId;
+        }
         var ns = GetStaticRegion(region, GameFlavor.Forever);
         var itemId = await GetForeverStaticCached<ForeverToy, int>("ForeverToyItemLookup" + toyId + ns,
             () => warcraftClient.GetForeverToyAsync(toyId, ns, GetRegion(region), GetLocale(region)), toy => toy.Item?.Id ?? 0);
@@ -459,19 +467,18 @@ partial class WarcraftRedisProxy
         => GetForeverStaticCached<ItemMedia, string>("ForeverItemIconLookup" + mediaId + ns,
             () => warcraftClient.GetItemMediaAsync(mediaId, ns, GetRegion(region), GetLocale(region)), media => IconAsset(media.Assets));
 
-    //---- appearances: which item each collected appearance belongs to ----
+    //---- appearances: which items have each collected look ----
 
-    //Every equippable item's appearances, as one hash per region: field = appearance id, value = the
-    //item's name, quality and icon media. A character collects hundreds of appearances and Blizzard
-    //has no bulk lookup by appearance, but the whole catalog is about 8 item searches, so it is built
-    //once a week and each character page reads only its own fields.
-    private static string AppearanceCatalogKey(string ns) => GameFlavor.Forever.KeyPrefix() + "AppearanceCatalog_" + ns;
+    //Blizzard's own item search, as one hash per region: field = appearance id, value = the items that have
+    //it. The game file (ForeverAppearances) knows far more items; this adds names in the region's language
+    //and items newer than the file. Blizzard has no bulk lookup by appearance, but the whole catalog is about
+    //8 item searches, so it is built once a week and each character page reads only its own fields.
+    private static string AppearanceCatalogKey(string ns) => GameFlavor.Forever.KeyPrefix() + "AppearanceItems_" + ns;
     private static string AppearanceCatalogBuiltKey(string ns) => AppearanceCatalogKey(ns) + "_built";
-    private static readonly string[] QualityOrder = ["POOR", "COMMON", "UNCOMMON", "RARE", "EPIC", "LEGENDARY", "ARTIFACT", "HEIRLOOM"];
 
-    public async Task<Dictionary<int, ForeverAppearanceName>> GetForeverAppearanceNames(IReadOnlyCollection<int> appearanceIds, string region)
+    public async Task<Dictionary<int, ForeverAppearanceItem[]>> GetForeverAppearanceItems(IReadOnlyCollection<int> appearanceIds, string region)
     {
-        var found = new Dictionary<int, ForeverAppearanceName>();
+        var found = new Dictionary<int, ForeverAppearanceItem[]>();
         if (appearanceIds.Count == 0)
         {
             return found;
@@ -482,9 +489,9 @@ partial class WarcraftRedisProxy
         var values = await redis.GetDatabase().HashGetAsync(AppearanceCatalogKey(ns), ids.Select(id => (RedisValue)id).ToArray());
         for (var i = 0; i < ids.Length; i++)
         {
-            if (!values[i].IsNullOrEmpty && JsonSerializer.Deserialize<ForeverAppearanceName>(values[i].ToString()) is { } name)
+            if (!values[i].IsNullOrEmpty && JsonSerializer.Deserialize<ForeverAppearanceItem[]>(values[i].ToString()) is { } items)
             {
-                found[ids[i]] = name;
+                found[ids[i]] = items;
             }
         }
         return found;
@@ -496,7 +503,18 @@ partial class WarcraftRedisProxy
         {
             return;
         }
-        await FetchOnce("AppearanceCatalog" + ns, () => BuildAppearanceCatalog(ns, region));
+        //nobody waits for the searches: until they are in, the week-old catalog or the game file alone names the looks
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await FetchOnce("AppearanceCatalog" + ns, () => BuildAppearanceCatalog(ns, region));
+            }
+            catch (Exception ex)
+            {
+                logger.LogWarning(ex, "The Forever appearance catalog could not be built in {Region}.", region);
+            }
+        });
     }
 
     //Built under a temporary key and renamed into place, so readers never see half a catalog. When
@@ -504,7 +522,7 @@ partial class WarcraftRedisProxy
     private async Task<bool> BuildAppearanceCatalog(string ns, string region)
     {
         var locale = GetLocale(region).ToString();
-        var best = new Dictionary<int, (ForeverAppearanceName name, int rank, int itemId)>();
+        var looks = new Dictionary<int, List<ForeverAppearanceItem>>();
         var fromId = 0;
         for (var page = 0; page < 100; page++)
         {
@@ -516,17 +534,20 @@ partial class WarcraftRedisProxy
             var items = result.Value.Results?.Select(r => r.Data).OfType<ForeverSearchItem>().ToArray() ?? [];
             foreach (var item in items)
             {
-                var quality = item.Quality?.Type;
-                var rank = Array.IndexOf(QualityOrder, quality);
-                var name = item.Name?.GetValueOrDefault(locale) ?? item.Name?.GetValueOrDefault("en_US");
+                var named = new ForeverAppearanceItem
+                {
+                    id = item.Id,
+                    name = item.Name?.GetValueOrDefault(locale) ?? item.Name?.GetValueOrDefault("en_US"),
+                    quality = item.Quality?.Type,
+                };
                 foreach (var appearance in item.Appearances ?? [])
                 {
-                    //several items can share a look; name it after the best of them, then the oldest
-                    if (best.TryGetValue(appearance.Id, out var current) && (current.rank > rank || (current.rank == rank && current.itemId < item.Id)))
+                    if (!looks.TryGetValue(appearance.Id, out var list))
                     {
-                        continue;
+                        list = [];
+                        looks[appearance.Id] = list;
                     }
-                    best[appearance.Id] = (new ForeverAppearanceName { name = name, quality = quality, mediaId = item.Media?.Id }, rank, item.Id);
+                    list.Add(named);
                 }
             }
             if (items.Length < 1000)
@@ -538,7 +559,7 @@ partial class WarcraftRedisProxy
         var db = redis.GetDatabase();
         var building = AppearanceCatalogKey(ns) + "_building";
         await db.KeyDeleteAsync(building);
-        var entries = best.Select(pair => new HashEntry(pair.Key, JsonSerializer.Serialize(pair.Value.name))).ToArray();
+        var entries = looks.Select(pair => new HashEntry(pair.Key, JsonSerializer.Serialize(pair.Value))).ToArray();
         if (entries.Length > 0)
         {
             await db.HashSetAsync(building, entries);
@@ -548,19 +569,30 @@ partial class WarcraftRedisProxy
         return true;
     }
 
-    //An appearance's icon: its item's (catalogMediaId, from GetForeverAppearanceNames). An appearance
-    //with no item links to an item media id that 404s, but that id is the icon's file id, which is
-    //all the render URL needs.
-    public async Task<string?> GetForeverAppearanceIcon(int appearanceId, int? catalogMediaId, string region)
+    //A look's icon file, from the game file, or for a look newer than it from Blizzard: the item media an
+    //appearance links to can 404, but its id is the icon's file id, which is all the render URL needs.
+    public async Task<string?> GetForeverAppearanceIcon(int appearanceId, string region)
     {
-        var ns = GetStaticRegion(region, GameFlavor.Forever);
-        if (catalogMediaId > 0)
+        var fileId = 0;
+        if (ForeverAppearances.data.TryGetValue(appearanceId, out var look))
         {
-            return await GetForeverItemMediaIcon(catalogMediaId.Value, ns, region);
+            if (look.icon.StartsWith("wowhead/"))
+            {
+                return $"https://wow.zamimg.com/images/wow/icons/large/{look.icon["wowhead/".Length..]}.jpg";
+            }
+            int.TryParse(look.icon, out fileId);
         }
-        var fileId = await GetForeverStaticCached<ForeverItemAppearance, int>("ForeverAppearanceMediaLookup" + appearanceId + ns,
-            () => warcraftClient.GetForeverItemAppearanceAsync(appearanceId, ns, GetRegion(region), GetLocale(region)), a => a.Media?.Id ?? 0);
-        return fileId > 0 ? $"https://render.worldofwarcraft.com/forever-{region}/icons/56/{fileId}.jpg" : null;
+        if (fileId == 0)
+        {
+            var ns = GetStaticRegion(region, GameFlavor.Forever);
+            fileId = await GetForeverStaticCached<ForeverItemAppearance, int>("ForeverAppearanceMediaLookup" + appearanceId + ns,
+                () => warcraftClient.GetForeverItemAppearanceAsync(appearanceId, ns, GetRegion(region), GetLocale(region)), a => a.Media?.Id ?? 0);
+        }
+        if (fileId > 0)
+        {
+            return $"https://render.worldofwarcraft.com/forever-{region}/icons/56/{fileId}.jpg";
+        }
+        return null;
     }
 
     //Forever's character images can 404 for many hours after the profile works, so a

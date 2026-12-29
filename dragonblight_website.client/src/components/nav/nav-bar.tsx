@@ -25,6 +25,7 @@ interface NavTab {
 const tabs: NavTab[] = [
   { label: "Home", to: "/", match: "/" },
   { label: "Rankings", to: "/rankings", match: "/rankings" },
+  { label: "Guilds", to: "/guild-rankings", match: "/guild" }, //a guild's own page is under it too
   { label: "Activity", to: "/activity", match: "/activity" },
   { label: "Cutoffs", to: "/cutoffs", match: "/cutoffs" },
   { label: "Stats", to: "/class-stats/us/3v3", match: "/class-stats" },
@@ -110,8 +111,7 @@ function NavBar() {
             <Link to="/" className="flex-none" aria-label="Dragonblight home">
               <DragonLogo />
             </Link>
-            {/* on a phone the logo, this and the menu button all have to fit on one row */}
-            <div className="flex flex-none items-center ml-4 max-[500px]:ml-2">
+            <div className="flex flex-none ml-3 max-[500px]:ml-1.5">
               <FlavorToggle />
             </div>
           </div>
@@ -178,6 +178,7 @@ function NavBar() {
                       {/* the ladder pages have no Forever data yet */}
                       {!isForever && (<>
                         <MobileLink href={flavorHref("/rankings")} active={pathname.startsWith("/rankings")}>Rankings</MobileLink>
+                        <MobileLink href={flavorHref("/guild-rankings")} active={pathname.startsWith("/guild")}>Guilds</MobileLink>
                         <MobileLink href={flavorHref("/activity")} active={pathname.startsWith("/activity")}>Activity</MobileLink>
                         <MobileLink href={flavorHref("/cutoffs")} active={pathname.startsWith("/cutoffs")}>Cutoffs</MobileLink>
                         <MobileLink href={flavorHref("/class-stats")} active={pathname.startsWith("/class-stats")}>Stats</MobileLink>

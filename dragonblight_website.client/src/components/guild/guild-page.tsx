@@ -1,11 +1,16 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
-import { Callout, Card, Flex, Heading, Skeleton, Table, Text } from "@radix-ui/themes";
-import { ChevronDownIcon, ChevronUpIcon, InfoCircledIcon } from "@radix-ui/react-icons";
+import { Callout, Skeleton } from "@radix-ui/themes";
+import { InfoCircledIcon } from "@radix-ui/react-icons";
 import { Dragonblight } from "../../clients/Dragonblight";
-import { ClassColor } from "../../helpers/classColorHelper";
-import { raceIcon } from "../../helpers/forever-names";
-import { LadderPagination } from "../ladder-controls/ladder-controls";
+import { rankOneRatingClass } from "../../helpers/ratingTierHelper";
+import { emptyGuildFilter, GuildFilter, factionName, formatNumber, profilePath } from "./guild-helpers";
+import { GuildBrackets, GuildMakeup, GuildMember, GuildMembers } from "./guild-members";
+import "./guild-page.css";
+
+//how often a guild whose specs are still being looked up is asked for again, and how many times
+const specsPollMs = 6000;
+const specsPollLimit = 100;
 
 type LoadState = "loading" | "loaded" | "notFound" | "error";
 
@@ -17,121 +22,153 @@ interface LoadResult {
   page?: Dragonblight.GuildPage;
 }
 
-const iconStyle = { maxHeight: "22px", maxWidth: "22px" };
+export type GuildTab = "members" | "rankings" | "makeup";
 
-//members per page, the same as a page of the ladders
-const pageSize = 50;
+const tabLabels: Record<GuildTab, string> = {
+  members: "Members",
+  rankings: "Rankings",
+  makeup: "Composition",
+};
 
-type SortColumn = "rank" | "level";
+const tabs: GuildTab[] = ["members", "rankings", "makeup"];
 
-//rank starts guild master first and level starts highest first; the same header again reverses it
-interface SortChoice {
-  column: SortColumn;
-  ascending: boolean;
-}
-
-//the page of the roster being shown, tagged with the guild it belongs to
-interface PageChoice {
-  key: string;
-  page: number;
-}
-
-//orders the whole roster before it's split into pages; ties fall back to the other column, then the name
-function sortMembers(members: Dragonblight.GuildPageMember[], sort: SortChoice): Dragonblight.GuildPageMember[] {
-  let direction = -1;
-  if (sort.ascending) {
-    direction = 1;
-  }
-  return [...members].sort((a, b) => {
-    let first = a.rank - b.rank;
-    let second = b.level - a.level;
-    if (sort.column === "level") {
-      first = a.level - b.level;
-      second = a.rank - b.rank;
-    }
-    if (first !== 0) {
-      return first * direction;
-    }
-    if (second !== 0) {
-      return second;
-    }
-    return a.name.localeCompare(b.name);
-  });
-}
-
-function SortHeader(props: { label: string; column: SortColumn; sort: SortChoice; onSort: (column: SortColumn) => void; justify?: "center" }) {
-  let arrow = null;
-  if (props.sort.column === props.column) {
-    arrow = <ChevronDownIcon />;
-    if (props.sort.ascending) {
-      arrow = <ChevronUpIcon />;
-    }
-  }
-  let alignClass = "";
-  if (props.justify === "center") {
-    alignClass = " mx-auto";
-  }
+export function GuildTabs(props: { tabs: GuildTab[]; tab?: GuildTab; onTab?: (tab: GuildTab) => void }) {
   return (
-    <Table.ColumnHeaderCell justify={props.justify}>
-      <button
-        type="button"
-        onClick={() => props.onSort(props.column)}
-        className={"inline-flex items-center gap-1 cursor-pointer hover:text-white" + alignClass}
-        aria-label={`Sort by ${props.label.toLowerCase()}`}
-      >
-        {props.label}
-        {arrow}
-      </button>
-    </Table.ColumnHeaderCell>
+    <nav className="guild-tabs" aria-label="Guild">
+      {props.tabs.map((tab) => (
+        <button key={tab} type="button" disabled={props.onTab === undefined} aria-pressed={props.tab === tab} onClick={() => props.onTab?.(tab)}>
+          {tabLabels[tab]}
+        </button>
+      ))}
+    </nav>
   );
 }
 
-//Blizzard's API gives rank numbers only, not the guild's own rank names
-function rankLabel(rank: number): string {
-  if (rank === 0) {
-    return "Guild Master";
-  }
-  return `Rank ${rank}`;
-}
-
-function showUnknownIcon(e: React.SyntheticEvent<HTMLImageElement>) {
-  if (!e.currentTarget.src.endsWith("/unknown.png")) {
-    e.currentTarget.src = "/unknown.png";
-  }
-}
-
-function MemberRow(props: { member: Dragonblight.GuildPageMember; region: string }) {
-  const m = props.member;
+//the guild's size on one line, and after it what phones leave out
+export function GuildFacts(props: { members: GuildMember[]; more: string[] }) {
   return (
-    <Table.Row align="center">
-      <Table.Cell>
-        <Text size="2" color="gray">{rankLabel(m.rank)}</Text>
-      </Table.Cell>
-      <Table.RowHeaderCell>
-        <Link to={`/profile/${props.region}/${m.realmSlug}/${encodeURIComponent(m.name.toLowerCase())}`} className="flex items-center gap-2 hover:underline">
-          <img src={`/ClassIcons/${m.className}.png`} alt="" height="22px" width="22px" style={iconStyle} onError={showUnknownIcon} />
-          <span className="font-bold" style={{ color: ClassColor.get(m.className) }}>{m.name}</span>
-        </Link>
-      </Table.RowHeaderCell>
-      <Table.Cell justify="center">{m.level}</Table.Cell>
-      <Table.Cell>
-        <Flex align="center" gap="2">
-          <img src={raceIcon(m.raceName)} alt="" height="22px" width="22px" style={iconStyle} onError={showUnknownIcon} />
-          <span>{m.raceName}</span>
-        </Flex>
-      </Table.Cell>
-    </Table.Row>
+    <span className="block">
+      {formatNumber(props.members.length)} members
+      {props.more.length > 0 && <span className="guild-meta-more"> · {props.more.join(" · ")}</span>}
+    </span>
   );
 }
 
-//A retail or MoP Classic guild: its name, realm and faction, then every member of its roster,
-//each linking to their profile. Route: /guild/:region/:realm/:guildSlug
+//a loaded guild. It's keyed on the guild, so another one starts on its first tab with nothing filtered
+function GuildView({ page }: { page: Dragonblight.GuildPage }) {
+  const region = page.region.toLowerCase();
+  const [tab, setTab] = useState<GuildTab>("members");
+  const [filter, setFilter] = useState<GuildFilter>(emptyGuildFilter);
+  const [rewards, setRewards] = useState<Dragonblight.PvpSeasonRewardWithRank[]>([]);
+  const [ladders, setLadders] = useState<Dragonblight.LadderBracket[]>([]);
+
+  //a failed lookup just leaves the ratings uncolored
+  useEffect(() => {
+    let cancelled = false;
+    const client = new Dragonblight.PvpLeaderboardClient();
+    client.getPvPRewards(region)
+      .then((loaded) => {
+        if (!cancelled) {
+          setRewards(loaded ?? []);
+        }
+      })
+      .catch(() => undefined);
+    client.getLadderBrackets(region)
+      .then((loaded) => {
+        if (!cancelled) {
+          setLadders(loaded ?? []);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [region]);
+
+  function cutoffClass(ladder: string, rating: number, className: string): string {
+    return rankOneRatingClass(rewards, ladders, ladder, rating, className, undefined, page.faction);
+  }
+
+  const faction = factionName(page.faction);
+  const score = page.score;
+  const members: GuildMember[] = page.members.map((member) => ({ ...member, path: profilePath(region, member.realmSlug, member.name) }));
+  const more: string[] = [];
+  if (page.foundedAt) {
+    const founded = new Date(page.foundedAt).toLocaleDateString("en-US", { month: "short", year: "numeric" });
+    more.push(`Founded ${founded}`);
+  }
+
+  return (
+    <div className="guild-page">
+      <header className="guild-top">
+        <div>
+          <h1>{page.name}</h1>
+          <p className="guild-meta">
+            <span className="block">
+              <img src={`/Factions/${faction}.png`} alt={faction} title={faction} width="24" height="24" className={"guild-faction " + faction.toLowerCase()} />
+              <b>{page.realmName}</b> <small>· {region.toUpperCase()}</small>
+            </span>
+            <GuildFacts members={members} more={more} />
+          </p>
+        </div>
+        {score && (
+          <div className="guild-score">
+            <button type="button" aria-label={`PvP score ${formatNumber(score.score)}`} onClick={() => setTab("rankings")}>
+              {formatNumber(score.score)}
+            </button>
+            <p>
+              PvP score
+              <Link to={`/guild-rankings/${region}`}>#{formatNumber(score.position)} {region.toUpperCase()}</Link>
+            </p>
+          </div>
+        )}
+      </header>
+      <GuildTabs tabs={tabs} tab={tab} onTab={setTab} />
+      <div className="guild-view">
+        {tab === "members" && (
+          <GuildMembers members={members} cutoffClass={cutoffClass} filter={filter} onFilter={setFilter} />
+        )}
+        {tab === "rankings" && <GuildBrackets score={score} region={region} cutoffClass={cutoffClass} />}
+        {tab === "makeup" && (
+          <GuildMakeup
+            members={members}
+            onFilter={(picked) => {
+              setFilter(picked);
+              setTab("members");
+            }}
+          />
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function GuildSkeleton(props: { tabs: GuildTab[] }) {
+  return (
+    <div className="guild-page" aria-busy="true">
+      <header className="guild-top">
+        <div>
+          <h1><Skeleton>Guild name</Skeleton></h1>
+          <p className="guild-meta">
+            <span className="block"><Skeleton>Bleeding Hollow · US</Skeleton></span>
+            <span className="block"><Skeleton>400 members</Skeleton></span>
+          </p>
+        </div>
+      </header>
+      <GuildTabs tabs={props.tabs} />
+      <div className="guild-view">
+        {[0, 1, 2, 3, 4, 5, 6, 7].map((row) => <Skeleton key={row} height="36px" mb="4"></Skeleton>)}
+      </div>
+    </div>
+  );
+}
+
+//A retail or MoP Classic guild: its name, realm and PvP score, then its members, its brackets and
+//its make-up in tabs. Route: /guild/:region/:realm/:guildSlug
 function GuildPage() {
   const { region, realm, guildSlug } = useParams();
   const requestKey = `${region}/${realm}/${guildSlug}`;
   const [result, setResult] = useState<LoadResult>();
-  const [pageChoice, setPageChoice] = useState<PageChoice>();
-  const [sort, setSort] = useState<SortChoice>({ column: "rank", ascending: true });
 
   let state: LoadState = "loading";
   let page: Dragonblight.GuildPage | undefined = undefined;
@@ -142,23 +179,38 @@ function GuildPage() {
 
   useEffect(() => {
     let cancelled = false;
-    new Dragonblight.GuildClient()
-      .getGuild(region, realm, guildSlug)
-      .then((loaded) => {
-        if (cancelled) return;
-        setResult({ key: requestKey, state: "loaded", page: loaded });
-      })
-      .catch((error) => {
-        if (cancelled) return;
-        if (error?.status === 404) {
-          setResult({ key: requestKey, state: "notFound" });
-        } else {
-          console.error(error);
-          setResult({ key: requestKey, state: "error" });
-        }
-      });
+    let timer: number | undefined = undefined;
+
+    function load(pollsLeft: number) {
+      new Dragonblight.GuildClient()
+        .getGuild(region, realm, guildSlug)
+        .then((loaded) => {
+          if (cancelled) return;
+          setResult({ key: requestKey, state: "loaded", page: loaded });
+          if (loaded.specsPending && pollsLeft > 0) {
+            timer = window.setTimeout(() => load(pollsLeft - 1), specsPollMs);
+          }
+        })
+        .catch((error) => {
+          //a guild that is already shown stays when only its specs couldn't be asked for again
+          if (cancelled || pollsLeft < specsPollLimit) return;
+          showError(error);
+        });
+    }
+
+    function showError(error: { status?: number }) {
+      if (error?.status === 404) {
+        setResult({ key: requestKey, state: "notFound" });
+      } else {
+        console.error(error);
+        setResult({ key: requestKey, state: "error" });
+      }
+    }
+
+    load(specsPollLimit);
     return () => {
       cancelled = true;
+      window.clearTimeout(timer);
     };
   }, [region, realm, guildSlug, requestKey]);
 
@@ -168,124 +220,18 @@ function GuildPage() {
       message = "Couldn't load this guild: Blizzard's API didn't answer. Try again in a minute.";
     }
     return (
-      <div className="w-[70vw] max-[800px]:w-[90vw]">
-        <Callout.Root color="red">
-          <Callout.Icon>
-            <InfoCircledIcon />
-          </Callout.Icon>
-          <Callout.Text className="text-white txt-shadow">{message}</Callout.Text>
-        </Callout.Root>
-      </div>
+      <Callout.Root color="red">
+        <Callout.Icon>
+          <InfoCircledIcon />
+        </Callout.Icon>
+        <Callout.Text className="text-white txt-shadow">{message}</Callout.Text>
+      </Callout.Root>
     );
   }
-
-  let factionName = "Alliance";
-  if (page?.faction === "HORDE") {
-    factionName = "Horde";
+  if (state === "loaded" && page) {
+    return <GuildView key={requestKey} page={page} />;
   }
-  const members = sortMembers(page?.members ?? [], sort);
-  const totalPages = Math.max(1, Math.ceil(members.length / pageSize));
-  let currentPage = 0;
-  if (pageChoice !== undefined && pageChoice.key === requestKey) {
-    currentPage = Math.min(pageChoice.page, totalPages - 1);
-  }
-  const shownMembers = members.slice(currentPage * pageSize, (currentPage + 1) * pageSize);
-
-  function changePage(newPage: number) {
-    setPageChoice({ key: requestKey, page: newPage });
-    window.scrollTo(0, 0);
-  }
-
-  function changeSort(column: SortColumn) {
-    if (sort.column === column) {
-      setSort({ column: column, ascending: !sort.ascending });
-    } else if (column === "rank") {
-      setSort({ column: "rank", ascending: true });
-    } else {
-      setSort({ column: "level", ascending: false });
-    }
-    setPageChoice({ key: requestKey, page: 0 });
-  }
-
-  return (
-    <div className="mobileOnlyFull w-[80vw] min-h-[90vh]">
-      <Flex direction="column" gap="3">
-        <Card className="[--card-background-color:#292c31]">
-          {state === "loading" && (
-            <Flex align="center" gap="3" className="p-1">
-              <Skeleton width="44px" height="44px"></Skeleton>
-              <Flex direction="column" gap="2">
-                <Skeleton width="220px" height="18px"></Skeleton>
-                <Skeleton width="160px" height="12px"></Skeleton>
-              </Flex>
-            </Flex>
-          )}
-          {state === "loaded" && page && (
-            <Flex align="center" gap="3" className="p-1">
-              <img src={`/ProfileFactions/${factionName}.png`} alt={factionName} height="44px" width="44px" style={{ maxHeight: "44px", maxWidth: "44px" }} />
-              <Flex direction="column" gap="1" className="min-w-0">
-                <Heading size="6" className="truncate">&lt;{page.name}&gt;</Heading>
-                <Text size="2" color="gray">
-                  {page.realmName} · {page.region.toUpperCase()} · {members.length.toLocaleString()} members
-                </Text>
-              </Flex>
-            </Flex>
-          )}
-        </Card>
-
-        {state === "loaded" && (
-          <LadderPagination
-            page={currentPage}
-            onPageChange={changePage}
-            size="compact"
-            className=""
-            navClassName="flex justify-end grow-0"
-            showCount
-            totalPages={totalPages}
-            totalItems={members.length}
-            itemLabel="Members"
-          />
-        )}
-        <Card className="[--card-background-color:#292c31]">
-          <div className="overflow-x-auto">
-            <Table.Root size="1">
-              <Table.Header>
-                <Table.Row>
-                  <SortHeader label="Rank" column="rank" sort={sort} onSort={changeSort} />
-                  <Table.ColumnHeaderCell>Name</Table.ColumnHeaderCell>
-                  <SortHeader label="Level" column="level" sort={sort} onSort={changeSort} justify="center" />
-                  <Table.ColumnHeaderCell>Race</Table.ColumnHeaderCell>
-                </Table.Row>
-              </Table.Header>
-              <Table.Body>
-                {state === "loading" &&
-                  [0, 1, 2, 3, 4, 5].map((i) => (
-                    <Table.Row key={i}>
-                      <Table.Cell colSpan={4}>
-                        <Skeleton height="18px"></Skeleton>
-                      </Table.Cell>
-                    </Table.Row>
-                  ))}
-                {shownMembers.map((member) => (
-                  <MemberRow key={member.realmSlug + "/" + member.name} member={member} region={page?.region ?? ""} />
-                ))}
-              </Table.Body>
-            </Table.Root>
-          </div>
-        </Card>
-        {state === "loaded" && totalPages > 1 && (
-          <LadderPagination
-            page={currentPage}
-            onPageChange={changePage}
-            size="compact"
-            className="pb-10"
-            navClassName="flex justify-end"
-            totalPages={totalPages}
-          />
-        )}
-      </Flex>
-    </div>
-  );
+  return <GuildSkeleton tabs={tabs} />;
 }
 
 export default GuildPage;

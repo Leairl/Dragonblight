@@ -18,3 +18,17 @@ export function pvpRankName(rank: number | null | undefined, faction: string | u
   //Keep unknown ranks or factions readable without assigning the wrong title.
   return (Number.isInteger(rank) ? ranks?.[rank - 1] : undefined) ?? `Rank ${rank}`;
 }
+
+export const topPvpRank = allianceRanks.length;
+
+//The rank's badge, or undefined for a faction without its own set
+export function pvpRankIcon(rank: number, faction: string | undefined): string | undefined {
+  const file = String(rank).padStart(2, "0") + ".jpg";
+  if (faction?.toUpperCase() === "ALLIANCE") {
+    return "/PvpRanks/a" + file;
+  }
+  if (faction?.toUpperCase() === "HORDE") {
+    return "/PvpRanks/h" + file;
+  }
+  return undefined;
+}

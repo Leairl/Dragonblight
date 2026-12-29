@@ -12,20 +12,26 @@ namespace Dragonblight_Website.Server.Controllers
         private readonly ILogger<ActivityController> _logger;
         private readonly IWarcraftRedisProxy _warcraftCachedData; //underscore is syntax to global variable
         private readonly ActivityHistoryService _activityHistory;
-        public ActivityController(ILogger<ActivityController> logger, IWarcraftRedisProxy warcraftCachedData, ActivityHistoryService activityHistory)
+        private readonly SupporterService _supporters;
+        public ActivityController(ILogger<ActivityController> logger, IWarcraftRedisProxy warcraftCachedData, ActivityHistoryService activityHistory, SupporterService supporters)
         {
+            _supporters = supporters;
             _activityHistory = activityHistory;
             _logger = logger;
             _warcraftCachedData = warcraftCachedData; //dependency injection to IWarcraftRedisProxy cs file
         }
         //view "day" (the default) adds up each player's last 24 hours, highest rating first, and "3days", "7days" and "14days"
-        //do the same for longer; "recent" lists every change of the last 24 hours on its own, latest first
+        //do the same for longer, as does "month" for supporters; "recent" lists every change of the last 24 hours on its own, latest first
         [HttpGet("LadderHistory")]
         public async Task<ActionResult<List<ActivityCharacterSummary>>> GetLadderHistory(string bracket, string region, int skip, int take, string view = "day")
         {
             try
             {
                 var flavor = HttpContext.GetGameFlavor();
+                if (!await CanSee(view))
+                {
+                    return StatusCode(403, "Supporters only.");
+                }
                 if (ActivityWindow.LongPeriods.TryGetValue(view, out var period))
                 {
                     var longRows = await _activityHistory.Rows(bracket, region, null, period, flavor);
@@ -52,6 +58,10 @@ namespace Dragonblight_Website.Server.Controllers
             try
             {
                 var flavor = HttpContext.GetGameFlavor();
+                if (!await CanSee(view))
+                {
+                    return StatusCode(403, "Supporters only.");
+                }
                 if (ActivityWindow.LongPeriods.TryGetValue(view, out var period))
                 {
                     var longRows = await _activityHistory.Rows(bracket, region, classes, period, flavor);
@@ -81,6 +91,16 @@ namespace Dragonblight_Website.Server.Controllers
                 _logger.LogError(ex, "An error occurred while fetching filtered ladder history.");
                 return StatusCode(500, "An error occurred while processing your request.");
             }
+        }
+
+        private async Task<bool> CanSee(string view)
+        {
+            if (view != ActivityWindow.SupporterView)
+            {
+                return true;
+            }
+            var userId = LfgAccountService.UserId(User);
+            return userId != null && await _supporters.IsSupporter(userId.Value);
         }
 
         //In the day view a player counts as the spec they played last, and all of their changes are kept with it

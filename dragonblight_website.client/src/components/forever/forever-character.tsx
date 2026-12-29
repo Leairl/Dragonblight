@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { ComponentProps, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
-import { Callout, IconButton, Card, Flex, SegmentedControl, Skeleton } from "@radix-ui/themes";
+import { Button, Callout, Card, Flex, SegmentedControl, Skeleton } from "@radix-ui/themes";
 import { InfoCircledIcon, ReloadIcon } from "@radix-ui/react-icons";
 import { Dragonblight } from "../../clients/Dragonblight";
 import { ClassColor } from "../../helpers/classColorHelper";
@@ -10,7 +10,7 @@ import { specDisplayName, specIcon } from "../../helpers/forever-names";
 import ForeverProfessions from "./forever-professions/forever-professions";
 import ForeverOptimize from "./forever-optimize/forever-optimize";
 import ForeverPvp from "./forever-pvp/forever-pvp";
-import ForeverCharacterStats from "./forever-character-stats/forever-character-stats";
+import ForeverCharacterStats, { EmptyCharacterStats } from "./forever-character-stats/forever-character-stats";
 import ForeverReputations from "./forever-reputations/forever-reputations";
 import ForeverAchievements from "./forever-achievements/forever-achievements";
 import ForeverCollections from "./forever-collections/forever-collections";
@@ -20,8 +20,16 @@ import { openWowhead } from "../../helpers/wowhead-style";
 import WowheadStyleTooltip from "./wowhead-style-tooltip";
 import TapPopover from "../tap-popover/tap-popover";
 import ForeverTalents from "./forever-talents";
+import ForeverAlts from "./forever-alts";
+import { prefetchAlts, selectAlts } from "../profile/profile-alts/use-alts";
 import "../profile/profile-equipment/profile-equipment.css";
 import Nameplate, { NameplateSkeleton } from "../profile/nameplate";
+import SupporterBadge from "../profile/supporter-badge";
+import { useIsSupporter } from "../profile/use-is-supporter";
+import { useProfileViews } from "../profile/use-profile-views";
+import CharacterSilhouette from "../profile/character-silhouette";
+import HiddenLabel from "../profile/hidden-label";
+import { characterRender } from "../../helpers/character-render";
 import ClassStage from "../class-stage/class-stage";
 import "./forever-character.css";
 declare const $WowheadPower: { refreshLinks: () => void } | undefined;
@@ -201,11 +209,11 @@ function nameFromSlug(slug: string): string {
 }
 
 // The tabs that load their own data, which starts as soon as the pointer or keyboard reaches the tab.
-// PvP and talents aren't tabs: they sit under the gear on the Profile tab.
-const dataTabs = [["optimize", "Optimize"], ["professions", "Professions"], ["reputations", "Reputations"], ["achievements", "Achievements"], ["collections", "Collections"]] as const;
+// PvP isn't a tab: it sits under the gear on the Profile tab.
+const dataTabs = [["talents", "Talents"], ["optimize", "Optimize"], ["professions", "Professions"], ["reputations", "Reputations"], ["achievements", "Achievements"], ["collections", "Collections"]] as const;
 
 // The tab in the URL, or gear (the Profile tab) when there is none or it isn't one of the tabs, which
-// includes old /pvp and /talents links.
+// includes old /pvp links.
 function foreverTab(urlTab: string | undefined) {
   if (dataTabs.some(([value]) => value === urlTab)) {
     return urlTab!;
@@ -213,10 +221,10 @@ function foreverTab(urlTab: string | undefined) {
   return "gear";
 }
 
-// The Refresh button the retail and classic profile has, as an icon at the far right of the header card: it drops
-// everything the server has cached for the character, then reloads the page, since each tab loads its
-// own data.
-function RefreshButton() {
+// The header card, with the Refresh button the retail and classic profile has as an icon at its far right,
+// after whatever children it is given. Refresh drops everything the server has cached for the character,
+// then reloads the page, since each tab loads its own data.
+function ForeverHeader({ children, ...nameplate }: ComponentProps<typeof Nameplate>) {
   const { region, characterSlug } = useParams();
   const [refreshing, setRefreshing] = useState(false);
   const [refreshMessage, setRefreshMessage] = useState("");
@@ -247,24 +255,28 @@ function RefreshButton() {
     reloadIconClass = "animate-spin";
   }
   return (
-    <Flex align="center" gap="2">
-      {refreshMessage && <span className="text-sm text-red-300" role="status">{refreshMessage}</span>}
-      <IconButton variant="soft" color="gray" size="1" className="forever-refresh" disabled={refreshing} onClick={refreshCharacter}
-        aria-label="Refresh character" title="Refresh character">
-        <ReloadIcon className={reloadIconClass} />
-      </IconButton>
-    </Flex>
+    <div className="forever-header-box">
+      <Nameplate {...nameplate}>
+        {children}
+        <Button variant="soft" color="gray" size="1" className="forever-refresh" disabled={refreshing} onClick={refreshCharacter}>
+          <ReloadIcon className={reloadIconClass} aria-hidden /> Refresh
+        </Button>
+      </Nameplate>
+      {refreshMessage && <div className="forever-refresh-message" role="status">{refreshMessage}</div>}
+    </div>
   );
 }
 
 // The header's class, spec, race and faction icons. The spec is the talent tree the character has put
 // the most points in, and is left out when they've spent none or Blizzard didn't say.
-function headerIcons(className: string, specName: string | null | undefined, raceAndGender: string, faction: string | undefined): string[] {
+function headerIcons(className: string, specName: string | null | undefined, raceAndGender: string | undefined, faction: string | undefined): string[] {
   const icons = [`/ProfileClassIcons/${className.toLowerCase().replace(" ", "")}.png`];
   if (specName && className) {
     icons.push(specIcon(specDisplayName(specName), className));
   }
-  icons.push(`/RaceIcons/${raceAndGender.toLowerCase().split(" ").join("")}.png`);
+  if (raceAndGender) {
+    icons.push(`/RaceIcons/${raceAndGender.toLowerCase().split(" ").join("")}.png`);
+  }
   icons.push(`/ProfileFactions/${faction}.png`);
   return icons;
 }
@@ -280,12 +292,15 @@ function guildLink(region: string | undefined, guildSlug: string, guildName: str
   );
 }
 
-function CharacterTabs() {
+function CharacterTabs(props: { unavailable?: boolean }) {
   const { region, characterSlug, urlTab } = useParams();
   const navigate = useNavigate();
-  const tab = foreverTab(urlTab);
+  let tab = foreverTab(urlTab);
+  if (props.unavailable) {
+    tab = "gear";
+  }
   return (
-    <div className="button-row">
+    <div className="button-row" inert={props.unavailable}>
       <SegmentedControl.Root className="forever-character-tabs" value={tab} onValueChange={(value) => {
         navigate(`/character/${region}/${encodeURIComponent(characterSlug ?? "")}${value === "gear" ? "" : `/${value}`}`, { replace: true });
       }}>
@@ -299,11 +314,53 @@ function CharacterTabs() {
   );
 }
 
-// A character Blizzard's API has no profile for, drawn from what the stats crawl last saw of
-// them in a guild roster: the same header card the full page has, and a note where the gear
-// would be. Rosters carry no gender, so the race icon is the male one.
-function RosterOnlyCharacter(props: { character: Dragonblight.ForeverStatsCharacter; region: string }) {
-  const { urlTab } = useParams();
+// What a tab shows that needs nothing from the character's profile, or null for the others.
+function tabContent(tab: string, requestKey: string) {
+  if (tab === "professions") {
+    return <ForeverProfessions key={requestKey} />;
+  }
+  if (tab === "reputations") {
+    return <ForeverReputations key={requestKey} />;
+  }
+  if (tab === "achievements") {
+    return <ForeverAchievements key={requestKey} />;
+  }
+  if (tab === "collections") {
+    return <ForeverCollections key={requestKey} />;
+  }
+  return null;
+}
+
+// The gear while it loads, the same layout the retail and classic profile shows
+function PaperdollSkeleton() {
+  return (
+    <div>
+      <Flex className="flex-row items-center">
+        <div className="flex-1"></div>
+      </Flex>
+      <div className="paperdoll pt-2">
+        <div className="paperdoll-column paperdoll-left">
+          {leftSlots.map((slot) => (
+            <SkeletonSlotRow key={slot} slot={slot} right={false} />
+          ))}
+        </div>
+        <Skeleton width="0px"></Skeleton>
+        <Skeleton className="model-skeleton mx-auto mt-1" width="350px" height="500px"></Skeleton>
+        <div className="paperdoll-column paperdoll-right">
+          {rightSlots.map((slot) => (
+            <SkeletonSlotRow key={slot} slot={slot} right={true} />
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// A character Blizzard's API has no profile for, drawn from what the stats crawl last saw of them in a
+// guild roster. The player may hide it, or Blizzard hasn't published it yet: its answer is the same.
+// The page is the blurred one retail and classic have for such a character, whichever tab was asked for.
+// Rosters carry no gender, so there is no race icon.
+function RosterOnlyCharacter(props: { character: Dragonblight.ForeverStatsCharacter }) {
   const c = props.character;
   let fullName = `${c.name} ${c.surname}`;
   if (c.name === "") {
@@ -313,48 +370,65 @@ function RosterOnlyCharacter(props: { character: Dragonblight.ForeverStatsCharac
   if (c.faction === "HORDE") {
     factionName = "Horde";
   }
-  const seenAt = new Date(c.seenAt);
-
   return (
-    <div className="profile-page grid">
-      <CharacterTabs />
+    <div className="profile-page not-found hidden-page grid">
+      <CharacterTabs unavailable />
       <div className="flex-wrap flex flex-row justify-center">
         <div className="flex flex-col">
-          <div className="page-container">
+          <div className="page-container not-found">
             <div className="center-column">
-              <Card className="mb-3 header-card border-card">
-                <Nameplate
+              <Card className="mb-3 header-card forever-header">
+                <ForeverHeader
                   name={`${fullName} - ${c.rulesetName}`}
                   color={ClassColor.get(c.className)}
-                  guild={guildLink(c.region, c.guildSlug, c.guildName)}
+                  guild={<div className="hidden-guild">
+                    {guildLink(c.region, c.guildSlug, c.guildName)}
+                    <HiddenLabel text="Profile unavailable" />
+                  </div>}
                   level={c.level}
-                  icons={headerIcons(c.className, c.specName, `${c.raceName}-m`, factionName)}
-                >
-                  <RefreshButton />
-                </Nameplate>
+                  icons={headerIcons(c.className, c.specName, undefined, factionName)}
+                />
               </Card>
-              <Card className="talent-row border-card">
-                {urlTab === "professions" ? <ForeverProfessions key={`${c.region}/${c.slug}`} /> : urlTab === "reputations" ? <ForeverReputations key={`${c.region}/${c.slug}`} /> : urlTab === "achievements" ? <ForeverAchievements key={`${c.region}/${c.slug}`} /> : urlTab === "collections" ? <ForeverCollections key={`${c.region}/${c.slug}`} /> : (
-                <Callout.Root color="amber">
-                  <Callout.Icon>
-                    <InfoCircledIcon />
-                  </Callout.Icon>
-                  <Callout.Text>
-                    Blizzard's API hasn't published this character's profile yet, so their gear isn't available.
-                    <div>
-                    What's shown comes from their guild's roster, last seen {seenAt.toLocaleString()} ({props.region.toUpperCase()}).
-                    </div>
-                  </Callout.Text>
-                </Callout.Root>)}
+              <Card className="paperdoll-card stage-card overflow-visible">
+                <PaperdollSkeleton />
+                <CharacterSilhouette name={fullName} raceName={c.raceName} src={characterRender(c.region, undefined, c.characterId)} neutral />
               </Card>
-              {foreverTab(urlTab) === "gear" && (
-                <Card className="talent-row border-card mt-3">
-                  <ForeverPvp key={`${c.region}/${c.slug}`} faction={c.faction} />
-                </Card>
-              )}
             </div>
           </div>
         </div>
+        <EmptyCharacterStats />
+      </div>
+    </div>
+  );
+}
+
+// The blurred page retail and classic show too, with the message over it
+function CharacterNotFound(props: { message: string }) {
+  return (
+    <div className="profile-page not-found grid">
+      <CharacterTabs unavailable />
+      <div className="flex-wrap flex flex-row justify-center">
+        <div className="flex flex-col">
+          <div className="page-container not-found">
+            <div className="not-found-overlay">
+              <Callout.Root color="red">
+                <Callout.Icon>
+                  <InfoCircledIcon />
+                </Callout.Icon>
+                <Callout.Text className="text-white txt-shadow">{props.message}</Callout.Text>
+              </Callout.Root>
+            </div>
+            <div className="center-column">
+              <Card className="mb-3 header-card forever-header">
+                <NameplateSkeleton />
+              </Card>
+              <Card className="paperdoll-card stage-card overflow-visible">
+                <PaperdollSkeleton />
+              </Card>
+            </div>
+          </div>
+        </div>
+        <EmptyCharacterStats />
       </div>
     </div>
   );
@@ -366,6 +440,9 @@ function RosterOnlyCharacter(props: { character: Dragonblight.ForeverStatsCharac
 // tab is left out for gear.
 function ForeverCharacter() {
   const { region, characterSlug, urlTab } = useParams();
+  const views = useProfileViews(region, characterSlug);
+  // Forever has no realms, so the character's slug goes in the server's place too
+  const isSupporter = useIsSupporter(region, characterSlug, characterSlug);
   const tab = foreverTab(urlTab);
   const requestKey = `${region}/${characterSlug}`;
   const [result, setResult] = useState<LoadResult>();
@@ -379,11 +456,16 @@ function ForeverCharacter() {
 
   useEffect(() => {
     let cancelled = false;
+    // Forever has no realms, so the character's slug goes in the server's place too
+    selectAlts(region ?? "", characterSlug ?? "", characterSlug ?? "");
     foreverClient
       .getCharacter(region, characterSlug)
       .then((loaded) => {
         if (cancelled) return;
         setResult({ key: requestKey, state: "loaded", page: loaded });
+        if (loaded?.profile) {
+          prefetchAlts(region ?? "", characterSlug ?? "", characterSlug ?? "");
+        }
       })
       .catch((error) => {
         if (cancelled) return;
@@ -409,26 +491,17 @@ function ForeverCharacter() {
   }, [page, tab]);
 
   if (state === "notFound" || state === "error") {
-    let message = `${characterSlug} not found. Blizzard's API has no profile for this character yet. New characters appear once they're level 10 and have logged out, and some the Armory already shows take longer to reach the API. Check the spelling and region, and try again later.`;
+    let message = `${nameFromSlug(characterSlug ?? "")} not found`;
     if (state === "error") {
-      message = "Couldn't load this character: Blizzard's API didn't answer. Try again in a minute.";
+      message = "Blizzard's API didn't answer";
     }
-    return (
-      <div className="w-[70vw] max-[800px]:w-[90vw]">
-        <Callout.Root color="red">
-          <Callout.Icon>
-            <InfoCircledIcon />
-          </Callout.Icon>
-          <Callout.Text className="text-white txt-shadow">{message}</Callout.Text>
-        </Callout.Root>
-      </div>
-    );
+    return <CharacterNotFound message={message} />;
   }
 
   // Blizzard's API had no profile, but the stats crawl has seen the character in a guild roster
   const rosterCharacter = page?.rosterCharacter;
   if (state === "loaded" && !page?.profile && rosterCharacter) {
-    return <RosterOnlyCharacter character={rosterCharacter} region={region ?? ""} />;
+    return <RosterOnlyCharacter character={rosterCharacter} />;
   }
 
   const profile = page?.profile;
@@ -440,6 +513,12 @@ function ForeverCharacter() {
     gender = "-f";
   }
   const guildSlug = guildSlugOf(profile?.guild);
+  let content = tabContent(tab, requestKey);
+  if (tab === "talents") {
+    content = <ForeverTalents key={requestKey} region={region ?? ""} characterSlug={characterSlug ?? ""} className={className} />;
+  } else if (tab === "optimize") {
+    content = <ForeverOptimize key={requestKey} />;
+  }
 
   return (
     <div className="profile-page grid">
@@ -448,66 +527,28 @@ function ForeverCharacter() {
         <div className="flex flex-col">
           <div className="page-container">
             <div className="center-column">
-              <Card className="mb-3 header-card border-card">
+              <Card className="mb-3 header-card forever-header border-card">
                 {state === "loading" && <NameplateSkeleton />}
                 {state === "loaded" && profile && (
-                  <Nameplate
+                  <ForeverHeader
                     name={`${profile.name} ${profile.surname} - ${profile.ruleset?.name}`}
                     color={ClassColor.get(className)}
                     guild={guildLink(region, guildSlug, profile.guild?.name)}
                     level={profile.level}
                     itemLevel={profile.equipped_item_level}
+                    views={views}
                     icons={headerIcons(className, page?.specName, `${profile.race?.name ?? ""}${gender}`, profile.faction?.name)}
                   >
-                    <RefreshButton />
-                  </Nameplate>
+                    {isSupporter && <SupporterBadge />}
+                    <ForeverAlts key={requestKey} region={region ?? ""} characterSlug={characterSlug ?? ""} />
+                  </ForeverHeader>
                 )}
               </Card>
-              {tab === "professions" ? (
-                <Card className="talent-row border-card">
-                  <ForeverProfessions key={requestKey} />
-                </Card>
-              ) : tab === "optimize" ? (
-                <Card className="talent-row border-card">
-                  <ForeverOptimize key={requestKey} />
-                </Card>
-              ) : tab === "reputations" ? (
-                <Card className="talent-row border-card">
-                  <ForeverReputations key={requestKey} />
-                </Card>
-              ) : tab === "achievements" ? (
-                <Card className="talent-row border-card">
-                  <ForeverAchievements key={requestKey} />
-                </Card>
-              ) : tab === "collections" ? (
-                <Card className="talent-row border-card">
-                  <ForeverCollections key={requestKey} />
-                </Card>
-              ) : <>
+              {content && <Card className="talent-row border-card">{content}</Card>}
+              {tab === "gear" && <>
               <Card className="paperdoll-card stage-card overflow-visible border-card">
                 {state === "loaded" && <ClassStage className={className} raceName={profile?.race?.name} render={render} />}
-                {/* while loading, the same layout the retail and classic profile shows */}
-                {state === "loading" && (
-                  <div>
-                    <Flex className="flex-row items-center">
-                      <div className="flex-1"></div>
-                    </Flex>
-                    <div className="paperdoll pt-2">
-                      <div className="paperdoll-column paperdoll-left">
-                        {leftSlots.map((slot) => (
-                          <SkeletonSlotRow key={slot} slot={slot} right={false} />
-                        ))}
-                      </div>
-                      <Skeleton width="0px"></Skeleton>
-                      <Skeleton className="model-skeleton mx-auto mt-1" width="350px" height="500px"></Skeleton>
-                      <div className="paperdoll-column paperdoll-right">
-                        {rightSlots.map((slot) => (
-                          <SkeletonSlotRow key={slot} slot={slot} right={true} />
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-                )}
+                {state === "loading" && <PaperdollSkeleton />}
                 {state === "loaded" && (
                   <div className="paperdoll pt-2">
                     <div className="paperdoll-column">
@@ -524,15 +565,9 @@ function ForeverCharacter() {
                   </div>
                 )}
               </Card>
-              {/* the Profile tab: gear, then PvP, then talents */}
+              {/* the Profile tab: gear, then PvP */}
               <Card className="talent-row border-card mt-3">
                 <ForeverPvp key={requestKey} faction={profile?.faction?.type} />
-              </Card>
-              <Card className="talent-row border-card mt-3">
-                {state === "loading" && <Skeleton height="420px"></Skeleton>}
-                {state === "loaded" && profile && (
-                  <ForeverTalents region={region ?? ""} characterSlug={characterSlug ?? ""} className={className} />
-                )}
               </Card>
               </>}
             </div>

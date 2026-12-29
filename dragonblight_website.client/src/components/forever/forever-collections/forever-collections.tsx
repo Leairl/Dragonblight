@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { ReactNode, useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router";
 import { Badge, Button, ChevronDownIcon, Flex, Heading, Progress, Skeleton, Text, TextField } from "@radix-ui/themes";
 import { Dragonblight } from "../../../clients/Dragonblight";
@@ -73,7 +73,7 @@ function EntryContent({ entry, src, pending, render }: { entry: CollectionEntry;
 
 // Mounts and pets open their creature render: a mount's thumbnail already is one, and a pet's comes
 // from its own creature display. Toys link to their item on Wowhead, whose tooltip says what the toy
-// does. Appearances only have icons, so their rows don't open.
+// does.
 function EntryList({ entries, icon, itemId, pending, render, region, onSelect }: {
   entries: CollectionEntry[]; icon: (id: number) => string | undefined; itemId?: (id: number) => number | undefined;
   pending: boolean; render?: boolean; region: string; onSelect: Select;
@@ -115,13 +115,64 @@ function EntryList({ entries, icon, itemId, pending, render, region, onSelect }:
   );
 }
 
-// Only mounted while its slot is open, so a slot's icons are fetched when someone looks at it.
-function AppearanceList({ entries, region, onSelect }: { entries: CollectionEntry[]; region: string; onSelect: Select }) {
-  const { icon, pending } = useCollectionIcons("appearance", region, entries);
-  return <EntryList entries={entries} icon={icon} pending={pending} region={region} onSelect={onSelect} />;
+// An item's name on Wowhead, whose tooltip shows the item.
+function ItemLink({ item, className, children }: { item: Dragonblight.ForeverAppearanceItem; className: string; children: ReactNode }) {
+  return (
+    <a className={className} href={wowheadUrl(`item=${item.id}`, "forever")} target="_blank" rel="noopener noreferrer"
+      data-wh-iconize-link="false" data-wh-rename-link="false">{children}</a>
+  );
 }
 
-function AppearanceSlot({ slot, query, region, onSelect }: { slot: Dragonblight.ForeverAppearanceSlot; query: string; region: string; onSelect: Select }) {
+// One look the account collected. The likeliest item names it, and the button lists the others that
+// share it, since any of them can be the one the account has.
+function AppearanceRow({ entry, src, pending }: { entry: CollectionEntry; src?: string; pending: boolean }) {
+  const [open, setOpen] = useState(false);
+  const items = entry.items ?? [];
+  const others = items.slice(1);
+  let className = "forever-collection-row";
+  if (entry.muted) {
+    className += " is-muted";
+  }
+  const content = <EntryContent entry={entry} src={src} pending={pending} />;
+  return (
+    <li className="forever-appearance">
+      <div className="forever-appearance-line">
+        {items.length > 0 && <ItemLink item={items[0]} className={`${className} forever-collection-link`}>{content}</ItemLink>}
+        {items.length === 0 && <div className={className}>{content}</div>}
+        {others.length > 0 && (
+          <button type="button" className="forever-appearance-more" aria-expanded={open}
+            aria-label={`${others.length} other items with the look of ${entry.name}`} onClick={() => setOpen(!open)}>
+            or {others.length}
+            <ChevronDownIcon aria-hidden />
+          </button>
+        )}
+      </div>
+      {open && (
+        <ul className="forever-appearance-others">
+          {others.map((item) => (
+            <li key={item.id}>
+              <ItemLink item={item} className="forever-collection-link">
+                <Text size="2" color={qualityColor(item.quality)}>{item.name}</Text>
+              </ItemLink>
+            </li>
+          ))}
+        </ul>
+      )}
+    </li>
+  );
+}
+
+// Only mounted while its slot is open, so a slot's icons are fetched when someone looks at it.
+function AppearanceList({ entries, region }: { entries: CollectionEntry[]; region: string }) {
+  const { icon, pending } = useCollectionIcons("appearance", region, entries);
+  return (
+    <ul className="forever-collection-list">
+      {entries.map((entry) => <AppearanceRow key={entry.key} entry={entry} src={icon(entry.id)} pending={pending} />)}
+    </ul>
+  );
+}
+
+function AppearanceSlot({ slot, query, region }: { slot: Dragonblight.ForeverAppearanceSlot; query: string; region: string }) {
   const [open, setOpen] = useState(false);
   const entries = useMemo(() => appearanceEntries(slot.appearances), [slot]);
   const filtered = filterEntries(entries, query);
@@ -138,7 +189,7 @@ function AppearanceSlot({ slot, query, region, onSelect }: { slot: Dragonblight.
         <ChevronDownIcon className="forever-appearance-chevron" aria-hidden />
       </summary>
       {expanded && (slot.count === 0 ? <Text as="p" size="2" color="gray">None collected.</Text>
-        : <AppearanceList entries={filtered} region={region} onSelect={onSelect} />)}
+        : <AppearanceList entries={filtered} region={region} />)}
     </details>
   );
 }
@@ -213,7 +264,7 @@ export default function ForeverCollections() {
           <Heading as="h3" size="3" mb="2">Appearances <Text size="2" color="gray" weight="regular">({appearances.toLocaleString()})</Text></Heading>
           {appearanceSlots.length === 0 ? <Text as="p" size="2" color="gray">No appearances collected.</Text> : (
             <div className="forever-appearance-slots">
-              {appearanceSlots.map((slot) => <AppearanceSlot key={slot.type || slot.name} slot={slot} query={query} region={region} onSelect={setPreview} />)}
+              {appearanceSlots.map((slot) => <AppearanceSlot key={slot.type || slot.name} slot={slot} query={query} region={region} />)}
             </div>
           )}
         </section>

@@ -59,7 +59,8 @@ public class LfgBlizzardService(LfgDbContext db, WarcraftClient warcraft, IMemor
         return listed;
     }
 
-    //the account's WoW: Forever characters, kept only as profile icon choices: no ratings and no LFG there.
+    //the account's WoW: Forever characters, kept as profile icon choices and to hide from alt lists: no ratings
+    //and no LFG there.
     //Forever characters have no realm; their slug ("name-surname") is stored as RealmSlug. Best effort: a
     //failure here leaves the Forever list as it was and doesn't fail the sign-in.
     private async Task SyncForever(long userId, string accessToken)

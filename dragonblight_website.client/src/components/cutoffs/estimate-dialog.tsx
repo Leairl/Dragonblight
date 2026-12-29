@@ -5,6 +5,7 @@ import { useNavigate } from "react-router";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Dragonblight } from "../../clients/Dragonblight";
 import { ClassColor } from "../../helpers/classColorHelper";
+import { dayLabel, ratingTicks, timeTicks } from "../../helpers/rating-graph";
 import { TitleColors } from "../../helpers/ratingTierHelper";
 import { realmDisplayName } from "../../helpers/realmNameHelper";
 import { classIcon, specIcon } from "../../helpers/classIconHelper";
@@ -47,10 +48,6 @@ function syncLabel(time: number): string {
   return new Date(time).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric" });
 }
 
-function dayLabel(time: number): string {
-  return new Date(time).toLocaleDateString(undefined, { month: "short", day: "numeric" });
-}
-
 //Every sync is saved, but the rating only moves on some of them. The graph keeps the syncs that moved it, plus the
 //first and the newest, and curves through them instead of stepping from one to the next. Moves right after each other
 //would put a kink in the curve, so only the last of those is kept.
@@ -71,28 +68,6 @@ function graphPoints(points: ChartPoint[], rating: "cutoff" | "estimated"): Char
     }
   }
   return [moved[0], ...kept];
-}
-
-//round numbers for the rating axis, with a little room above and below the line
-function ratingTicks(ratings: number[]): number[] {
-  const lowest = Math.min(...ratings);
-  const highest = Math.max(...ratings);
-  const step = [5, 10, 20, 25, 50, 100].find((size) => (highest - lowest) / size <= 4) ?? 200;
-  const ticks = [];
-  for (let tick = Math.floor((lowest - 3) / step) * step; tick < highest + 3 + step; tick += step) {
-    ticks.push(tick);
-  }
-  return ticks;
-}
-
-//evenly spaced dates from the first point to the newest
-function timeTicks(points: ChartPoint[]): number[] {
-  if (points.length < 2) {
-    return points.map((p) => p.time);
-  }
-  const first = points[0].time;
-  const span = points[points.length - 1].time - first;
-  return [0, 1, 2, 3, 4, 5, 6].map((tick) => first + (span * tick) / 6);
 }
 
 function roleText(entry: Dragonblight.EstimateInsideEntry): string {

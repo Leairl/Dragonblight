@@ -1,0 +1,95 @@
+/* The guild rankings: one ladder over the artwork */
+.guild-rankings {
+  width: 100%;
+  min-width: 0;
+  color: var(--db-text);
+  font-size: 14px;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+}
+.guild-rankings-top { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 24px 0 22px; }
+.guild-rankings-top .toolbar-right { margin-right: -7px; }
+.guild-rankings h1 {
+  font-size: 46px;
+  line-height: 1.08;
+  font-weight: 600;
+  letter-spacing: -0.035em;
+  color: #ffffff;
+  text-shadow: 0 2px 20px rgba(0, 0, 0, 0.63);
+}
+.guild-rankings button { cursor: pointer; text-align: right; }
+.guild-rankings :is(a, button):focus-visible { outline: 2px solid #ffffff; outline-offset: 2px; border-radius: 3px; }
+
+/* a little wider than the page's column, so a lit row has room around its first and last number */
+.guild-ladder { width: calc(100% + 32px); margin: 0 -16px; table-layout: fixed; border-collapse: collapse; }
+.guild-ladder .guild-col-position { width: 72px; }
+.guild-ladder .guild-col-rated { width: 68px; }
+.guild-ladder .guild-col-bracket { width: 84px; }
+.guild-ladder .guild-col-score { width: 156px; }
+.guild-ladder th { height: 44px; padding: 0; text-align: left; font-size: 13px; font-weight: 500; color: #b4bcc7; border-bottom: 1px solid rgba(255, 255, 255, 0.15); }
+.guild-rankings-sort {
+  height: 44px;
+  min-width: 36px;
+  margin-bottom: -1px;
+  vertical-align: bottom;
+  font-size: 13px;
+  font-weight: 500;
+  color: #b4bcc7;
+  border-bottom: 2px solid transparent;
+  transition: color 0.15s ease;
+}
+.guild-rankings-sort:hover { color: #ffffff; }
+.guild-rankings-sort[aria-pressed="true"] { color: #ffffff; border-color: var(--db-aurora); }
+.guild-ladder td { height: 56px; padding: 0; color: #b4bcc7; border-bottom: 1px solid rgba(255, 255, 255, 0.063); }
+.guild-ladder .number { text-align: right; }
+.guild-ladder tr > :first-child { padding-left: 16px; }
+.guild-ladder tr > :last-child { padding-right: 16px; }
+.guild-ladder tbody tr { transition: background-color 0.15s ease; }
+.guild-ladder tbody tr:hover { background: rgba(255, 255, 255, 0.03); }
+
+.guild-rankings .guild-position { font-family: var(--font-rating); font-size: 18px; font-weight: 600; color: #99a2ae; }
+.guild-row-link { display: block; padding: 5px 16px 5px 0; }
+.guild-row-name { display: block; font-family: var(--font-display); font-size: 16px; line-height: 22px; font-weight: 600; color: #f3f4f6; overflow-wrap: anywhere; }
+.guild-row-link:hover .guild-row-name { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+.guild-row-realm { display: flex; align-items: center; gap: 7px; font-size: 12.5px; line-height: 19px; color: var(--db-text-secondary); }
+.guild-row-realm img { flex: none; width: 18px; height: 18px; }
+.guild-rankings .guild-average { font-family: var(--font-rating); font-size: 18px; font-weight: 600; color: #8f98a5; }
+.guild-rankings .guild-average.sorted { color: #ffffff; }
+.guild-rankings .guild-no-average { color: #666e7a; }
+.guild-rankings .guild-row-score { font-family: var(--font-rating); font-size: 18px; font-weight: 600; color: #b4bcc7; }
+.guild-rankings .guild-row-score.sorted { color: #ffffff; }
+
+.guild-rankings-pages { margin-top: 24px; }
+
+@media (max-width: 1150px) {
+  .guild-ladder .guild-col-position { width: 60px; }
+  .guild-ladder .guild-col-rated { width: 56px; }
+  .guild-ladder .guild-col-bracket { width: 72px; }
+  .guild-ladder .guild-col-score { width: 124px; }
+}
+
+/* the table turns into a list at the same width, in guild-rankings.tsx: each guild's name over its averages */
+@media (max-width: 900px) {
+  .guild-rankings-top { padding: 8px 0 14px; }
+  .guild-rankings h1 { font-size: clamp(30px, 9.2vw, 36px); }
+  .guild-rankings-heads,
+  .guild-rankings-list li { display: grid; grid-template-columns: repeat(var(--guild-brackets), minmax(0, 1fr)) 88px; text-align: right; }
+  .guild-rankings-heads { border-bottom: 1px solid rgba(255, 255, 255, 0.15); }
+  .guild-rankings-heads button { justify-self: end; }
+  .guild-rankings-list li { padding: 8px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.063); }
+  .guild-row-top { display: flex; grid-column: 1 / -2; align-items: center; gap: 7px; min-width: 0; text-align: left; }
+  .guild-row-top .guild-position { flex: none; min-width: 22px; }
+  .guild-row-link { min-width: 0; padding: 2px 8px 2px 0; }
+  .guild-rankings-list .guild-row-score { align-self: center; }
+  .guild-rankings .guild-position,
+  .guild-rankings .guild-average,
+  .guild-rankings .guild-row-score { font-size: 16px; line-height: 24px; }
+}
+/* keeps a space between 3v3 and Shuffle */
+@media (max-width: 480px) {
+  .guild-rankings-heads .guild-rankings-sort { min-width: 0; font-size: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .guild-rankings-sort,
+  .guild-ladder tbody tr { transition: none; }
+}

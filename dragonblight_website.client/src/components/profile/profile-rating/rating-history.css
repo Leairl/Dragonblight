@@ -1,22 +1,27 @@
-/* the rating history graph, on the profile page and on the LFG player card */
-.rating-history-chart {
-  margin: 16px 0;
-}
+/* the rating history graph, on the profile page and on the LFG player card.
+   Its card, readout and graph are the cutoff popup's, in cutoffs/estimate-dialog.css */
 .rating-history-message {
-  margin: 32px 0;
-  text-align: center;
-  color: #8f857c;
+  display: grid;
+  place-items: center;
+  height: 250px; /* as tall as the graph and its readout, so the popup doesn't jump */
+  color: var(--db-text-secondary);
 }
-.rating-history-tooltip {
-  background: #1d1f23;
-  border: 1px solid #ffffff24;
-  border-radius: 4px;
-  padding: 8px 10px;
-  font-size: 12px;
-  width: 200px;
-  color: #f6ede2;
+.rating-history-readout {
+  font-variant-numeric: tabular-nums;
 }
-.rating-history-tooltip-time {
-  color: #8f857c;
-  margin-bottom: 4px;
+.rating-history-dialog .estimate-close:hover {
+  background: none;
+}
+@media only screen and (max-width: 640px) {
+  /* the rating on its own line; the facts under it keep two, so the graph stays put between points */
+  .rating-history-readout {
+    align-content: flex-start;
+    min-height: 80px;
+  }
+  .rating-history-readout strong {
+    flex-basis: 100%;
+  }
+  .rating-history-message {
+    height: 298px;
+  }
 }

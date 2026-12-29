@@ -1,0 +1,103 @@
+/* The player population card at the top of the WoW Forever Stats page */
+.population-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 18px 36px;
+  align-items: center;
+  margin-bottom: 14px;
+  padding: 20px 24px;
+  color: #c6ccd6;
+  background: color-mix(in srgb, var(--db-surface) 88%, transparent);
+  border: 1px solid var(--db-border-strong);
+  border-radius: 12px;
+  backdrop-filter: blur(14px);
+}
+.population-card h2 {
+  font-family: var(--font-display);
+  font-size: 15px;
+  line-height: 22px;
+  font-weight: 500;
+}
+.population-total { font-size: 14px; }
+.population-total b {
+  margin-right: 6px;
+  font-family: var(--font-rating);
+  font-size: 32px;
+  line-height: 40px;
+  font-weight: 600;
+  color: #ffffff;
+}
+.population-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 14px;
+  font-size: 13px;
+  line-height: 22px;
+  color: var(--db-text-secondary);
+}
+.population-facts button {
+  text-decoration: underline;
+  text-decoration-color: rgba(255, 255, 255, 0.3);
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+.population-facts button:hover { color: var(--db-text); }
+
+.population-factions { display: flex; gap: 32px; }
+/* the rulesets and regions are tabs on one line, like the guild pages' */
+.population-options {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: space-between;
+  gap: 24px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+.population-rulesets, .population-regions { display: flex; gap: 40px; }
+.population-option {
+  margin-bottom: -1px;
+  padding: 4px 0 8px;
+  text-align: left;
+  white-space: nowrap;
+  color: #a5aebb;
+  border-bottom: 2px solid transparent;
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+.population-option:disabled { cursor: default; }
+.population-option:not(:disabled):hover { color: #ffffff; border-color: rgba(255, 255, 255, 0.35); }
+.population-option[aria-pressed="true"],
+.population-option[aria-pressed="true"]:hover { color: #ffffff; border-color: var(--db-aurora); }
+.population-name {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--font-display);
+  font-size: 14px;
+  line-height: 22px;
+  font-weight: 500;
+}
+.population-name img { flex: none; object-fit: cover; }
+.population-name .region-flag { width: 18px; height: 12px; border-radius: 2px; }
+.population-count { display: flex; align-items: baseline; gap: 8px; font-size: 13px; line-height: 24px; color: var(--db-text-secondary); }
+.population-count b { font-family: var(--font-rating); font-size: 18px; font-weight: 600; color: #ffffff; }
+.population-card button:focus-visible { outline: 2px solid #ffffff; outline-offset: 2px; }
+/* what isn't picked is dimmed, name and number */
+.population-option .population-name,
+.population-option .population-count b { color: #98a2b0; transition: color 0.15s ease; }
+.population-option .population-count { color: #7f8997; }
+.population-option:not(:disabled):hover :is(.population-name, b),
+.population-option[aria-pressed="true"] :is(.population-name, b) { color: #ffffff; }
+.population-option[aria-pressed="true"] .population-count { color: #c6ccd6; }
+
+@media (max-width: 1100px) {
+  .population-rulesets, .population-regions { gap: 26px; }
+}
+@media (max-width: 760px) {
+  .population-card { grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 16px; }
+  .population-options { display: grid; gap: 14px; border-bottom: 0; }
+  .population-rulesets, .population-regions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 14px; }
+  .population-option { margin: 0; padding-bottom: 5px; border-bottom-color: rgba(255, 255, 255, 0.12); }
+  .population-count { gap: 6px; }
+  .population-total b { font-size: 28px; line-height: 36px; }
+}

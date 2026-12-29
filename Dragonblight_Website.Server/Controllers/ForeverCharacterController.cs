@@ -22,7 +22,7 @@ namespace Dragonblight_Website.Server.Controllers
         }
 
         //a name, a hyphen and a surname, each made of letters (accented ones included)
-        private static bool IsCharacterSlug(string slug)
+        internal static bool IsCharacterSlug(string slug)
         {
             var parts = slug.Split('-');
             if (parts.Length != 2)
@@ -305,7 +305,7 @@ namespace Dragonblight_Website.Server.Controllers
         }
 
         //A character's mounts, pets, toys and appearances in one call, with Forever's totals for each.
-        //Appearances are counted per slot: there are hundreds and none has a name in the collection.
+        //Appearances are the whole account's, not only this character's, and are counted per slot.
         //404 when Blizzard has none of the four for the character.
         [HttpGet("GetCollections")]
         [ProducesResponseType(typeof(ForeverCollectionsPage), StatusCodes.Status200OK)]
@@ -323,13 +323,16 @@ namespace Dragonblight_Website.Server.Controllers
                 var toysTask = _warcraftCachedData.GetForeverToys(characterSlug, region);
                 var transmogsTask = _warcraftCachedData.GetForeverTransmogs(characterSlug, region);
                 var totalsTask = _warcraftCachedData.GetForeverCollectionTotals(region);
-                await Task.WhenAll(mountsTask, petsTask, toysTask, transmogsTask, totalsTask);
+                var wornTask = WornItems(characterSlug, region);
+                await Task.WhenAll(mountsTask, petsTask, toysTask, transmogsTask, totalsTask, wornTask);
                 var (mounts, pets, toys, transmogs) = (mountsTask.Result, petsTask.Result, toysTask.Result, transmogsTask.Result);
                 if (mounts == null && pets == null && toys == null && transmogs == null) return NotFound(new ProblemDetails
                 {
                     Status = StatusCodes.Status404NotFound,
                     Title = "Collection data is not available for this character."
                 });
+                //the pets also tell which characters share this account
+                await _warcraftCachedData.FileForeverPets(characterSlug, region, pets);
                 CacheCharacterData();
                 return Ok(new ForeverCollectionsPage
                 {
@@ -337,7 +340,7 @@ namespace Dragonblight_Website.Server.Controllers
                     pets = pets?.Pets?.Where(p => p.Species != null).OrderBy(p => p.Species!.Name).ToArray() ?? [],
                     toys = toys?.Toys?.Where(t => t.Toy != null).OrderBy(t => t.Toy!.Name).ToArray() ?? [],
                     unlockedBattlePetSlots = pets?.UnlockedBattlePetSlots,
-                    appearanceSlots = await AppearanceSlots(transmogs, region),
+                    appearanceSlots = await AppearanceSlots(transmogs, wornTask.Result, region),
                     totals = totalsTask.Result,
                 });
             }
@@ -348,47 +351,62 @@ namespace Dragonblight_Website.Server.Controllers
             }
         }
 
+        //The items the character has on, and the ones their transmogs show: looks known to come from that item.
+        //Only used to list those first, so the page does without them when they can't be read.
+        private async Task<HashSet<int>> WornItems(string characterSlug, string region)
+        {
+            var worn = new HashSet<int>();
+            try
+            {
+                var equipment = await _warcraftCachedData.GetForeverEquipment(characterSlug, region);
+                foreach (var equipped in equipment?.EquippedItems ?? [])
+                {
+                    if (equipped.Item != null)
+                    {
+                        worn.Add(equipped.Item.Id);
+                    }
+                    if (equipped.Transmog?.Item != null)
+                    {
+                        worn.Add(equipped.Transmog.Item.Id);
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Forever equipment of {Slug} in {Region} unavailable for their collections.", characterSlug, region);
+            }
+            return worn;
+        }
+
         //Blizzard splits some slots that share a name (chest and robe, both "Chest"), so slots are merged
-        //by name, in Blizzard's order, listing each appearance once. Names come from Forever's item
-        //catalog. Appearances with no item in it, and the game's "Hidden Helm"-style items that hide a
-        //slot, aren't anything a player collected, so they are left out of the lists and the counts.
-        //When the catalog can't be read the page still gets every appearance, just unnamed.
-        private async Task<ForeverAppearanceSlot[]> AppearanceSlots(ForeverTransmogsCollection? transmogs, string region)
+        //by name, in Blizzard's order, listing each appearance once. Every look the account collected is
+        //listed, with the items it can have come from. Only those that can't be named and the game's
+        //"Hidden Helm"-style items that hide a slot are left out.
+        private async Task<ForeverAppearanceSlot[]> AppearanceSlots(ForeverTransmogsCollection? transmogs, HashSet<int> worn, string region)
         {
             var groups = (transmogs?.Slots ?? [])
                 .GroupBy(slot => slot.Slot?.Name ?? slot.Slot?.Type ?? "Unknown slot")
                 .Select(group => (type: group.First().Slot?.Type ?? "", name: group.Key,
                     ids: group.SelectMany(slot => slot.Appearances ?? []).Select(a => a.Id).Distinct().ToArray()))
                 .ToArray();
-            Dictionary<int, ForeverAppearanceName>? names = null;
+            var allIds = groups.SelectMany(g => g.ids).Distinct().ToArray();
+            var fromSearch = new Dictionary<int, ForeverAppearanceItem[]>();
             try
             {
-                names = await _warcraftCachedData.GetForeverAppearanceNames(groups.SelectMany(g => g.ids).ToArray(), region);
+                fromSearch = await _warcraftCachedData.GetForeverAppearanceItems(allIds, region);
             }
             catch (Exception ex)
             {
-                _logger.LogWarning(ex, "Forever appearance catalog unavailable in {Region}; appearances are sent unnamed.", region);
+                _logger.LogWarning(ex, "Forever item search unavailable in {Region}; appearances are named from the game file alone.", region);
             }
-            bool Shown(int id)
-            {
-                if (names == null)
-                {
-                    return true;
-                }
-                var name = names.GetValueOrDefault(id)?.name;
-                return !string.IsNullOrEmpty(name) && !name.StartsWith("Hidden ", StringComparison.OrdinalIgnoreCase);
-            }
-            return groups.Select(group => (group.type, group.name, ids: group.ids.Where(Shown).ToArray())).Select(group => new ForeverAppearanceSlot
+            //Blizzard has no page for the items the game file can't name, so they are left out rather than asked for
+            var items = allIds.ToDictionary(id => id, id => ForeverAppearances.ItemsOf(id, fromSearch.GetValueOrDefault(id) ?? [], worn).Where(item => item.name != null).ToArray());
+            return groups.Select(group => (group.type, group.name, ids: group.ids.Where(id => !ForeverAppearances.IsHidden(items[id])).ToArray())).Select(group => new ForeverAppearanceSlot
             {
                 type = group.type,
                 name = group.name,
                 count = group.ids.Length,
-                appearances = group.ids.Select(id => new ForeverAppearance
-                {
-                    id = id,
-                    name = names?.GetValueOrDefault(id)?.name,
-                    quality = names?.GetValueOrDefault(id)?.quality,
-                }).ToArray(),
+                appearances = group.ids.Select(id => new ForeverAppearance { id = id, items = items[id] }).ToArray(),
             }).ToArray();
         }
 
@@ -406,7 +424,7 @@ namespace Dragonblight_Website.Server.Controllers
                 "mount" => _warcraftCachedData.GetForeverMountImage,
                 "pet" => _warcraftCachedData.GetForeverPetIcon,
                 "toy" => _warcraftCachedData.GetForeverToyIcon,
-                "appearance" => (_, _) => Task.FromResult<string?>(null),
+                "appearance" => _warcraftCachedData.GetForeverAppearanceIcon,
                 _ => null,
             };
             if (lookup == null) return BadRequest("kind must be mount, pet, toy or appearance");
@@ -414,12 +432,6 @@ namespace Dragonblight_Website.Server.Controllers
                 return BadRequest($"Provide between 1 and {MaxCollectionIconBatch} positive IDs.");
             try
             {
-                if (kind == "appearance")
-                {
-                    //one catalog read for the whole batch gives most appearances their item's icon media
-                    var names = await _warcraftCachedData.GetForeverAppearanceNames(ids, region);
-                    lookup = (id, r) => _warcraftCachedData.GetForeverAppearanceIcon(id, names.GetValueOrDefault(id)?.mediaId, r);
-                }
                 var rows = await Task.WhenAll(ids.Distinct().Select(async id =>
                 {
                     var icon = lookup(id, region);
@@ -776,10 +788,9 @@ namespace Dragonblight_Website.Server.Controllers
     public class ForeverAppearance
     {
         public int id { get; init; }
-        //null for an appearance with no item in Blizzard's API, or when the catalog couldn't be read
-        public string? name { get; init; }
-        //e.g. "EPIC"
-        public string? quality { get; init; }
+        //the items it can have come from, likeliest first: Blizzard doesn't say which one the account owns.
+        //Empty when none of them has a name.
+        public ForeverAppearanceItem[] items { get; init; } = [];
     }
 
     public class ForeverCollectionIcon

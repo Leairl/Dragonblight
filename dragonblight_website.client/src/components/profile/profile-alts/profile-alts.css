@@ -46,18 +46,36 @@
     min-width: 0;
 }
 
+/* one spec's rating after the other */
+.alt-solo-cell {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 14px;
+}
+
 .alt-solo-cell .alt-rating {
     display: inline-flex;
     align-items: center;
     white-space: nowrap;
-    padding: 2px 6px 2px 2px;
-    border: 1px solid var(--gray-a5);
-    border-radius: 4px;
-    background: var(--gray-a2);
 }
 
 .alt-none {
     opacity: .35;
+}
+
+/* a line of text high, so the row is as tall as with the rating in it */
+.alt-pending {
+    display: inline-block;
+    width: 34px;
+    height: 12px;
+    vertical-align: middle;
+}
+
+.alt-class-icon {
+    flex: none;
+    width: 25px;
+    height: 25px;
+    object-fit: contain;
 }
 
 .alt-cards {
@@ -114,9 +132,6 @@
     opacity: .7;
 }
 
-.alt-spec {
-    opacity: .7;
-}
 .chevron-icon {
     display: inline-flex;
     padding-left: 4px;
@@ -128,7 +143,7 @@
     }
 }
 /* the pane beside the stats on a smaller screen: the columns give up width, and nothing runs off the side */
-@container (max-width: 800px) {
+@container (max-width: 860px) {
     .alt-card,
     .alt-grid-header {
         min-width: 0;
@@ -147,9 +162,12 @@
         display: none;
     }
     .alt-solo-cell {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 4px;
+        gap: 4px 10px;
+    }
+    /* as tall as a Shuffle rating, so a row doesn't grow when one arrives */
+    .alt-cards .alt-card .alt-cell:not(.alt-character) {
+        min-height: 24px;
+        align-content: center;
     }
 }
 @media only screen and (max-width: 800px) {

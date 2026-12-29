@@ -86,11 +86,11 @@ const ProfileExperience: FC<ProfileExperienceProps> = ({ characterNotFound }) =>
                 const seasonalTitle = s.name?.split(":")[0];
                 const icon = seasonalIcon(s);
                 return (
-                  <AchievementLink key={s.id} id={s.id} className="experience-row">
+                  <div key={s.id} className="experience-row">
                     <div className="experience-season text-shadow-md text-shadow-black">
                       {s.season}
                     </div>
-                    <div className="flex flex-row">
+                    <AchievementLink id={s.id} className="experience-link">
                       <div className="experience-icon-slot">
                         {icon && (
                           <img
@@ -100,11 +100,11 @@ const ProfileExperience: FC<ProfileExperienceProps> = ({ characterNotFound }) =>
                           />
                         )}
                       </div>
-                      <div className={(TitleColors(s.name ?? "") ?? "text-stone-100") + " text-shadow-md text-shadow-black"}>
+                      <div className={(TitleColors(s.name ?? "") ?? "text-stone-100") + " experience-title text-shadow-md text-shadow-black"}>
                         {seasonalTitle}
                       </div>
-                    </div>
-                  </AchievementLink>
+                    </AchievementLink>
+                  </div>
                 );
               })}
             </Accordion.Content>

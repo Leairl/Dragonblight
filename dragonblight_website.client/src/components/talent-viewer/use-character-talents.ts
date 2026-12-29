@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Dragonblight } from "../../clients/Dragonblight";
-declare const $WowheadPower: { refreshLinks: () => void };
+import { refreshWowheadLinks } from "../../helpers/wowhead-links";
 
 //loads a character's talents for the classic talent and glyph tabs, and has Wowhead pick up the
 //links they render once loading finishes
@@ -11,7 +11,7 @@ export function useCharacterTalents(server: string, charName: string, region: st
     LoadTalents();
   }, []);
   useEffect(() => {
-    $WowheadPower.refreshLinks();
+    refreshWowheadLinks();
   }, [loading]);
 
   async function LoadTalents() {

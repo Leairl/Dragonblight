@@ -90,6 +90,25 @@ namespace Dragonblight_Website.Server.Migrations
 
                     b.ToTable("RatingSnapshots");
                 });
+
+            modelBuilder.Entity("ProfileViewCount", b =>
+                {
+                    b.Property<string>("Flavor")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Region")
+                        .HasColumnType("text");
+
+                    b.Property<int>("CharacterId")
+                        .HasColumnType("integer");
+
+                    b.Property<long>("Views")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Flavor", "Region", "CharacterId");
+
+                    b.ToTable("ProfileViews");
+                });
 #pragma warning restore 612, 618
         }
     }

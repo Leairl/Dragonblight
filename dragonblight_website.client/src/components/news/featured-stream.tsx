@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Skeleton } from "@radix-ui/themes";
+import { Link } from "react-router";
 import { ChevronLeftIcon, ChevronRightIcon, StarFilledIcon } from "@radix-ui/react-icons";
 import { Dragonblight } from "../../clients/Dragonblight";
 import "./featured-stream.css";
@@ -55,6 +56,8 @@ const FeaturedStream: React.FC = () => {
     const [supporters, setSupporters] = useState<Dragonblight.Stream[]>([]);
     const [selected, setSelected] = useState<Dragonblight.Stream | undefined>();
     const [loading, setLoading] = useState<boolean>(true);
+    // where the row under the streams leads; none for a supporter whose channel is already in
+    const [invite, setInvite] = useState<"/support" | "/account" | "">("");
     const touchStart = useRef<{ x: number; y: number } | null>(null);
 
     useEffect(() => {
@@ -109,6 +112,30 @@ const FeaturedStream: React.FC = () => {
 
         fetchData();
 
+        return () => {
+            ignore = true;
+        };
+    }, []);
+
+    useEffect(() => {
+        let ignore = false;
+        new Dragonblight.SupporterClient().me()
+            .then((status) => {
+                if (ignore) {
+                    return;
+                }
+                if (!status?.isSupporter) {
+                    setInvite("/support");
+                }
+                else if (!status.twitchLogin) {
+                    setInvite("/account");
+                }
+            })
+            .catch(() => {
+                if (!ignore) {
+                    setInvite("/support");
+                }
+            });
         return () => {
             ignore = true;
         };
@@ -181,6 +208,33 @@ const FeaturedStream: React.FC = () => {
         }
     }
 
+    // drawn twice: outside the card beside the video, and in the caption where the page has no room out there
+    const getArrow = (direction: number, className: string) => {
+        if (direction < 0) {
+            return <button type="button" className={className} aria-label="Previous stream" onClick={() => step(-1)}>
+                <ChevronLeftIcon width={22} height={22} aria-hidden />
+            </button>;
+        }
+        return <button type="button" className={className} aria-label="Next stream" onClick={() => step(1)}>
+            <ChevronRightIcon width={22} height={22} aria-hidden />
+        </button>;
+    }
+
+    const getInvite = () => {
+        if (invite === "") {
+            return null;
+        }
+        return <Link to={invite} className="stream-invite">
+            <img src="/Badges/supporter.png" width={24} height={24} alt="" />
+            <span className="stream-invite-text">
+                <span className="stream-invite-title">Your stream here</span>
+                {invite === "/support" && <span>Supporters from $3 a month</span>}
+                {invite === "/account" && <span>Add your Twitch</span>}
+            </span>
+            <ChevronRightIcon width={18} height={18} aria-hidden />
+        </Link>;
+    }
+
     const selectedLabel = getStarLabel(selected);
 
     return (
@@ -197,10 +251,17 @@ const FeaturedStream: React.FC = () => {
                 </span>}
             </div>
 
-            {!loading && !selected && <div className="db-card stream-empty" role="status">No live streams</div>}
+            {!loading && !selected && <div className="db-card">
+                <div className="stream-empty" role="status">No live streams</div>
+                {getInvite()}
+            </div>}
 
             {(loading || selected) && <div className="db-card stream-card">
                 <div className="stream-player">
+                    {canStep && <>
+                        {getArrow(-1, "stream-arrow side previous")}
+                        {getArrow(1, "stream-arrow side next")}
+                    </>}
                     {!selected && <Skeleton className="stream-frame" />}
                     {selected && <iframe
                         key={getLogin(selected)}
@@ -215,9 +276,7 @@ const FeaturedStream: React.FC = () => {
                     onTouchStart={onTouchStart}
                     onTouchEnd={onTouchEnd}
                     onTouchCancel={() => { touchStart.current = null; }}>
-                    {canStep && <button type="button" className="stream-arrow" aria-label="Previous stream" onClick={() => step(-1)}>
-                        <ChevronLeftIcon width={22} height={22} aria-hidden />
-                    </button>}
+                    {canStep && getArrow(-1, "stream-arrow")}
                     <div className="stream-caption-text">
                         {!selected && <Skeleton className="stream-caption-skeleton" />}
                         {selected && <>
@@ -225,9 +284,7 @@ const FeaturedStream: React.FC = () => {
                             <span className="stream-caption-title" title={selected.title}>{selected.title}</span>
                         </>}
                     </div>
-                    {canStep && <button type="button" className="stream-arrow" aria-label="Next stream" onClick={() => step(1)}>
-                        <ChevronRightIcon width={22} height={22} aria-hidden />
-                    </button>}
+                    {canStep && getArrow(1, "stream-arrow")}
                 </div>
 
                 <ul className="stream-list" aria-label="Streamers">
@@ -260,6 +317,7 @@ const FeaturedStream: React.FC = () => {
                         );
                     })}
                 </ul>
+                {!loading && getInvite()}
             </div>}
         </section>
     );

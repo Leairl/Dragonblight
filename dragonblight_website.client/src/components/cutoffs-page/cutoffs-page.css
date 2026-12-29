@@ -114,8 +114,8 @@
 /* MoP: a list of titles per bracket straight on the artwork, with the bracket's name beside it */
 .cutoff-titles section {
   display: grid;
-  grid-template-columns: 250px minmax(0, 1fr);
-  gap: 28px;
+  grid-template-columns: 76px minmax(0, 1fr);
+  gap: 20px;
   padding: 24px 0;
 }
 .cutoff-titles section + section {

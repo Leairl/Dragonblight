@@ -1,0 +1,196 @@
+/* The Damage tab: a question, a progress bar, then how much more or less the left character does and what each piece adds.
+   The card measures itself, so a narrow column folds like on a phone */
+.damage-card {
+  container-type: inline-size;
+  min-width: 0;
+  color: var(--db-text);
+  background: var(--db-surface);
+  border: 1px solid var(--db-border-strong);
+  border-radius: 14px;
+  font-variant-numeric: tabular-nums;
+  --damage-worse: #d98484;
+}
+.compare-headers-plain .diff-marker-badge { display: none; }
+.compare-headers-plain .compare-char-card { box-shadow: none; }
+.damage-head {
+  display: flex;
+  align-items: center;
+  gap: 8px 16px;
+  min-height: 60px;
+  padding: 12px 24px;
+}
+.damage-head h2 { flex: 1; min-width: 0; font-size: 17px; line-height: 24px; font-weight: 600; }
+
+/* the answer */
+.damage-answer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 20px 40px;
+  padding: 8px 24px 24px;
+}
+.damage-gear { flex: 1 1 220px; min-width: 0; }
+.damage-label { font-size: 13px; line-height: 19px; color: var(--db-text-secondary); }
+.damage-big { font: 700 56px/60px var(--font-rating); }
+.damage-who { font-size: 15px; line-height: 22px; font-weight: 600; overflow-wrap: anywhere; }
+.damage-figures { display: flex; gap: 12px 32px; min-width: 0; }
+.damage-figure b { display: block; font: 700 24px/30px var(--font-rating); white-space: nowrap; }
+.damage-figure .damage-label { overflow-wrap: anywhere; }
+.damage-better { color: var(--db-aurora); }
+.damage-worse { color: var(--damage-worse); }
+
+/* the breakdown */
+.damage-row {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr) minmax(0, 1fr) 198px 72px;
+  grid-template-areas: "slot left right bar percent" ". why . parts parts";
+  align-items: center;
+  gap: 6px 16px;
+  margin: 0 24px;
+  padding: 12px 0;
+  border-top: 1px solid var(--db-border);
+}
+.damage-names { padding: 8px 0; font-size: 13px; line-height: 19px; font-weight: 600; }
+.damage-names > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.damage-slot { grid-area: slot; font-size: 13px; line-height: 19px; color: var(--db-text-secondary); }
+.damage-left { grid-area: left; }
+.damage-right { grid-area: right; }
+.damage-item { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.damage-item + .damage-item { margin-top: 6px; }
+.damage-item-text { min-width: 0; min-height: 36px; display: flex; flex-direction: column; justify-content: center; }
+.damage-item-name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+/* Wowhead puts an icon in every item link; the name has one beside it already */
+.damage-item-name > .iconlarge, .damage-why .iconlarge { display: none; }
+.damage-item small { font-size: 12px; line-height: 17px; color: var(--db-text-secondary); }
+.damage-none { font-size: 13px; color: var(--db-text-muted); }
+
+.damage-bar {
+  grid-area: bar;
+  position: relative;
+  height: 4px;
+  background: rgba(255, 255, 255, 0.07);
+  border-radius: 2px;
+}
+.damage-bar::after {
+  content: "";
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  left: calc(50% - 0.5px);
+  width: 1px;
+  background: rgba(255, 255, 255, 0.3);
+}
+.damage-bar i { position: absolute; top: 0; bottom: 0; width: calc(50% * var(--fill)); min-width: 2px; }
+.damage-bar i.damage-better { left: 50%; background: var(--db-aurora); border-radius: 0 2px 2px 0; }
+.damage-bar i.damage-worse { right: 50%; background: var(--damage-worse); border-radius: 2px 0 0 2px; }
+.damage-percent { grid-area: percent; font: 700 18px/24px var(--font-rating); text-align: right; white-space: nowrap; }
+
+.damage-why, .damage-parts {
+  display: flex;
+  flex-wrap: wrap;
+  align-self: start;
+  gap: 2px 16px;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--db-text-secondary);
+}
+.damage-why { grid-area: why; }
+.damage-parts { grid-area: parts; justify-content: flex-end; }
+.damage-why b, .damage-parts b { font: 600 15px/20px var(--font-rating); color: var(--db-text); }
+.damage-why b { margin-right: 2px; }
+.damage-parts b { margin-left: 2px; }
+.damage-why:empty { display: none; }
+.damage-why li, .damage-parts li { white-space: nowrap; }
+.damage-why a { text-decoration: underline; text-decoration-color: rgba(255, 255, 255, 0.3); text-underline-offset: 3px; }
+
+/* a difference the simulation cannot tell from chance */
+.damage-row.quiet .damage-percent { color: var(--db-text-muted); }
+.damage-row.quiet .damage-bar i { background: var(--db-text-muted); opacity: 0.6; }
+
+.damage-total { grid-template-areas: "slot slot slot slot percent"; border-top-color: var(--db-border-strong); }
+.damage-total .damage-slot { font-family: var(--font-display); font-size: 15px; font-weight: 600; color: var(--db-text); }
+.damage-total .damage-percent { font-size: 22px; }
+.damage-source { padding: 4px 24px 18px; font-size: 12px; line-height: 17px; color: var(--db-text-muted); }
+
+.damage-message {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  min-height: 220px;
+  padding: 24px;
+  border-top: 1px solid var(--db-border);
+  font-size: 15px;
+  color: var(--db-text-secondary);
+  text-align: center;
+}
+.damage-retry {
+  height: 40px;
+  padding: 0 16px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--db-text);
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: var(--db-radius);
+  cursor: pointer;
+}
+.damage-retry:hover { background: rgba(255, 255, 255, 0.13); }
+.damage-retry:focus-visible, .damage-card a:focus-visible { outline: 2px solid var(--db-aurora); outline-offset: 2px; }
+
+.damage-question { font: 600 20px/28px var(--font-display); color: var(--db-text); overflow-wrap: anywhere; }
+.damage-start { padding: 0 28px; color: #0b1712; background: var(--db-aurora); }
+.damage-start:hover { background: #79d6ac; }
+.damage-message .damage-big { color: var(--db-text); }
+.damage-progress {
+  width: min(420px, 100%);
+  height: 6px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.07);
+  border-radius: 3px;
+}
+/* as long as the time between two answers, so that the bar keeps moving */
+.damage-progress i { display: block; height: 100%; background: var(--db-aurora); border-radius: 3px; transition: width 2s linear; }
+.damage-progress i.full { transition-duration: 0.4s; }
+@media (prefers-reduced-motion: reduce) {
+  .damage-progress i { transition: none; }
+}
+
+/* narrow: the slot and its percent over the bar, the two items under it side by side */
+@container (max-width: 760px) {
+  .damage-head { padding: 12px 14px; }
+  .damage-answer { padding: 4px 14px 20px; }
+  .damage-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas: "slot percent" "bar bar" "parts parts" "left right" "why .";
+    gap: 8px 12px;
+    margin: 0 14px;
+  }
+  .damage-names { grid-template-areas: "left right"; }
+  .damage-names > :not(.damage-left, .damage-right) { display: none; }
+  .damage-total { grid-template-areas: "slot percent"; }
+  .damage-source { padding: 4px 14px 16px; }
+}
+@container (max-width: 480px) {
+  .damage-row:not(.damage-names, .damage-total) { grid-template-areas: "slot percent" "bar bar" "parts parts" "left right" "why why"; }
+  .damage-head { flex-wrap: wrap; }
+  .damage-figures { display: grid; width: 100%; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px 12px; }
+  .damage-item { align-items: flex-start; gap: 8px; }
+  .damage-item .diff-icon, .damage-item .diff-icon > .iconlarge, .damage-item .diff-icon > .iconlarge > ins { width: 28px; height: 28px; }
+  .damage-item-text { justify-content: flex-start; }
+}
+@media (max-width: 420px) {
+  /* four tabs across a small phone */
+  .compare-tabs .rt-SegmentedControlRoot { min-width: 0; width: 100%; grid-auto-columns: minmax(0, 1fr); }
+  .compare-tabs .rt-SegmentedControlItem { min-width: 0; }
+  .compare-tabs .rt-SegmentedControlItemLabel { padding-inline: 2px; font-size: 13px; letter-spacing: normal; white-space: nowrap; }
+}

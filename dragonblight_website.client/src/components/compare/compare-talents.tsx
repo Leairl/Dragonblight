@@ -24,7 +24,7 @@ import {
 } from "./talent-diff";
 import "../retail-talent-viewer/retail-talent-viewer.css";
 import TalentArrows, { ArrowKind, TALENT_CELL, TALENT_ICON } from "../retail-talent-viewer/talent-arrows";
-declare const $WowheadPower: { refreshLinks: () => void };
+import { refreshWowheadLinks } from "../../helpers/wowhead-links";
 
 //grid spacing and icon size, shared with the profile's retail talent viewer
 const CELL = TALENT_CELL;
@@ -106,7 +106,7 @@ const CompareTalents: FC<CompareTalentsProps> = (props) => {
   const loading = summariesLoading || (isRetail && specId != undefined && tree.key != treeKey);
 
   useEffect(() => {
-    if (!loading) $WowheadPower.refreshLinks();
+    if (!loading) refreshWowheadLinks();
   });
 
   if (failed) {

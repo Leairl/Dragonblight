@@ -25,6 +25,18 @@ tar -xzf "$bundle" -C "$target"
 rm -f "$bundle"
 chmod +x "$target/app/Dragonblight_Website.Server"
 
+# The sim engine is compiled on GitHub's machines. One that can't run here (older libraries, another processor) would fail
+# every damage sim, so it has to finish a short fight; without it the site leaves the sims out.
+simc="$target/app/simc/simc"
+if [ -f "$simc" ]; then
+    chmod +x "$simc"
+    if ! (cd /tmp && timeout 60 "$simc" pvp=1 mage=Check level=90 race=human spec=fire \
+        iterations=20 threads=1 max_time=30 output=/dev/null >/dev/null); then
+        echo "the sim engine doesn't run on this server - deploying without damage sims" >&2
+        rm -f "$simc"
+    fi
+fi
+
 # redis and postgres; "up" leaves running containers alone when nothing in the compose file changed
 if command -v docker >/dev/null 2>&1; then
     mkdir -p "$app_dir/compose"

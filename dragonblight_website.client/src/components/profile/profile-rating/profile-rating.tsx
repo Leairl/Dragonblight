@@ -189,11 +189,16 @@ const ProfileRating: FC<ProfileRatingProps> = ({ characterNotFound, characterCla
     );
   }
   function getHistory(BracketStatistics: Dragonblight.CharacterPvpBracketStatistics | null, index: number): ReactElement {
+    const bracket = BracketStatistics?.bracket?.type ?? "";
+    const rating = BracketStatistics?.rating ?? 0;
+    const specId = BracketStatistics?.specialization?.id;
     return (
       <RatingHistoryDialog
         title={historyTitle(BracketStatistics, index)}
-        bracketType={BracketStatistics?.bracket?.type ?? ""}
-        specId={BracketStatistics?.specialization?.id}
+        bracketType={bracket}
+        specId={specId}
+        currentRating={rating}
+        currentTitle={getEligibleTitle(bracket, rating, specId)}
       />
     );
   }

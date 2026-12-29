@@ -4,7 +4,7 @@ import { Card } from "@radix-ui/themes";
 import { Dragonblight } from "../../../clients/Dragonblight";
 import { customAchievementTiers, numberedIcon, sortByTitleRank, tierCountText } from "../../../helpers/achievement-icons";
 import TapPopover from "../../tap-popover/tap-popover";
-import AchievementLink from "../../achievement-link/achievement-link";
+import TitleList from "../../achievement-link/title-list";
 import "./profile-title-rows.css";
 
 interface ProfileTitleRowsProps {
@@ -39,7 +39,7 @@ const ProfileTitleRows: FC<ProfileTitleRowsProps> = ({ characterNotFound }) => {
         <TapPopover
           key={a.tier}
           triggerClassName="profile-title-row-trigger"
-          contentClassName="max-h-64 overflow-y-auto"
+          contentClassName="title-list-popup"
           trigger={
             <Card className="border-card profile-title-row">
               <img
@@ -56,9 +56,7 @@ const ProfileTitleRows: FC<ProfileTitleRowsProps> = ({ characterNotFound }) => {
             </Card>
           }
         >
-          {a.achievements?.map((x) => (
-            <AchievementLink key={x.id} id={x.id}>{x.name}</AchievementLink>
-          ))}
+          <TitleList achievements={a.achievements} />
         </TapPopover>
       ))}
     </div>

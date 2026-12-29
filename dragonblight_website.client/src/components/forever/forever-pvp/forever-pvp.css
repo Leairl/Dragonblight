@@ -1,23 +1,194 @@
 .forever-pvp-pane {
-  padding: 12px;
-  min-height: 260px;
+  container-type: inline-size;
   min-width: 0;
+  min-height: 260px;
+  padding: 12px;
 }
 
-.forever-pvp-stats {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+.forever-pvp-card {
+  padding: 16px 18px;
+  background: color-mix(in srgb, var(--db-surface) 85%, transparent);
+  border: 1px solid var(--db-border-strong);
+  border-radius: var(--db-radius);
   font-variant-numeric: tabular-nums;
+}
+
+.forever-pvp-card + .forever-pvp-card {
+  margin-top: 12px;
+  padding-block: 6px 8px;
+}
+
+.forever-pvp-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.forever-pvp-title {
+  font-family: var(--font-display);
+  font-size: 20px;
+  line-height: 28px;
+  font-weight: 600;
+}
+
+.forever-pvp-label {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--db-text-secondary);
+}
+
+.forever-pvp-kills {
+  flex: none;
+  text-align: right;
+}
+
+.forever-pvp-kills b {
+  display: block;
+  font-family: var(--font-rating);
+  font-size: 26px;
+  line-height: 28px;
+  font-weight: 600;
+}
+
+.forever-pvp-ranks {
+  display: grid;
+  grid-template-columns: repeat(14, minmax(0, 1fr));
+  gap: 12px 8px;
+  margin-top: 18px;
+}
+
+.forever-pvp-rank {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--db-text-muted);
+}
+
+.forever-pvp-rank img {
+  width: 100%;
+  max-width: 44px;
+  height: auto;
+  border-radius: 6px;
+  filter: grayscale(1);
+  opacity: 0.28;
+}
+
+.forever-pvp-rank.reached {
+  color: var(--db-text-secondary);
+}
+
+.forever-pvp-rank.reached img {
+  filter: none;
+  opacity: 1;
+}
+
+.forever-pvp-rank.current span {
+  color: #ffffff;
+  font-weight: 600;
+  box-shadow: 0 2px var(--db-aurora);
 }
 
 .forever-pvp-table {
-  overflow-x: auto;
-  font-variant-numeric: tabular-nums;
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 14px;
 }
 
-@media (max-width: 480px) {
-  .forever-pvp-stats {
-    grid-template-columns: minmax(0, 1fr);
+.forever-pvp-table th {
+  font-weight: 500;
+  text-align: left;
+}
+
+.forever-pvp-table thead th {
+  height: 32px;
+  font-size: 12px;
+  color: var(--db-text-secondary);
+}
+
+.forever-pvp-row > * {
+  height: 38px;
+  border-top: 1px solid var(--db-border);
+}
+
+.forever-pvp-table .forever-pvp-number {
+  width: 64px;
+  text-align: right;
+}
+
+.forever-pvp-table .forever-pvp-percent {
+  width: 92px;
+  text-align: right;
+}
+
+.forever-pvp-row td.forever-pvp-percent {
+  font-weight: 600;
+}
+
+.forever-pvp-row.total th {
+  font-weight: 600;
+}
+
+.forever-pvp-table .forever-pvp-bar {
+  width: 34%;
+  padding-left: 24px;
+}
+
+.forever-pvp-bar i {
+  display: block;
+  height: 4px;
+  border-radius: 4px;
+  /* won in green, lost in what's left of the line */
+  background: linear-gradient(90deg, var(--db-aurora) calc(100% * var(--win)), rgba(255, 255, 255, 0.12) 0);
+}
+
+.forever-pvp-empty {
+  padding: 18px 0;
+  font-size: 14px;
+  text-align: center;
+  color: var(--db-text-secondary);
+}
+
+@container (max-width: 640px) {
+  .forever-pvp-ranks {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+}
+
+@container (max-width: 480px) {
+  .forever-pvp-card {
+    padding-inline: 12px;
+  }
+
+  .forever-pvp-table {
+    font-size: 13px;
+  }
+
+  .forever-pvp-table .forever-pvp-number {
+    width: 40px;
+  }
+
+  .forever-pvp-table .forever-pvp-percent {
+    width: 68px;
+  }
+
+  /* the line runs along the bottom of its row */
+  .forever-pvp-table .forever-pvp-bar {
+    width: 0;
+    padding: 0;
+  }
+
+  .forever-pvp-row {
+    position: relative;
+  }
+
+  .forever-pvp-bar i {
+    position: absolute;
+    inset: auto 0 0;
+    height: 2px;
   }
 }

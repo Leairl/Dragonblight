@@ -368,13 +368,17 @@ const CutoffsPage: FC = () => {
   //a MoP bracket: its name on the left, and its titles beside it from the top one down
   function titleList(type: string, rows: CutoffRow[]) {
     const sorted = [...rows].sort((a, b) => titlePosition(a) - titlePosition(b));
+    let name = bracketNames[type] ?? type;
+    if (type == "BATTLEGROUNDS") {
+      name = "RBG";
+    }
     let className = "";
     if (!type.startsWith("ARENA_")) {
       className = "no-icons";
     }
     return (
       <section key={type} className={className}>
-        <h2>{bracketNames[type] ?? type}</h2>
+        <h2>{name}</h2>
         <ul>
           {sorted.map((row) => (
             <li key={row.titles[0]}>

@@ -31,8 +31,13 @@ public class ActivityHistoryService(RatingHistoryService ratingHistory, IWarcraf
         {
             lifetime = LadderLifetime;
         }
-        //the longest period holds the shorter ones
-        var saved = await Shared($"ActivityHistory:{ladderKey}", lifetime, () => Changes(bracket, region, season, ladder.Standings, flavor));
+        //the longest period holds the shorter ones, except the month
+        var length = ActivityWindow.LongestPeriod;
+        if (period > length)
+        {
+            length = period;
+        }
+        var saved = await Shared($"ActivityHistory:{ladderKey}:{length.TotalDays}", lifetime, () => Changes(bracket, region, season, ladder.Standings, length, flavor));
         var latest = (await warcraftRedisProxy.GetBracketActivityPage(bracket, region, flavor)).OfType<PlayerActivity>();
         IEnumerable<HistoryChange> changes = ActivityHistory.WithLatest(saved, latest, perSpec);
         if (classes != null)
@@ -139,9 +144,9 @@ public class ActivityHistoryService(RatingHistoryService ratingHistory, IWarcraf
         return decimal.TryParse(status.ToString(), out var percent) && percent >= 1;
     }
 
-    private async Task<List<HistoryChange>> Changes(string bracket, string region, int season, Dictionary<string, PvpLeaderboardEntry> standings, GameFlavor flavor)
+    private async Task<List<HistoryChange>> Changes(string bracket, string region, int season, Dictionary<string, PvpLeaderboardEntry> standings, TimeSpan length, GameFlavor flavor)
     {
-        var since = DateTimeOffset.UtcNow - ActivityWindow.LongestPeriod;
+        var since = DateTimeOffset.UtcNow - length;
         var perSpec = ActivityWindow.IsPerSpec(bracket);
         var specs = new Dictionary<string, string>();
         if (perSpec)
