@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
-import { Popover } from '@radix-ui/themes';
+import { Popover, Skeleton } from '@radix-ui/themes';
 import { CheckIcon, Cross2Icon } from '@radix-ui/react-icons';
 import { Dragonblight } from '../../clients/Dragonblight';
 import './class-filter.css';
@@ -36,6 +36,15 @@ interface ClassFilterProps {
   region: string;
   onChange: (classes: string[], specs: string[]) => void;
   showSpecs?: boolean;
+  //the page's own data is still on its way, so the classes stay boxes until it is here
+  loading?: boolean;
+}
+
+function classCount(): number {
+  if (getFlavor() === "classic") {
+    return 11;
+  }
+  return 13;
 }
 
 //A class is either not filtered on, filtered on with all of its specs, or filtered on with some of
@@ -43,6 +52,7 @@ interface ClassFilterProps {
 const ClassFilter: React.FC<ClassFilterProps> = (props) => {
   const [selectedClasses, setSelectedClasses] = useState<string[]>([all_classes]);
   const [wowClasses, setWowClasses] = useState<Dragonblight.WowClass[]>([]);
+  const [classesLoading, setClassesLoading] = useState(true);
   const [selectedSpecs, setSelectedSpecs] = useState<string[]>([]);
   //the class whose specs are showing, in the popover or the mobile sheet
   const [openClass, setOpenClass] = useState<string | null>(null);
@@ -53,7 +63,8 @@ const ClassFilter: React.FC<ClassFilterProps> = (props) => {
   useEffect(() => {
     const DragonblightClient = new Dragonblight.PvpLeaderboardClient();
     DragonblightClient.getPlayableClasses(props.region)
-      .then((result) => setWowClasses(result ?? []));
+      .then((result) => setWowClasses(result ?? []))
+      .finally(() => setClassesLoading(false));
   }, [getFlavor()]);
 
   function update(classes: string[], specs: string[]) {
@@ -226,7 +237,7 @@ const ClassFilter: React.FC<ClassFilterProps> = (props) => {
           type="button"
           className="class-filter-tag-body"
           title={tagTitle}
-          disabled={!canPickSpecs}
+          disabled={!canPickSpecs || loading}
           onClick={() => setOpenClass(className)}
         >
           <img src={classIcon(className)} alt="" />
@@ -248,11 +259,22 @@ const ClassFilter: React.FC<ClassFilterProps> = (props) => {
     );
   }
 
+  const loading = classesLoading || props.loading === true;
   const openWowClass = wowClasses.find(c => c.name === openClass);
   const activeClasses = selectedClasses.filter(c => c !== all_classes);
   return (
     <div className="class-filter">
-      <div className="class-filter-row">{wowClasses.map(classSlot)}</div>
+      <div className="class-filter-row" aria-busy={loading}>
+        {loading && Array.from({ length: classCount() }, (_, i) => (
+          <div key={i}>
+            <div className="class-filter-class">
+              <Skeleton className="class-filter-box" />
+              {canPickSpecs && <span className="class-filter-dots" />}
+            </div>
+          </div>
+        ))}
+        {!loading && wowClasses.map(classSlot)}
+      </div>
       {activeClasses.length > 0 && (
         <div className="class-filter-tags">
           {activeClasses.map(filterTag)}

@@ -207,6 +207,8 @@ var firstHash = "'sha256-" + Convert.ToBase64String(System.Security.Cryptography
 Check(policy.Contains(firstHash) && policy.Split("'sha256-").Length == 2, "The page's own inline script is allowed by its hash, and nothing else is");
 Check(!policy.Split("script-src")[1].Split(';')[0].Contains("unsafe-inline") && !policy.Contains("'unsafe-eval'"), "Injected scripts aren't allowed");
 Check(SecurityHeaders.ContentSecurityPolicy("<script>\r\n  first();\r\n</script>").Contains(firstHash), "Windows line endings hash the way a browser reads them");
+Check(policy.Split("script-src")[1].Split(';')[0].Contains("https://static.cloudflareinsights.com") && policy.Split("connect-src")[1].Split(';')[0].Contains("https://cloudflareinsights.com"),
+    "Cloudflare's visitor statistics are allowed");
 foreach (var path in new[] { "/", "/index.html", "/icon.svg", "/retail/profile/us/area-52/x", "/api/nothing-here" })
 {
     var page = await Send("GET", path);
