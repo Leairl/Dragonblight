@@ -94,13 +94,45 @@ partial class WarcraftRedisProxy
 
     public async Task<bool> IsDeveloper(string server, string characterName, string region, GameFlavor flavor)
     {
+        if (await IsOnAccountOf(DeveloperCharacters.All, server, characterName, region, flavor))
+        {
+            return true;
+        }
         return await CurrentAltListKey(server, characterName, region, flavor) == DeveloperAltListKey;
+    }
+
+    //for a hidden character, whose achievements can't be read: whether it was filed on the developer's account before
+    public async Task<bool> IsDeveloperId(int characterId, string region, GameFlavor flavor)
+    {
+        if (flavor != GameFlavor.Retail || region != "us")
+        {
+            return false;
+        }
+        var db = redis.GetDatabase();
+        if (await db.SetContainsAsync(DeveloperAltListKey, characterId.ToString()))
+        {
+            return true;
+        }
+        foreach (var developer in DeveloperCharacters.All.Where(d => d.Region == region))
+        {
+            var key = await NamedAltListKey(developer, flavor);
+            if (key != null && await db.SetContainsAsync(key, characterId.ToString()))
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     //true for every character that shares an alt list key with one of the SupporterCharacters. They are
     //named by character rather than by alt list key, so the badge survives the account earning another
     //of the AltAchievements.
     public async Task<bool> IsSupporter(string server, string characterName, string region, GameFlavor flavor)
+    {
+        return await IsOnAccountOf(SupporterCharacters.All, server, characterName, region, flavor);
+    }
+
+    private async Task<bool> IsOnAccountOf((string Server, string Name, string Region)[] named, string server, string characterName, string region, GameFlavor flavor)
     {
         if (flavor != GameFlavor.Retail)
         {
@@ -110,13 +142,13 @@ partial class WarcraftRedisProxy
         characterName = characterName.ToLowerInvariant();
         region = region.ToLowerInvariant();
         //an account's characters are all in one region, so the other regions need no lookups
-        var supporters = SupporterCharacters.All.Where(s => s.Region == region).ToList();
-        if (supporters.Count == 0)
+        var owners = named.Where(s => s.Region == region).ToList();
+        if (owners.Count == 0)
         {
             return false;
         }
         //the named character needs no key, so its badge shows even when the key can't be read
-        if (supporters.Any(s => s.Server == server && s.Name == characterName))
+        if (owners.Any(s => s.Server == server && s.Name == characterName))
         {
             return true;
         }
@@ -126,20 +158,22 @@ partial class WarcraftRedisProxy
             return false;
         }
         //together, as each key that has expired is a multi-MB download
-        var matches = await Task.WhenAll(supporters.Select(async supporter =>
+        var keys = await Task.WhenAll(owners.Select(owner => NamedAltListKey(owner, flavor)));
+        return keys.Contains(key);
+    }
+
+    //null when it can't be read, as one that can't must not hide the badge of the others
+    private async Task<string?> NamedAltListKey((string Server, string Name, string Region) named, GameFlavor flavor)
+    {
+        try
         {
-            try
-            {
-                return await CurrentAltListKey(supporter.Server, supporter.Name, supporter.Region, flavor) == key;
-            }
-            catch (Exception ex)
-            {
-                //one supporter that can't be read must not hide the badge of the others
-                logger.LogWarning(ex, "Could not read the alt list key of supporter {CharacterName} on {Server}", supporter.Name, supporter.Server);
-                return false;
-            }
-        }));
-        return matches.Any(match => match);
+            return await CurrentAltListKey(named.Server, named.Name, named.Region, flavor);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Could not read the alt list key of {CharacterName} on {Server}", named.Name, named.Server);
+            return null;
+        }
     }
 
     //blizzard's ids of the characters filed on this character's account, itself included

@@ -114,6 +114,15 @@ const Profile: FC = () => {
       if (cancelled) {
         return;
       }
+      //an old name leads to the page of the new one, on the same tab
+      if (data?.renamedTo) {
+        const path = ["/profile", region, data.renamedTo.realm, data.renamedTo.name.toLowerCase()];
+        if (urlTab) {
+          path.push(urlTab);
+        }
+        navigate(path.join("/"), { replace: true });
+        return;
+      }
       if (data?.charSummary == null) {
         setHidden(data?.hidden);
         setCharacterNotFound(true);

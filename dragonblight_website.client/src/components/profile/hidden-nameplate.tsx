@@ -4,6 +4,7 @@ import { ReloadIcon } from "@radix-ui/react-icons";
 import { Dragonblight } from "../../clients/Dragonblight";
 import { ClassColor } from "../../helpers/classColorHelper";
 import { realmDisplayName } from "../../helpers/realmNameHelper";
+import DeveloperBadge from "./developer-badge";
 import HiddenLabel from "./hidden-label";
 import Nameplate from "./nameplate";
 import "../forever/forever-character.css"; // the Refresh button
@@ -71,6 +72,7 @@ const HiddenNameplate: FC<HiddenNameplateProps> = (props) => {
         icons={knownIcons(c)}
       >
         {known && <span className="sr-only">{known}</span>}
+        {c.isDeveloper && <DeveloperBadge />}
         {c.lastSeen && <LastSeen at={c.lastSeen} />}
         <Button variant="soft" color="gray" size="1" className="forever-refresh" disabled={props.refreshing} onClick={props.onRefresh}>
           <ReloadIcon className={reloadIconClass} aria-hidden /> Refresh

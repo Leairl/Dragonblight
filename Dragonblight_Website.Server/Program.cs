@@ -92,6 +92,7 @@ builder.Services.AddAuthentication(LfgAccountService.Scheme).AddCookie(LfgAccoun
 builder.Services.AddScoped<CharacterCacheService>();
 builder.Services.AddScoped<GuildRankingService>();
 builder.Services.AddSingleton<GuildSpecService>();
+builder.Services.AddSingleton<CharacterSearchService>();
 builder.Services.AddScoped<AltListService>();
 builder.Services.AddScoped<HiddenProfileService>();
 builder.Services.AddScoped<ForeverStatsService>();
@@ -182,5 +183,10 @@ app.UseAuthorization();
 app.MapControllers();
 app.MapFallbackToFile("/index.html");
 CSVLoader.LoadAll();
+//in the background, so the first search doesn't wait for it. Without Redis, as for nswag, there is no service
+if (Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") != "NSWAG")
+{
+    _ = app.Services.GetRequiredService<CharacterSearchService>().Warm();
+}
 //calling character cache service to cache all character data into redis
 app.Run();

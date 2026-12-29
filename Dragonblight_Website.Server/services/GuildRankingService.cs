@@ -23,7 +23,7 @@ public class GuildRankingService(IConnectionMultiplexer redis, IMemoryCache memo
     private static readonly TimeSpan GuildLifetime = TimeSpan.FromDays(7);
     private static readonly TimeSpan MemoryLifetime = TimeSpan.FromMinutes(10);
 
-    private static string Key(string region, GameFlavor flavor)
+    public static string Key(string region, GameFlavor flavor)
         => WarcraftRedisProxy.VersionedKey(flavor.KeyPrefix() + "GuildRatings-" + region);
 
     private static string MemoryKey(string region, GameFlavor flavor) => "GuildLadder:" + flavor.KeyPrefix() + region;

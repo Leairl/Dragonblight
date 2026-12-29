@@ -6,19 +6,6 @@ using Microsoft.Extensions.Caching.Memory;
 //class, and the combined ladder summaries. Redis only - nothing here calls Blizzard.
 partial class WarcraftRedisProxy
 {
-    //for this method, we are retrieving a list of characters for CachedCharacters
-    public async Task<List<string>> CachedCharacters(GameFlavor flavor)
-    {
-        var db = redis.GetDatabase(); //var to redis database
-        //CachedCharacters is the KEY for CachedCharacters method, ListRange makes CachedCharacters a list
-        var characterList = await db.ListRangeAsync(flavor.KeyPrefix() + "CachedCharacters");
-        return characterList.Select(character =>
-        {
-            //convert character to string (for our list of strings)
-            return character.ToString();
-        }).ToList();
-    }
-
     //for this method, we are putting in a single character for InsertCacheCharacter
     public async Task InsertCacheCharacter(string characterName, string server, string region, GameFlavor flavor)
     {

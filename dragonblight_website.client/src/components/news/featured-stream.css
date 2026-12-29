@@ -1,5 +1,4 @@
 .stream-section {
-    --stream-gold: #f5b942;
     width: 100%;
 }
 
@@ -20,11 +19,6 @@
     line-height: 24px;
     font-weight: 600;
     color: var(--db-text);
-}
-
-.stream-badge-star {
-    display: inline-flex;
-    color: var(--stream-gold);
 }
 
 .stream-twitch-link {
@@ -213,9 +207,8 @@
     max-width: none;
 }
 
-.stream-button-star {
+.stream-button-supporter {
     flex-shrink: 0;
-    color: var(--stream-gold);
 }
 
 .stream-button-name {

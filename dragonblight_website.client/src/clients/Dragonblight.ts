@@ -5324,6 +5324,12 @@ export interface CharacterProfileSummaryAndSpec {
     spec: string;
     previousNames: PreviousCharacterName[];
     hidden?: HiddenProfile | undefined;
+    renamedTo?: RenamedCharacter | undefined;
+}
+
+export interface RenamedCharacter {
+    name: string;
+    realm: string;
 }
 
 export interface HiddenProfile {
@@ -5338,6 +5344,7 @@ export interface HiddenProfile {
     gender?: string | undefined;
     faction?: string | undefined;
     lastSeen?: Date | undefined;
+    isDeveloper?: boolean | undefined;
 }
 
 export interface CharacterAppearanceSummary {

@@ -29,9 +29,26 @@ public static class SupporterCharacters
 {
     public static readonly (string Server, string Name, string Region)[] All =
     [
-        ("tichondrius", "jax", "us"),
         ("sargeras", "skide", "us"),
     ];
+}
+
+//the characters named as developers by hand, retail only. Their whole account has the developer badge in place of the
+//supporter one, and everything else a supporter has.
+public static class DeveloperCharacters
+{
+    public static readonly (string Server, string Name, string Region)[] All =
+    [
+        ("tichondrius", "jax", "us"),
+    ];
+}
+
+//the badge of the account a character is on; there is only ever one
+public enum AccountBadge
+{
+    None,
+    Supporter,
+    Developer,
 }
 
 //the signed-in player's supporter settings, for the Account page

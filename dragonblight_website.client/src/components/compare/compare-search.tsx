@@ -1,10 +1,10 @@
-import React, { FC, useMemo, useState } from "react";
+import React, { FC, useState } from "react";
 import Select, { Option } from "rc-select";
-import debounce from "lodash/debounce";
 import { Dragonblight } from "../../clients/Dragonblight";
 import { ClassColor } from "../../helpers/classColorHelper";
 import { classIcon, specIcon } from "../../helpers/classIconHelper";
-import { realmSlug } from "../../helpers/realmNameHelper";
+import { realmDisplayName, realmSlug } from "../../helpers/realmNameHelper";
+import { useTypedSearch } from "../../helpers/use-typed-search";
 import "../home-page/search-box.less";
 
 interface CompareSearchProps {
@@ -34,29 +34,35 @@ function iconOf(c: Dragonblight.CharacterProfileSummary): string {
 //compared directly, and the page checks its class once it loads.
 const CompareSearch: FC<CompareSearchProps> = (props) => {
   const [results, setResults] = useState<React.ReactElement[]>();
-  const delayedSearch = useMemo(
-    () => debounce((term: string) => search(term.trim()), 400),
-    [props.classId, props.spec?.id, props.excludeId]
-  );
+  const typedSearch = useTypedSearch(search);
 
   let kind = props.className ?? "";
   if (props.spec?.name) {
     kind = `${props.spec.name} ${kind}`;
   }
 
-  function search(term: string) {
+  async function search(term: string, isNewest: () => boolean) {
     if (term == "") {
       setResults([]);
       return;
     }
-    setResults([
-      <Option key="loading" disabled>
-        Loading...
-      </Option>,
-    ]);
-    new Dragonblight.SearchClient()
+    //the last results stay until the new ones are here
+    setResults((shown) => {
+      if (shown && shown.length > 0) {
+        return shown;
+      }
+      return [
+        <Option key="loading" disabled>
+          Loading...
+        </Option>,
+      ];
+    });
+    await new Dragonblight.SearchClient()
       .searchChar(term.replace("'", "").replace(" ", "-"), props.classId, props.spec?.id)
       .then((data) => {
+        if (!isNewest()) {
+          return;
+        }
         const matches = data.filter(
           (c) =>
             c.character_class?.id == props.classId &&
@@ -82,11 +88,11 @@ const CompareSearch: FC<CompareSearchProps> = (props) => {
             const slug = realmSlug(realm);
             if (!matches.some((c) => c.name?.toLowerCase() == name.toLowerCase() && c.realm?.slug == slug && regionOf(c) == region)) {
               options.push(
-                <Option value={`${name}-${realm}-${region}`} key={`${name}|${slug}|${region}|add`}>
+                <Option value={`${name}-${realmDisplayName(slug)}-${region}`} key={`${name}|${slug}|${region}|add`}>
                   <div className="flex items-center">
                     <img src={`/Radix/plus.svg`} height="22px" width="22px" />
                     <span className="pl-2 flex-1 min-w-0 truncate">
-                      {name}-{realm}
+                      {name}-{realmDisplayName(slug)}
                     </span>
                     <img src={`/Regions/${region}.svg`} height="22px" width="22px" />
                   </div>
@@ -104,29 +110,35 @@ const CompareSearch: FC<CompareSearchProps> = (props) => {
         }
         setResults(options);
       })
-      .catch(() => setResults([]));
+      .catch(() => {
+        if (isNewest()) {
+          setResults([]);
+        }
+      });
   }
 
   return (
-    <Select
-      mode="combobox"
-      notFoundContent={null}
-      defaultActiveFirstOption={true}
-      className="text-white font-thin text-base"
-      onSelect={(_v, option) => {
-        const [name, server, region] = String(option.key).split("|");
-        props.onPick(region, server, name);
-      }}
-      getInputElement={() => (
-        <input
-          style={{ outline: "none", background: "transparent", width: "100%" }}
-          placeholder={`Search ${kind} to compare (Name-Realm)`}
-        />
-      )}
-      onChange={delayedSearch}
-    >
-      {results}
-    </Select>
+    <div className="contents" onKeyDownCapture={typedSearch.onKeyDownCapture}>
+      <Select
+        mode="combobox"
+        notFoundContent={null}
+        defaultActiveFirstOption={true}
+        className="text-white font-thin text-base"
+        onSelect={(_v, option) => {
+          const [name, server, region] = String(option.key).split("|");
+          props.onPick(region, server, name);
+        }}
+        getInputElement={() => (
+          <input
+            style={{ outline: "none", background: "transparent", width: "100%" }}
+            placeholder={`Search ${kind} to compare (Name-Realm)`}
+          />
+        )}
+        onChange={typedSearch.onChange}
+      >
+        {results}
+      </Select>
+    </div>
   );
 };
 

@@ -25,7 +25,8 @@ import { prefetchAlts, selectAlts } from "../profile/profile-alts/use-alts";
 import "../profile/profile-equipment/profile-equipment.css";
 import Nameplate, { NameplateSkeleton } from "../profile/nameplate";
 import SupporterBadge from "../profile/supporter-badge";
-import { useIsSupporter } from "../profile/use-is-supporter";
+import { useIsDeveloper, useIsSupporter } from "../profile/use-account-badge";
+import DeveloperBadge from "../profile/developer-badge";
 import { useProfileViews } from "../profile/use-profile-views";
 import CharacterSilhouette from "../profile/character-silhouette";
 import HiddenLabel from "../profile/hidden-label";
@@ -442,6 +443,7 @@ function ForeverCharacter() {
   const { region, characterSlug, urlTab } = useParams();
   const views = useProfileViews(region, characterSlug);
   // Forever has no realms, so the character's slug goes in the server's place too
+  const isDeveloper = useIsDeveloper(region, characterSlug, characterSlug);
   const isSupporter = useIsSupporter(region, characterSlug, characterSlug);
   const tab = foreverTab(urlTab);
   const requestKey = `${region}/${characterSlug}`;
@@ -539,6 +541,7 @@ function ForeverCharacter() {
                     views={views}
                     icons={headerIcons(className, page?.specName, `${profile.race?.name ?? ""}${gender}`, profile.faction?.name)}
                   >
+                    {isDeveloper && <DeveloperBadge />}
                     {isSupporter && <SupporterBadge />}
                     <ForeverAlts key={requestKey} region={region ?? ""} characterSlug={characterSlug ?? ""} />
                   </ForeverHeader>

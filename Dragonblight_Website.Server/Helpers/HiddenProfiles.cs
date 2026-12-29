@@ -48,6 +48,11 @@ public record HiddenProfile
     [JsonPropertyName("lastSeen")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public DateTimeOffset? LastSeen { get; init; }
+
+    //on the site developer's account, whose characters carry the developer badge
+    [JsonPropertyName("isDeveloper")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool IsDeveloper { get; init; }
 }
 
 //a character on the current ladders, with the names of those ladders

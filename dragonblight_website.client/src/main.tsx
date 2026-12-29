@@ -1,6 +1,6 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
-import { BrowserRouter, Routes, Route } from "react-router";
+import { BrowserRouter, Navigate, Routes, Route } from "react-router";
 //import ArenaLadder3v3 from './components/arena-ladder-3v3/arena-ladder-3v3.tsx'
 //import ArenaLadder2v2 from './components/arena-ladder-2v2/arena-ladder-2v2.tsx'
 //import ArenaLadder5v5 from './components/arena-ladder-5v5/arena-ladder-5v5.tsx'
@@ -41,7 +41,13 @@ installFlavorHeader()
 installItemStatFix()
 ensureFlavorInPath()
 
-// MoP Classic and retail share every page; the flavor only changes the data.
+// The composition score is retail's only, so its address leads home everywhere else.
+let compositionScore = <Navigate to="/" replace />;
+if (getFlavor() === "retail") {
+  compositionScore = <CompositionScorePage />;
+}
+
+// MoP Classic and retail share every other page; the flavor only changes the data.
 const ladderRoutes = (
   <Route path="/" element={<div><NavBar></NavBar><HomePage></HomePage></div>}>
     <Route index element={<News />} />
@@ -61,7 +67,7 @@ const ladderRoutes = (
     <Route path='activity' element={<ActivityPage />}></Route>
     <Route path="cutoffs/:URLregion" element={<CutoffsPage />} />
     <Route path="cutoffs" element={<CutoffsPage />} />
-    <Route path="composition-score" element={<CompositionScorePage />} />
+    <Route path="composition-score" element={compositionScore} />
     <Route path="lfg" element={<LfgPage />} />
     <Route path="lfg/groups/:id" element={<LfgGroupPage />} />
     <Route path="account" element={<AccountPage />} />
@@ -84,6 +90,7 @@ const foreverRoutes = (
     <Route path="blue-tracker/:region/:postId" element={<BluePostPage />} />
     <Route path="character/:region/:characterSlug/:urlTab?" element={<ForeverCharacter />} />
     <Route path="stats" element={<ForeverStats />} />
+    <Route path="composition-score" element={compositionScore} />
     <Route path="guild/:region/:guildSlug" element={<ForeverGuild />} />
     {/* the account is shared by every site: profile icon and match emails; LFG and alt tracking are retail and MoP's */}
     <Route path="account" element={<AccountPage />} />

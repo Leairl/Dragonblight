@@ -43,10 +43,15 @@ namespace Dragonblight_Website.Server.Controllers
                     previousNames = identity?.PreviousNames ?? [];
                 }
                 HiddenProfile? hidden = null;
+                RenamedCharacter? renamedTo = null;
                 //only when Blizzard says it has no such profile, not when it couldn't answer
                 if (result == null && notFound)
                 {
                     hidden = await _hiddenProfiles.Find(server, characterName, region, flavor);
+                    if (hidden == null)
+                    {
+                        renamedTo = await _warcraftCachedData.FindRenamed(server, characterName, region, flavor);
+                    }
                 }
                 return Ok(new CharacterProfileSummaryAndSpec
                 {
@@ -54,7 +59,8 @@ namespace Dragonblight_Website.Server.Controllers
                     charSummary = result,
                     spec = specName,
                     previousNames = previousNames,
-                    hidden = hidden
+                    hidden = hidden,
+                    renamedTo = renamedTo
                 });
             }
             catch (Exception ex)
@@ -163,6 +169,11 @@ namespace Dragonblight_Website.Server.Controllers
             [JsonPropertyName("hidden")]
             [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
             public HiddenProfile? hidden { get; init; }
+
+            //set when there is no profile because the character has another name now
+            [JsonPropertyName("renamedTo")]
+            [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+            public RenamedCharacter? renamedTo { get; init; }
         }
     }
 }

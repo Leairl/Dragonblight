@@ -124,24 +124,21 @@ namespace Dragonblight_Website.Server.Controllers
             return Ok(result.ToList());
         }
 
-        //true for every character on the site developer's battle.net account, which shows the developer badge
+        //true for every character on a developer's battle.net account, which shows the developer badge
         [HttpGet("IsDeveloper")]
         public async Task<ActionResult<bool>> IsDeveloper(string server, string characterName, string region)
         {
-            try
-            {
-                return Ok(await _warcraftCachedData.IsDeveloper(server, characterName, region, HttpContext.GetGameFlavor()));
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "An error occurred while checking the developer badge for {CharacterName} in {Region}", characterName, region);
-                return Ok(false);
-            }
+            return await HasBadge(AccountBadge.Developer, server, characterName, region);
         }
 
         //true for every character on a supporter's battle.net account, which shows the supporter badge
         [HttpGet("IsSupporter")]
         public async Task<ActionResult<bool>> IsSupporter(string server, string characterName, string region)
+        {
+            return await HasBadge(AccountBadge.Supporter, server, characterName, region);
+        }
+
+        private async Task<ActionResult<bool>> HasBadge(AccountBadge badge, string server, string characterName, string region)
         {
             try
             {
@@ -156,13 +153,13 @@ namespace Dragonblight_Website.Server.Controllers
                     {
                         return BadRequest(problem);
                     }
-                    return Ok(await _supporters.HasForeverBadge(characterSlug, foreverRegion));
+                    return Ok(await _supporters.GetForeverBadge(characterSlug, foreverRegion) == badge);
                 }
-                return Ok(await _supporters.HasBadge(server, characterName, region, flavor));
+                return Ok(await _supporters.GetBadge(server, characterName, region, flavor) == badge);
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "An error occurred while checking the supporter badge for {CharacterName} in {Region}", characterName, region);
+                _logger.LogError(ex, "An error occurred while checking the {Badge} badge for {CharacterName} in {Region}", badge, characterName, region);
                 return Ok(false);
             }
         }

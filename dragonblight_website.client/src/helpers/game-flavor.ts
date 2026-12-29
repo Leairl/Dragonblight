@@ -35,6 +35,7 @@ function destination(flavor: GameFlavor, path: string): string {
   if (path.startsWith("/blue-tracker/")) return "/blue-tracker";
   if (path.startsWith("/profile") || path.startsWith("/compare")) return "/rankings";
   if (path.startsWith("/guild/")) return "/guild-rankings";
+  if (path.startsWith("/composition-score")) return "/";
   if (flavor === "retail" && path.endsWith("/5v5")) return path.replace("/5v5", "/3v3");
   return path;
 }

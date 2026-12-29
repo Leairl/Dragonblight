@@ -40,22 +40,8 @@ function isShown(member: GuildMember, filter: GuildFilter): boolean {
   return specs.length === 0 || specs.some((spec) => sameSpec(spec, member.className, member.specName));
 }
 
-//the darker class colors, lightened enough to read on the page's background
-const lighterClasses: Record<string, number> = {
-  "Death Knight": 34,
-  "Demon Hunter": 36,
-  Shaman: 32,
-  Evoker: 24,
-  Warlock: 8,
-};
-
 function classTextColor(className: string): string {
-  const color = ClassColor.get(className) ?? "#ffffff";
-  const lighter = lighterClasses[className];
-  if (lighter === undefined) {
-    return color;
-  }
-  return `color-mix(in oklab, ${color}, #fff ${lighter}%)`;
+  return ClassColor.get(className) ?? "#ffffff";
 }
 
 function showUnknownIcon(e: React.SyntheticEvent<HTMLImageElement>) {
