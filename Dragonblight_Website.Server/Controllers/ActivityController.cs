@@ -25,6 +25,10 @@ namespace Dragonblight_Website.Server.Controllers
         [HttpGet("LadderHistory")]
         public async Task<ActionResult<List<ActivityCharacterSummary>>> GetLadderHistory(string bracket, string region, int skip, int take, string view = "day")
         {
+            if (!RequestInput.IsPage(skip, take))
+            {
+                return BadRequest($"skip must be 0 or more and take 1 to {RequestInput.MaxTake}");
+            }
             try
             {
                 var flavor = HttpContext.GetGameFlavor();
@@ -52,9 +56,20 @@ namespace Dragonblight_Website.Server.Controllers
             }
         }
 
+        [RequestSizeLimit(RequestInput.MaxFilterBytes)]
         [HttpPost("LadderHistoryFiltered")]
         public async Task<ActionResult<List<ActivityCharacterSummary>>> GetLadderHistoryFiltered(string bracket, string region, List<string> classes, int skip, int take, string view = "day")
         {
+            if (!RequestInput.IsPage(skip, take))
+            {
+                return BadRequest($"skip must be 0 or more and take 1 to {RequestInput.MaxTake}");
+            }
+            var picked = RequestInput.Classes(classes);
+            if (picked == null)
+            {
+                return BadRequest("classes is not valid");
+            }
+            classes = picked;
             try
             {
                 var flavor = HttpContext.GetGameFlavor();

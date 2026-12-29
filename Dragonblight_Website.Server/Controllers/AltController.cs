@@ -23,27 +23,6 @@ namespace Dragonblight_Website.Server.Controllers
             _altLists = altLists;
         }
 
-        //the alt list without the characters their owners hid (signed in on the Account page); a hidden character's own
-        //profile lists no alts at all, so the link can't be seen from its side either. Applied after the cache, so a
-        //change shows at once.
-        private async Task<List<GetAltsResponse>> WithoutHidden(List<GetAltsResponse> alts, string server, string characterName, string region, GameFlavor flavor)
-        {
-            if (!LfgCatalog.HasLfg(flavor))
-            {
-                return alts;
-            }
-            var hidden = await _lfgCharacters.HiddenFromAlts(flavor, region.ToLowerInvariant());
-            if (hidden.Count == 0)
-            {
-                return alts;
-            }
-            if (hidden.Contains(LfgCharacterService.AltKey(server, characterName)))
-            {
-                return [];
-            }
-            return alts.Where(a => !hidden.Contains(LfgCharacterService.AltKey(a.Realm ?? "", a.Name ?? ""))).ToList();
-        }
-
         //wait=false answers at once with what is stored, and 202 when the account isn't known yet; the page then asks
         //again with wait=true for the alts that are pending
         [HttpGet("GetAlts")]
@@ -63,7 +42,7 @@ namespace Dragonblight_Website.Server.Controllers
                     //the account isn't known yet, which isn't the same as having no alts
                     return Accepted(new List<GetAltsResponse>());
                 }
-                return Ok(await WithoutHidden(alts, server, characterName, region, flavor));
+                return Ok(alts);
             }
             catch (Exception ex)
             {
@@ -107,12 +86,12 @@ namespace Dragonblight_Website.Server.Controllers
             {
                 return Ok(new List<GetAltsResponse>());
             }
-            var hidden = await _lfgCharacters.HiddenIdsFromAlts(GameFlavor.Forever, region);
-            if (hidden.Contains(found.Self.Id))
+            var hidden = await _lfgCharacters.HiddenFromAlts(GameFlavor.Forever, region);
+            if (hidden.Contains(found.Self.Id, "", found.Self.Name))
             {
                 return Ok(new List<GetAltsResponse>());
             }
-            var result = found.Alts.Where(a => !hidden.Contains(a.Id)).Select(alt => new GetAltsResponse
+            var result = found.Alts.Where(a => !hidden.Contains(a.Id, "", a.Name)).Select(alt => new GetAltsResponse
             {
                 Name = alt.Name,
                 Realm = alt.RulesetName,

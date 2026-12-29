@@ -11,6 +11,8 @@ public sealed class EmailContent
     public string? ButtonUrl { get; init; }
     //small print under the button
     public string? Footnote { get; init; }
+    //where the emails can be turned off, for those that keep coming
+    public string? TurnOffUrl { get; init; }
 
     public EmailMessage To(string address, string subject)
     {
@@ -32,6 +34,10 @@ public sealed class EmailContent
         if (Footnote != null)
         {
             sb.Append(Footnote).Append("\n\n");
+        }
+        if (TurnOffUrl != null)
+        {
+            sb.Append("Turn off these emails: ").Append(TurnOffUrl).Append("\n\n");
         }
         sb.Append("Dragonblight LFG");
         return sb.ToString();
@@ -65,6 +71,12 @@ public sealed class EmailContent
         {
             body.Append($"<p style=\"margin:0;{font};font-size:13px;line-height:20px;color:#7b8499\">{E(Footnote)}</p>");
         }
+        var footer = "Dragonblight LFG";
+        if (TurnOffUrl != null)
+        {
+            footer = "You're getting this because you added this address to Dragonblight LFG. "
+                + $"<a href=\"{E(TurnOffUrl)}\" style=\"color:#70b8ff\">Turn off these emails</a>";
+        }
         //the hidden line inboxes show next to the subject
         var preview = E(Paragraphs.FirstOrDefault() ?? Heading);
 
@@ -88,7 +100,7 @@ public sealed class EmailContent
                   </div>
                 </td></tr>
                 <tr><td style="padding:18px 4px 0;{font};font-size:12px;line-height:18px;color:#5d6578">
-                  You're getting this because you added this address to Dragonblight LFG. Remove it on your Dragonblight Account page to stop these emails.
+                  {footer}
                 </td></tr>
               </table>
             </td></tr></table>

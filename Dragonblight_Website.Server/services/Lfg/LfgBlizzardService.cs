@@ -224,6 +224,7 @@ public class LfgBlizzardService(LfgDbContext db, WarcraftClient warcraft, IMemor
         await db.SaveChangesAsync();
         if (putAway.Count > 0)
         {
+            using var held = await LfgLock.Enter();
             var gone = putAway.Select(c => c.Id).ToList();
             var closing = await db.Postings.Where(p => gone.Contains(p.CharacterId) && p.Status == LfgPostingStatus.Active)
                 .Select(p => p.Id).ToListAsync();

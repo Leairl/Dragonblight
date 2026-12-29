@@ -1,7 +1,7 @@
 using System.Text.Json.Serialization;
 
 //one percentage title's live cutoff, counted by battle.net account rather than by character
-public class EstimatedCutoff
+public record EstimatedCutoff
 {
     [JsonPropertyName("title")]
     public string Title { get; set; } = "";
@@ -44,7 +44,7 @@ public class EstimatedCutoff
     public List<EstimateInsideEntry> Inside { get; set; } = [];
 }
 
-public class EstimateInsideEntry
+public record EstimateInsideEntry
 {
     [JsonPropertyName("characterId")]
     public int CharacterId { get; set; }

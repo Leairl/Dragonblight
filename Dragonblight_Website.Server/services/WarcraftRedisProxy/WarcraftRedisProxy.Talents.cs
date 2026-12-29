@@ -51,8 +51,13 @@ partial class WarcraftRedisProxy
     public async Task<TalentTree?> GetTalentTree(int specId, string region, GameFlavor flavor)
     {
         var ns = GetStaticRegion(region, flavor);
+        var missing = MissingKey("TalentTree", specId.ToString(), ns);
         return await GetBlizzardDataCached<TalentTree?>("TalentTree" + specId + ns, async () =>
         {
+            if (await IsMissing(missing))
+            {
+                return null;
+            }
             var index = await warcraftClient.GetTalentTreeIndexAsync(ns, GetRegion(ns), GetLocale(ns));
             if (!index.Success)
             {
@@ -66,6 +71,7 @@ partial class WarcraftRedisProxy
             var treeId = TalentTreeIdFromHref(href);
             if (treeId == null)
             {
+                await RememberMissing(missing, TimeSpan.FromMinutes(5));
                 return null;
             }
             var tree = await warcraftClient.GetTalentTreeAsync(treeId.Value, specId, ns, GetRegion(ns), GetLocale(ns));
@@ -82,14 +88,25 @@ partial class WarcraftRedisProxy
 
     public async Task<string> GetCharacterSpecName(string server, string characterName, string region, GameFlavor flavor)
     {
-        return await GetBlizzardDataCached<string>(flavor.KeyPrefix() + "characterSpecName" + characterName + server + region, async () =>
+        if (flavor == GameFlavor.Retail)
         {
-            if (flavor == GameFlavor.Retail)
-            {
-                return "";
-            }
-            var talents = await GetPlayerTalents(server, characterName, region, flavor);
-            return talents?.ActiveSpecialization?.Name ?? "";
-        }, TimeSpan.FromHours(6));
+            return "";
+        }
+        var key = VersionedKey(flavor.KeyPrefix() + "characterSpecName" + characterName + server + region);
+        var cached = await GetRedisData<string>(key);
+        if (cached != null)
+        {
+            return cached;
+        }
+        var talents = await GetPlayerTalents(server, characterName, region, flavor);
+        if (talents == null)
+        {
+            //not saved: the key is a name and realm run together, so one that doesn't exist, split in another place,
+            //would leave a real character without a spec
+            return "";
+        }
+        var specName = talents.ActiveSpecialization?.Name ?? "";
+        await SaveToRedis(key, specName, TimeSpan.FromHours(6));
+        return specName;
     }
 }

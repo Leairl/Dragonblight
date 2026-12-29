@@ -90,7 +90,7 @@ partial class WarcraftRedisProxy
     public async Task<List<SpecRatingCounts>> GetClassSpecStats(string bracket, string region, GameFlavor flavor)
     {
         //reading every profile is slow, so this keeps the result briefly. A sync refills the lists, so it can't stay stale for long
-        return await GetBlizzardDataCached<List<SpecRatingCounts>>(flavor.KeyPrefix() + "classSpecStats" + bracket + region, async () =>
+        return await GetBlizzardDataCached<List<SpecRatingCounts>>(flavor.KeyPrefix() + "classSpecStats-" + bracket + "-" + region, async () =>
         {
             //the class lists know each player's spec and the profiles know their race, so the character id connects them
             var raceByCharacter = new Dictionary<int, string>();

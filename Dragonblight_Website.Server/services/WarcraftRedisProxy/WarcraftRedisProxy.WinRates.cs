@@ -2,7 +2,11 @@
 //ladder sync feeds the per-class activity lists, which already know each player's spec.
 partial class WarcraftRedisProxy
 {
-    public async Task<SpecWinRates> GetSpecWinRates(string bracket, string region, GameFlavor flavor)
+    //this reads a day of every class's activity, which only grows when a ladder syncs
+    public Task<SpecWinRates> GetSpecWinRates(string bracket, string region, GameFlavor flavor)
+        => KeptInMemory("SpecWinRates:" + flavor.KeyPrefix() + bracket + "_" + region, TimeSpan.FromMinutes(2), () => ReadSpecWinRates(bracket, region, flavor));
+
+    private async Task<SpecWinRates> ReadSpecWinRates(string bracket, string region, GameFlavor flavor)
     {
         var totals = new Dictionary<(string ClassName, string SpecName), SpecWinRate>();
         DateTime? from = null;

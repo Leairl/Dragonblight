@@ -1,7 +1,13 @@
 import {getCharacterOptions} from "./character_modeling.js"
 
 
-class WowModelViewer extends ZamModelViewer {
+// Wowhead's viewer script can fail to load or be blocked. The rest of the site still has to work without it
+let ViewerBase = class {}
+if (typeof ZamModelViewer !== "undefined") {
+    ViewerBase = ZamModelViewer
+}
+
+class WowModelViewer extends ViewerBase {
     isLoaded() {
         return this.method("isLoaded");
     }

@@ -25,6 +25,6 @@ public partial class WarcraftClient
     public async Task<RequestResult<Realm>> GetRealmAsync(string realmSlug, string @namespace, Region region, Locale locale)
     {
         string host = GetHost(region);
-        return await GetAsync<Realm>($"{host}/data/wow/realm/{realmSlug}?namespace={@namespace}&locale={locale}");
+        return await GetAsync<Realm>($"{host}/data/wow/realm/{PathPart(realmSlug)}?namespace={@namespace}&locale={locale}");
     }
 }

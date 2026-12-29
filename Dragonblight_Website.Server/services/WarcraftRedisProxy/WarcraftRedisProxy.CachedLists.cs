@@ -10,9 +10,10 @@ partial class WarcraftRedisProxy
     public async Task InsertCacheCharacter(string characterName, string server, string region, GameFlavor flavor)
     {
         var db = redis.GetDatabase(); //var to redis database
-        await db.ListRemoveAsync(flavor.KeyPrefix() + "CachedCharacters", characterName.ToLowerInvariant() + "," + server + "," + region);
+        var entry = CharacterIndex.Entry(characterName, server, region);
+        await db.ListRemoveAsync(flavor.KeyPrefix() + "CachedCharacters", entry);
         //CachedCharacters is the KEY for CachedCharacters method, and pushes character into already made list, string with commas seperated by it (JAX SAYS THIS IS BAD DONT REPLICATE)
-        await db.ListRightPushAsync(flavor.KeyPrefix() + "CachedCharacters", characterName.ToLowerInvariant() + "," + server + "," + region);
+        await db.ListRightPushAsync(flavor.KeyPrefix() + "CachedCharacters", entry);
     }
     public async Task<List<PvpLeaderboardEntry?>> CachedClassCharacters(string region, string characterClass, string bracket, GameFlavor flavor)
     {

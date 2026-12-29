@@ -197,7 +197,7 @@ var pageProxy = Stub.Create<IWarcraftRedisProxy>((method, _) => method.Name swit
     _ => throw new NotSupportedException(method.Name),
 });
 var memory = new MemoryCache(new MemoryCacheOptions());
-var controller = new GuildController(NullLogger<GuildController>.Instance, pageProxy, new GuildRankingService(redis, memory, pageProxy, NullLogger<GuildRankingService>.Instance), service)
+var controller = new GuildController(NullLogger<GuildController>.Instance, pageProxy, new GuildRankingService(redis, memory, pageProxy, NobodyHidden.Scopes(), NullLogger<GuildRankingService>.Instance), service)
 {
     ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() },
 };
@@ -249,6 +249,17 @@ public class FakeBlizzard : HttpMessageHandler
         LastUrl = request.RequestUri.ToString();
         return Task.FromResult(new HttpResponseMessage(Status) { Content = new StringContent(Body) });
     }
+}
+
+//nobody hid a character
+public class NobodyHidden() : LfgCharacterService(null!)
+{
+    public static IServiceScopeFactory Scopes()
+    {
+        return new ServiceCollection().AddScoped<LfgCharacterService, NobodyHidden>().BuildServiceProvider().GetRequiredService<IServiceScopeFactory>();
+    }
+
+    public override Task<HiddenAlts> HiddenFromAlts(GameFlavor game, string region) => Task.FromResult(new HiddenAlts([]));
 }
 
 public class Stub : DispatchProxy

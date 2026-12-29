@@ -253,7 +253,7 @@ export function CookiePage() {
           <div>
             <p className="font-semibold text-white">Signing in</p>
             <BulletList>
-              <li><strong>Saved as:</strong> a cookie named "dragonblight_lfg", only if you sign in with Battle.net.</li>
+              <li><strong>Saved as:</strong> a cookie named "__Host-dragonblight_lfg", only if you sign in with Battle.net.</li>
               <li><strong>What it remembers:</strong> that you're signed in, in encrypted form.</li>
               <li><strong>Why:</strong> so you don't have to sign in again on every page.</li>
               <li><strong>How long it lasts:</strong> until you sign out, or 30 days after your last visit.</li>
@@ -474,9 +474,9 @@ export function PrivacyPage() {
         </BulletList>
       </Section>
 
-      <Section title="If you connect Patreon or add your Twitch">
+      <Section title="If you connect Patreon or Twitch">
         <p className="mb-2">
-          Supporters can connect Patreon and add their Twitch name on the <PageLink to="/account">Account page</PageLink>.
+          Supporters can connect Patreon and Twitch on the <PageLink to="/account">Account page</PageLink>.
           If you do, the site keeps this alongside your Battle.net sign-in:
         </p>
         <BulletList>
@@ -488,14 +488,14 @@ export function PrivacyPage() {
             still active.
           </li>
           <li>
-            <strong>Twitch:</strong> your Twitch channel's name and ID number, either for the channel you typed or the one
-            Patreon shares. It's used to feature your stream on the home page while you're live and a supporter.
+            <strong>Twitch:</strong> your Twitch channel's name and ID number, from the Twitch account you connect or the one
+            Patreon shares. The site keeps no access to your Twitch account. It's used to feature your stream on the home page while you're live and a supporter.
           </li>
         </BulletList>
         <p className="mt-2">
           The badge and your stream are public, so visitors can see that those characters and that channel belong to a
           supporter. Characters you hide from alt lists don't show the badge. Disconnecting Patreon or removing your Twitch
-          name on the Account page removes what was kept for it, and so does having your account deleted.
+          channel on the Account page removes what was kept for it, and so does having your account deleted.
         </p>
       </Section>
 
@@ -585,7 +585,7 @@ export function PrivacyPage() {
             Rating history and the guesses about which characters belong to the same player are kept longer, because they're
             part of what profiles show.
           </li>
-          <li>Your Patreon connection and Twitch name are kept until you remove them or your account is deleted.</li>
+          <li>Your Patreon connection and Twitch channel are kept until you remove them or your account is deleted.</li>
           <li>Advertising partners and the statistics service keep what they collect for as long as their own policies say.</li>
         </BulletList>
       </Section>

@@ -2,9 +2,11 @@ using StackExchange.Redis;
 using ArgentPonyWarcraftClient.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection;
 using AspNetCore.Proxy;
-using AspNetCore.Proxy.Options;
 using Serilog;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
+using Dragonblight_Website.Server.Controllers;
+using Dragonblight_Website.Server.Helpers;
 using Dragonblight_Website.Server.Simulation;
 var builder = WebApplication.CreateBuilder(args);
 
@@ -32,7 +34,12 @@ builder.Services.AddSerilog((services, lc) => lc
 );
 
 builder.Services.AddProxies();
-builder.Services.AddControllers();
+//the model viewer's files, passed on from Wowhead under /data
+builder.Services.AddHttpClient(ModelViewerProxy.ClientName, client => { client.Timeout = TimeSpan.FromSeconds(30); })
+    .ConfigurePrimaryHttpMessageHandler(ModelViewerProxy.CreateHandler);
+builder.Services.AddSingleton(ModelViewerProxy.Options());
+builder.Services.AddControllers(options => options.Filters.Add<RequestInputFilter>());
+builder.Services.AddVisitorRateLimits();
 builder.Services.AddMemoryCache();
 builder.Services.AddHttpClient("BlizzardForums", client => { client.Timeout = TimeSpan.FromSeconds(20); client.DefaultRequestHeaders.UserAgent.ParseAdd("Dragonblight/1.0"); });
 builder.Services.AddHttpClient("WowheadNews", client => { client.Timeout = TimeSpan.FromSeconds(20); client.MaxResponseContentBufferSize = 5 * 1024 * 1024; client.DefaultRequestHeaders.UserAgent.ParseAdd("Dragonblight/1.0"); });
@@ -51,6 +58,8 @@ builder.Services.AddSimulation(configuration);
 builder.Services.AddDbContext<LfgDbContext>(o => o.UseNpgsql(configuration.GetConnectionString("Postgres"),
     npgsql => npgsql.MigrationsHistoryTable(LfgDbContext.MigrationsTable)));
 builder.Services.AddScoped<LfgAccountService>();
+builder.Services.AddScoped<LfgSession>();
+builder.Services.AddSingleton<LfgLimits>();
 builder.Services.AddScoped<LfgBlizzardService>();
 builder.Services.AddScoped<LfgQueueService>();
 builder.Services.AddScoped<LfgEmailService>();
@@ -69,26 +78,11 @@ builder.Services.AddScoped<TwitchService>();
 //Patreon refuses calls without a User-Agent
 builder.Services.AddHttpClient("Patreon", client => { client.Timeout = TimeSpan.FromSeconds(15); client.DefaultRequestHeaders.UserAgent.ParseAdd("Dragonblight-Website/1.0"); });
 builder.Services.AddHttpClient("Twitch", client => { client.Timeout = TimeSpan.FromSeconds(10); });
-//LFG players stay signed in with a cookie after signing in with Battle.net; the API answers 401 instead of redirecting
-builder.Services.AddAuthentication(LfgAccountService.Scheme).AddCookie(LfgAccountService.Scheme, o =>
-{
-    o.Cookie.Name = "dragonblight_lfg";
-    o.Cookie.HttpOnly = true;
-    o.Cookie.SecurePolicy = CookieSecurePolicy.Always;
-    o.Cookie.SameSite = SameSiteMode.Lax;
-    o.ExpireTimeSpan = TimeSpan.FromDays(30);
-    o.SlidingExpiration = true;
-    o.Events.OnRedirectToLogin = context =>
-    {
-        context.Response.StatusCode = 401;
-        return Task.CompletedTask;
-    };
-    o.Events.OnRedirectToAccessDenied = context =>
-    {
-        context.Response.StatusCode = 403;
-        return Task.CompletedTask;
-    };
-});
+//LFG players stay signed in with a cookie after signing in with Battle.net. Without a name of its own the site's keys
+//belong to the folder it runs from, which every deploy changes
+builder.Services.AddDataProtection().SetApplicationName("Dragonblight");
+builder.Services.AddAuthentication(LfgAccountService.Scheme).AddCookie(LfgAccountService.Scheme, LfgSession.Configure);
+builder.Services.AddSingleton<LadderRefreshQueue>();
 builder.Services.AddScoped<CharacterCacheService>();
 builder.Services.AddScoped<GuildRankingService>();
 builder.Services.AddSingleton<GuildSpecService>();
@@ -98,6 +92,9 @@ builder.Services.AddScoped<HiddenProfileService>();
 builder.Services.AddScoped<ForeverStatsService>();
 //guilds to crawl for the Forever stats as soon as one of their members is looked up
 builder.Services.AddSingleton<ForeverStatsQueue>();
+builder.Services.AddSingleton<ForeverStatsBudget>();
+builder.Services.AddSingleton<TwitchStreams>();
+builder.Services.AddSingleton<BlueTrackerCache>();
 if (Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") != "NSWAG")
 {
     var redisOptions = ConfigurationOptions.Parse(redisConnectionString);
@@ -107,43 +104,11 @@ if (Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") != "NSWAG")
     redisOptions.SyncTimeout = 5000;
     builder.Services.AddSingleton<IConnectionMultiplexer>(_ => ConnectionMultiplexer.Connect(redisOptions));
     builder.Services.AddHostedService<BgService>();
+    builder.Services.AddHostedService(services => services.GetRequiredService<LadderRefreshQueue>());
     builder.Services.AddHostedService<ForeverStatsJob>();
     builder.Services.AddHostedService<ForeverAltJob>();
 }
 
-var options = HttpProxyOptionsBuilder.Instance
-.WithShouldAddForwardedHeaders(false)
-.WithHttpClientName("ProxyClient")
-.WithIntercept(context =>
-{
-    if (context.Request.Method == "OPTIONS")
-    {
-        context.Response.StatusCode = 204;
-        context.Response.Headers["Access-Control-Allow-Origin"] = "*";
-        context.Response.Headers["Access-Control-Allow-Methods"] = "*";
-        context.Response.Headers["Access-Control-Allow-Headers"] = "*";
-        context.Response.Headers["Access-Control-Allow-Max-Age"] = "86400";
-
-
-        return ValueTask.FromResult(true);
-    }
-
-    return ValueTask.FromResult(false);
-}).WithAfterReceive((context, response) =>
-{
-    const string header = "Access-Control-Allow-Origin";
-    
-    if (response.Headers.Contains(header))
-    {
-        response.Headers.Remove(header);
-    }
-    
-    response.Headers.Add(header, "*");
-
-    return Task.CompletedTask;
-});
-
-builder.Services.AddSingleton(options);
 builder.Services.AddSwaggerDocument(d =>
 {
     d.Title = "Dragonblight API";
@@ -166,6 +131,7 @@ if (Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") != "NSWAG")
     lfg.Database.SetCommandTimeout(TimeSpan.FromMinutes(30));
     lfg.Database.Migrate();
 }
+app.UseSecurityHeaders(app.Environment);
 app.UseDefaultFiles();
 app.UseStaticFiles();
 
@@ -178,6 +144,7 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+app.UseVisitorRateLimits();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();

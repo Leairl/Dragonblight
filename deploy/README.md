@@ -1,14 +1,43 @@
 # Deploying to the new server
 
 `.github/workflows/deploy.yml` (Actions → **Deploy** → Run workflow) builds a self-contained linux-x64
-Release and deploys it over SSH. On the server, `deploy/remote-deploy.sh`:
+Release and deploys it over SSH. Only `main` can be deployed. The build job has no secrets; they are filled in by the
+deploy job, which runs in the `production` environment. On the server, `deploy/remote-deploy.sh`:
 
-- unpacks it into `/opt/dragonblight/releases/<commit>`
+- unpacks it into `/opt/dragonblight/releases/<commit>`, readable by root and the group `dragonblight-app` only
+- backs up the database to `/var/backups/dragonblight/pre-deploy-*.dump` and keeps the last 3
 - starts Redis and Postgres from `docker-compose.yml` (if Docker is installed)
+- builds the activity index if it's missing, while the old site keeps running
 - installs `dragonblight.service`
 - points `/opt/dragonblight/current` at the new release and restarts the service
 - checks `http://127.0.0.1:5000/` and switches back to the previous release if the new one doesn't respond
 - keeps the last 5 releases
+
+When the backup or the index fails, for example because the disk is almost full, the deploy stops and the old site stays
+up. The Actions log is public, so it only says that a release didn't start; the reason is in
+`sudo journalctl -u dragonblight -n 200` on the server.
+
+## Security checklist
+
+On the server and in Cloudflare:
+
+- [ ] Only Cloudflare can reach the site: allow ports 80 and 443 in the Lightsail firewall from
+      https://www.cloudflare.com/ips/ only, or turn on
+      [Authenticated Origin Pulls](https://developers.cloudflare.com/ssl/origin-configuration/authenticated-origin-pull/).
+      Otherwise anyone who finds the server's address gets around Cloudflare
+- [ ] Port 22 is open to as few addresses as possible. GitHub's machines have no fixed address, so the deploy needs it
+      open; password sign-in has to be off (`sudo sshd -T | grep passwordauthentication`)
+- [ ] The real IP lines from step 3 of the server setup are in the Nginx config
+- [ ] Cloudflare's SSL mode is Full (strict). HSTS stays off there: the app sends it
+
+On GitHub:
+
+- [ ] Settings → Environments → `production` (the first deploy creates it): add yourself as a required reviewer, and
+      allow deployments from `main` only. Then move the secrets from the repository to this environment, so that a
+      workflow on another branch can't read them
+- [ ] Settings → Rules: `main` needs a pull request, and can't be force-pushed or deleted
+- [ ] Settings → Advanced Security: secret scanning, push protection, Dependabot alerts and security updates are on.
+      `.github/dependabot.yml` opens the weekly update pull requests
 
 ## One-time server setup (Ubuntu)
 
@@ -55,7 +84,7 @@ Release and deploys it over SSH. On the server, `deploy/remote-deploy.sh`:
    Without `Email__Host`, emails are only written to the log.
 
    Supporters (optional): players who connect their Patreon account on the Account page get the supporter badge while
-   they are paying members, and can add a Twitch channel for the home page. See [Patreon](#patreon) for the values:
+   they are paying members, and can connect the Twitch channel the home page shows. See [Patreon](#patreon) for the values:
    ```
    Patreon__ClientId='<client id>'
    Patreon__ClientSecret='<client secret>'
@@ -155,9 +184,9 @@ or deleting the instance without a snapshot will lose them.
 This keeps 14 days of dumps on the server:
 
 ```bash
-sudo mkdir -p /var/backups/dragonblight
+sudo install -d -m 700 /var/backups/dragonblight
 sudo tee /etc/cron.d/dragonblight-backup >/dev/null <<'EOF'
-0 4 * * * root docker exec dragonblight_postgres_container pg_dump -U dragonblight -d dragonblight -Fc > /var/backups/dragonblight/pg-$(date +\%F).dump && find /var/backups/dragonblight -name 'pg-*.dump' -mtime +14 -delete
+0 4 * * * root umask 077; docker exec dragonblight_postgres_container pg_dump -U dragonblight -d dragonblight -Fc > /var/backups/dragonblight/pg-$(date +\%F).dump && find /var/backups/dragonblight -name 'pg-*.dump' -mtime +14 -delete
 EOF
 ```
 
@@ -175,10 +204,32 @@ From your own machine: `scp <user>@<host>:~/dragonblight-*.dump .`
 
 ### Restore
 
+The dumps in `/var/backups/dragonblight` can only be read by root, so start with `sudo -i` for those.
+
+This replaces the whole database with the dump. It has to be dropped first: restoring over a database that a newer
+release has changed leaves half of each, and the site doesn't start.
+
 ```bash
-docker exec -i dragonblight_postgres_container \
-  pg_restore -U dragonblight -d dragonblight --clean --if-exists < dragonblight-YYYY-MM-DD.dump
+(
+set -e
+DUMP=dragonblight-YYYY-MM-DD.dump
+PG="docker exec -i dragonblight_postgres_container"
+# fails here, before anything is dropped, when the dump is missing or damaged
+$PG pg_restore --list < "$DUMP" > /dev/null
+sudo systemctl stop dragonblight
+$PG dropdb -U dragonblight --force --maintenance-db=postgres dragonblight
+$PG createdb -U dragonblight --maintenance-db=postgres dragonblight
+$PG pg_restore -U dragonblight -d dragonblight --exit-on-error < "$DUMP"
+sudo systemctl start dragonblight
+)
 ```
+
+## Redis password
+
+Redis has none. It listens on `127.0.0.1` only, so just the server itself can reach it. To add one, change these at
+the same time, because the site can't use Redis while only one of them has it: `--requirepass` in the `command` and
+`REDISCLI_AUTH` for the health check in `docker-compose.yml`, and `Redis__ConnectionString=localhost:6379,password=...`
+in the environment file.
 
 ## GitHub secrets
 
@@ -201,5 +252,7 @@ writes the ones that are set into the `Patreon` section, instead of the environm
 systemctl status dragonblight
 journalctl -u dragonblight -f
 ls -l /opt/dragonblight/current
-docker compose -f /opt/dragonblight/compose/docker-compose.yml --env-file /etc/dragonblight/dragonblight.env ps
+# back to an older release from /opt/dragonblight/releases
+sudo ln -sfn /opt/dragonblight/releases/<commit> /opt/dragonblight/current && sudo systemctl restart dragonblight
+sudo docker compose -f /opt/dragonblight/compose/docker-compose.yml --env-file /etc/dragonblight/dragonblight.env ps
 ```

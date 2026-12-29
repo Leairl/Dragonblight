@@ -13,7 +13,8 @@ public record GuildLadder(DateTimeOffset UpdatedAt, Dictionary<int, RatedCharact
 public record RatedCharacterList(DateTimeOffset UpdatedAt, List<RatedCharacter> Characters);
 
 //Guild rankings, made after each ladder sync out of the ladders and the profiles that sync cached. It asks Blizzard for nothing.
-public class GuildRankingService(IConnectionMultiplexer redis, IMemoryCache memoryCache, IWarcraftRedisProxy warcraftRedisProxy, ILogger<GuildRankingService> logger)
+public class GuildRankingService(IConnectionMultiplexer redis, IMemoryCache memoryCache, IWarcraftRedisProxy warcraftRedisProxy,
+    IServiceScopeFactory scopes, ILogger<GuildRankingService> logger)
 {
     //as many players of a spec ladder as the sync looks up
     private const int SpecLadderLimit = 500;
@@ -22,6 +23,8 @@ public class GuildRankingService(IConnectionMultiplexer redis, IMemoryCache memo
     //a character whose cached profile has expired keeps the guild it had, for this long
     private static readonly TimeSpan GuildLifetime = TimeSpan.FromDays(7);
     private static readonly TimeSpan MemoryLifetime = TimeSpan.FromMinutes(10);
+    //for a ranking made without knowing who is hidden
+    private static readonly TimeSpan RetryHidden = TimeSpan.FromMinutes(1);
 
     public static string Key(string region, GameFlavor flavor)
         => WarcraftRedisProxy.VersionedKey(flavor.KeyPrefix() + "GuildRatings-" + region);
@@ -43,14 +46,36 @@ public class GuildRankingService(IConnectionMultiplexer redis, IMemoryCache memo
             {
                 return null;
             }
-            var ladder = new GuildLadder(saved.UpdatedAt, saved.Characters.ToDictionary(c => c.Id), GuildScoring.Rank(saved.Characters));
+            var hidden = await Hidden(region, flavor);
+            var lifetime = MemoryLifetime;
+            if (hidden == null)
+            {
+                lifetime = RetryHidden;
+            }
+            var characters = GuildScoring.Apart(saved.Characters, hidden);
+            var ladder = new GuildLadder(saved.UpdatedAt, characters.ToDictionary(c => c.Id), GuildScoring.Rank(characters));
             foreach (var bracket in ladder.Guilds.SelectMany(g => g.Averages.Keys).Distinct())
             {
                 ladder.Brackets[bracket] = GuildScoring.RankBracket(ladder.Guilds, bracket);
             }
-            memoryCache.Set(key, ladder, MemoryLifetime);
+            memoryCache.Set(key, ladder, lifetime);
             return ladder;
         });
+    }
+
+    //the characters whose owners hid them from alt lists, or null when the database can't say
+    private async Task<HiddenAlts?> Hidden(string region, GameFlavor flavor)
+    {
+        try
+        {
+            await using var scope = scopes.CreateAsyncScope();
+            return await scope.ServiceProvider.GetRequiredService<LfgCharacterService>().HiddenFromAlts(flavor, region.ToLowerInvariant());
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Couldn't read the hidden characters for the guild rankings");
+            return null;
+        }
     }
 
     //for a server that has never made one, from the ladders still in Redis, so nobody waits for a whole sync
@@ -148,8 +173,7 @@ public class GuildRankingService(IConnectionMultiplexer redis, IMemoryCache memo
         var db = redis.GetDatabase();
         var ns = warcraftRedisProxy.GetProfileRegion(region, flavor);
         var profileKeys = entries.Select(e => (RedisKey)WarcraftRedisProxy.VersionedKey("GetCharacter" + e.Character.Realm.Slug + e.Character.Name.ToLower() + ns)).ToArray();
-        var altKeys = entries.Select(e => (RedisKey)WarcraftRedisProxy.VersionedKey(
-            "AltKey" + e.Character.Realm.Slug.ToLowerInvariant() + e.Character.Name.ToLowerInvariant() + region + flavor.KeyPrefix())).ToArray();
+        var altKeys = entries.Select(e => (RedisKey)WarcraftRedisProxy.AltKeyOf(e.Character.Realm.Slug, e.Character.Name, region, flavor)).ToArray();
         var profiles = await db.StringGetAsync(profileKeys);
         var alts = await db.StringGetAsync(altKeys);
         //a classic profile doesn't have the spec, so the sync keeps it on its own

@@ -100,21 +100,39 @@ partial class WarcraftRedisProxy
     //Retail only - Blizzard has no item-appearance endpoint for classic (it 404s).
     //Raid and PvP gear lists one appearance per variant and the equipment response can't say
     //which is worn, so this takes the first, which is also the one Wowhead shows.
-    //Failures return null and are not cached, so the next request retries.
+    //One Blizzard doesn't have returns null for a few minutes. After any other failure the next request asks again.
     public async Task<ItemDisplayInfo?> GetItemDisplayInfo(int itemId, string region, GameFlavor flavor)
     {
         var ns = GetStaticRegion(region, flavor);
+        var missing = MissingKey("ItemDisplayInfo", itemId.ToString(), ns);
         return await GetBlizzardDataCached<ItemDisplayInfo?>("ItemDisplayInfo" + itemId + ns, async () =>
         {
-            var item = await warcraftClient.GetItemAsync(itemId, ns, GetRegion(ns), GetLocale(ns));
-            var appearanceId = item.Success ? item.Value.Appearances?.FirstOrDefault()?.Id : null;
-            if (appearanceId == null)
+            if (await IsMissing(missing))
             {
                 return null;
             }
-            var appearance = await warcraftClient.GetItemAppearanceAsync(appearanceId.Value, ns, GetRegion(ns), GetLocale(ns));
-            if (!appearance.Success)
+            var item = await warcraftClient.GetItemAsync(itemId, ns, GetRegion(ns), GetLocale(ns));
+            if (item == null || !item.Success)
             {
+                if (item?.Error?.Code == 404)
+                {
+                    await RememberMissing(missing, TimeSpan.FromMinutes(5));
+                }
+                return null;
+            }
+            var appearanceId = item.Value.Appearances?.FirstOrDefault()?.Id;
+            if (appearanceId == null)
+            {
+                await RememberMissing(missing, TimeSpan.FromMinutes(5));
+                return null;
+            }
+            var appearance = await warcraftClient.GetItemAppearanceAsync(appearanceId.Value, ns, GetRegion(ns), GetLocale(ns));
+            if (appearance == null || !appearance.Success)
+            {
+                if (appearance?.Error?.Code == 404)
+                {
+                    await RememberMissing(missing, TimeSpan.FromMinutes(5));
+                }
                 return null;
             }
             var inventoryType = InventoryTypes.GetValueOrDefault(item.Value.InventoryType?.Type ?? "", 0);

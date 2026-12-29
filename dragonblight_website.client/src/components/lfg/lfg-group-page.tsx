@@ -192,13 +192,14 @@ function Chat({ group }: { group: Dragonblight.LfgGroupDto }) {
     return () => clearInterval(timer);
   }, [open, load]);
 
-  //the newest message in view
+  //the newest message in view; a long chat keeps the same length, as only its last messages are fetched
+  const newestId = messages[messages.length - 1]?.id;
   useEffect(() => {
     const list = listRef.current;
     if (list) {
       list.scrollTop = list.scrollHeight;
     }
-  }, [messages.length]);
+  }, [newestId]);
 
   async function send(e: FormEvent) {
     e.preventDefault();

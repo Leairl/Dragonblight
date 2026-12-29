@@ -38,6 +38,12 @@ partial class WarcraftRedisProxy
         {
             return;
         }
+        //by id, so another spelling of the name can't have the same ladders rewritten again
+        var recent = flavor.KeyPrefix() + "LadderRefresh-" + region + "-" + profile.Id;
+        if (!await redis.GetDatabase().StringSetAsync(recent, "1", TimeSpan.FromMinutes(3), When.NotExists))
+        {
+            return;
+        }
         var specName = await GetCharacterSpecName(server, characterName, region, flavor);
         var season = await GetSeason(region, flavor);
         foreach (var bracket in flavor.Brackets())

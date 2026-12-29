@@ -12,7 +12,7 @@ public partial class WarcraftClient
     public async Task<RequestResult<CharacterProfileSummary>> GetCharacterProfileSummaryAsync(string realmSlug, string characterName, string @namespace, Region region, Locale locale)
     {
         string host = GetHost(region);
-        return await GetAsync<CharacterProfileSummary>($"{host}/profile/wow/character/{realmSlug}/{characterName?.ToLowerInvariant()}?namespace={@namespace}&locale={locale}");
+        return await GetAsync<CharacterProfileSummary>($"{host}/profile/wow/character/{PathPart(realmSlug)}/{PathPart(characterName?.ToLowerInvariant())}?namespace={@namespace}&locale={locale}");
     }
 
     /// <inheritdoc />
@@ -25,6 +25,6 @@ public partial class WarcraftClient
     public async Task<RequestResult<CharacterStatus>> GetCharacterStatusAsync(string realmSlug, string characterName, string @namespace, Region region, Locale locale)
     {
         string host = GetHost(region);
-        return await GetAsync<CharacterStatus>($"{host}/profile/wow/character/{realmSlug}/{characterName?.ToLowerInvariant()}/status?namespace={@namespace}&locale={locale}");
+        return await GetAsync<CharacterStatus>($"{host}/profile/wow/character/{PathPart(realmSlug)}/{PathPart(characterName?.ToLowerInvariant())}/status?namespace={@namespace}&locale={locale}");
     }
 }

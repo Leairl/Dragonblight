@@ -12,6 +12,6 @@ public partial class WarcraftClient
     public async Task<RequestResult<CharacterHunterPetsSummary>> GetCharacterHunterPetsSummaryAsync(string realmSlug, string characterName, string @namespace, Region region, Locale locale)
     {
         string host = GetHost(region);
-        return await GetAsync<CharacterHunterPetsSummary>($"{host}/profile/wow/character/{realmSlug}/{characterName?.ToLowerInvariant()}/hunter-pets?namespace={@namespace}&locale={locale}");
+        return await GetAsync<CharacterHunterPetsSummary>($"{host}/profile/wow/character/{PathPart(realmSlug)}/{PathPart(characterName?.ToLowerInvariant())}/hunter-pets?namespace={@namespace}&locale={locale}");
     }
 }

@@ -43,6 +43,8 @@ var database = Stub.Create<IDatabase>((method, args) =>
     {
         switch (method.Name)
         {
+            case "KeyExistsAsync":
+                return Task.FromResult(values.ContainsKey(((RedisKey)args[0]!).ToString()));
             case "StringGetAsync" when args[0] is RedisKey[] keys:
                 return Task.FromResult(keys.Select(k => values.GetValueOrDefault(k.ToString())).ToArray());
             case "StringGetAsync":
@@ -296,12 +298,12 @@ Check((await proxy.ForeverCharactersToFile([afterName], DateTimeOffset.UtcNow.Ad
 sets["retail_AltList-us-TEST"] = ["31", "32"];
 values["retail_identity-us-31"] = "{\"id\":31,\"name\":\"Known\",\"realm\":\"area-52\",\"previous_names\":[]}";
 values["retail_identity-us-32"] = "{\"id\":32,\"name\":\"Other\",\"realm\":\"area-52\",\"previous_names\":[]}";
-var lastKey = proxy.ExternalVersionedKey("retail_LastAltKey-us-area-52-known");
+var lastKey = proxy.ExternalVersionedKey("retail_LastAltKey/us/area-52/known");
 values[lastKey] = "retail_AltList-us-TEST";
-Check((await proxy.GetAltMembers("area-52", "Known", "us", GameFlavor.Retail, false))!.Single().Name == "Other", "The last known list is shown at once");
-Check((await proxy.GetAltMembers("area-52", "Known", "us", GameFlavor.Retail, true))!.Single().Name == "Other", "and stays when Blizzard doesn't answer");
+Check((await proxy.GetAltMembers("area-52", "Known", "us", GameFlavor.Retail, false))!.Alts.Single().Name == "Other", "The last known list is shown at once");
+Check((await proxy.GetAltMembers("area-52", "Known", "us", GameFlavor.Retail, true))!.Alts.Single().Name == "Other", "and stays when Blizzard doesn't answer");
 Forget("LastAltKey");
-Check((await proxy.GetAltMembers("area-52", "Known", "us", GameFlavor.Retail, true))!.Count == 0, "A character nothing is known of has no alts");
+Check((await proxy.GetAltMembers("area-52", "Known", "us", GameFlavor.Retail, true))!.Alts.Count == 0, "A character nothing is known of has no alts");
 Check(await proxy.GetAltMembers("area-52", "Known", "us", GameFlavor.Retail, false) == null, "or is unknown without asking");
 
 //---- the supporter badge ----

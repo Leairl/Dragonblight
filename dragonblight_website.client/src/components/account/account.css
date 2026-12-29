@@ -40,6 +40,9 @@
   cursor: pointer;
 }
 .account-menu button:hover { color: #ffffff; }
+.account-sign-out { display: grid; }
+.account-confirm { margin-bottom: 26px; }
+.account-card.account-confirm > .account-error { margin-top: 12px; padding: 0; }
 
 /* the menu scrolls to a section, which has to clear the nav bar */
 .account-section { scroll-margin-top: 80px; }
@@ -88,7 +91,7 @@
 .account-quiet:hover { color: #ffffff; }
 .account-button:disabled, .account-quiet:disabled { opacity: 0.5; pointer-events: none; }
 .account-button:focus-visible, .account-quiet:focus-visible, .account-menu button:focus-visible,
-.account-avatar:focus-visible, .account-alt a:focus-visible, .account-input:focus-visible {
+.account-avatar:focus-visible, .account-alt a:focus-visible {
   outline: 2px solid var(--db-aurora);
   outline-offset: 2px;
 }
@@ -116,7 +119,7 @@
 .account-brand-text { display: flex; flex-wrap: wrap; gap: 0 8px; }
 .account-actions { display: flex; flex: none; align-items: center; gap: 8px; margin-left: auto; }
 /* text buttons line their words up with the card's right edge */
-.account-actions > .account-quiet:last-child, .account-twitch > .account-quiet:last-child { margin-right: -8px; }
+.account-actions > .account-quiet:last-child { margin-right: -8px; }
 .account-card > .account-error { padding: 0 24px 16px; }
 .account-card > .account-error:first-child { padding-top: 16px; }
 
@@ -130,21 +133,7 @@
 }
 * + .account-twitch { border-top: 1px solid rgba(255, 255, 255, 0.08); }
 .account-twitch > .account-brand { flex: 1; }
-.account-twitch > label.account-brand { flex: 1 0 auto; white-space: nowrap; }
 .account-twitch > .account-error { flex: 1 0 100%; }
-.account-input {
-  flex: 2 1 140px;
-  max-width: 260px;
-  min-width: 0;
-  height: 40px;
-  padding: 0 12px;
-  font-size: 14px;
-  color: var(--db-text);
-  background: rgba(0, 0, 0, 0.24);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: var(--db-radius);
-}
-.account-input[aria-invalid="true"] { border-color: #ff8d8d; }
 
 /* the player's characters, a switch each */
 .account-alt {
@@ -238,9 +227,9 @@ li + li > .account-alt { border-top: 1px solid rgba(255, 255, 255, 0.08); }
   .account-who { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; }
   .account-who .account-title { margin-top: 0; }
   .account-who .account-avatar { width: 56px; height: 56px; }
-  .account-menu { display: flex; gap: 24px; padding: 0; border-bottom: 1px solid rgba(255, 255, 255, 0.14); }
+  .account-menu { display: flex; flex-wrap: wrap; gap: 0 24px; padding: 0; border-bottom: 1px solid rgba(255, 255, 255, 0.14); }
   .account-menu button { height: 44px; font-size: 14px; }
-  .account-menu button:last-child { margin-left: auto; }
+  .account-sign-out { display: flex; gap: 24px; margin-left: auto; }
   .account-card-body { padding: 18px 16px; }
   .account-patreon { gap: 8px 12px; min-height: 84px; padding: 13px 16px; }
   .account-patreon-name { font-size: 18px; line-height: 24px; }
@@ -248,9 +237,11 @@ li + li > .account-alt { border-top: 1px solid rgba(255, 255, 255, 0.08); }
   .account-patreon > .account-actions { gap: 4px; }
   .account-card > .account-error { padding: 0 16px 14px; }
   .account-twitch { margin: 0 16px; }
-  .account-twitch > label.account-brand { flex-basis: 100%; }
-  /* smaller text makes a phone zoom in on the field */
-  .account-input { flex: 1 1 0; max-width: none; font-size: 16px; }
   .account-alt { gap: 12px; padding: 10px 16px; }
   .account-empty { padding: 18px 16px; }
+}
+
+/* too narrow for one row: signing out goes under the sections, in line with them */
+@container (max-width: 480px) {
+  .account-sign-out { flex: 1 0 100%; margin-left: 0; }
 }

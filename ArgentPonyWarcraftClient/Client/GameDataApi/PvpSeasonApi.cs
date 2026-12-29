@@ -51,7 +51,7 @@ public partial class WarcraftClient
     public async Task<RequestResult<PvpLeaderboard>> GetPvpLeaderboardAsync(int pvpSeasonId, string pvpBracket, string @namespace, Region region, Locale locale)
     {
         string host = GetHost(region);
-        return await GetAsync<PvpLeaderboard>($"{host}/data/wow/pvp-season/{pvpSeasonId}/pvp-leaderboard/{pvpBracket}?namespace={@namespace}&locale={locale}");
+        return await GetAsync<PvpLeaderboard>($"{host}/data/wow/pvp-season/{pvpSeasonId}/pvp-leaderboard/{PathPart(pvpBracket)}?namespace={@namespace}&locale={locale}");
     }
 
     /// <inheritdoc />

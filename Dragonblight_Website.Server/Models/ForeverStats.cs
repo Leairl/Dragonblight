@@ -25,6 +25,8 @@ public class ForeverStatsCharacter
     //false until the crawl has fetched the character's spec. A guild's records are saved from
     //its roster first, so they show on the page in seconds, and their specs follow
     public bool SpecChecked { get; set; }
+    //when it was last fetched; null on records saved before this was added
+    public DateTimeOffset? SpecCheckedAt { get; set; }
     public int Level { get; set; }
     public required string GuildSlug { get; set; }
     //records not seen for 30 days are dropped, so characters who left the sample age out

@@ -12,6 +12,6 @@ public partial class WarcraftClient
     public async Task<RequestResult<CharacterSoulbinds>> GetCharacterSoulbindsAsync(string realmSlug, string characterName, string @namespace, Region region, Locale locale)
     {
         string host = GetHost(region);
-        return await GetAsync<CharacterSoulbinds>($"{host}/profile/wow/character/{realmSlug}/{characterName?.ToLowerInvariant()}/soulbinds?namespace={@namespace}&locale={locale}");
+        return await GetAsync<CharacterSoulbinds>($"{host}/profile/wow/character/{PathPart(realmSlug)}/{PathPart(characterName?.ToLowerInvariant())}/soulbinds?namespace={@namespace}&locale={locale}");
     }
 }

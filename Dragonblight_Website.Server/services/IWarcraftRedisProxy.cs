@@ -114,8 +114,8 @@ public interface IWarcraftRedisProxy
     Task ClearPvpCharacterSummary(string bracket, string region, GameFlavor flavor);
     Task InsertAltList(string server, string characterName, string region, CharacterAchievementsSummary achievements, GameFlavor flavor);
     Task IndexAltList(string server, string characterName, string region, GameFlavor flavor);
-    Task<List<CharacterIdentity>> GetAlts(string server, string characterName, string region, GameFlavor flavor);
-    Task<List<CharacterIdentity>?> GetAltMembers(string server, string characterName, string region, GameFlavor flavor, bool ask);
+    Task<int> GetCharacterId(string server, string characterName, string region, GameFlavor flavor);
+    Task<AltAccount?> GetAltMembers(string server, string characterName, string region, GameFlavor flavor, bool ask);
     Task<(HashSet<string>? Played, int CharacterId, bool NotFound)> GetPlayedPvpBrackets(string server, string characterName, string region, GameFlavor flavor);
     Task<int?> GetSeasonRating(string server, string characterName, string pvpBracket, int season, string region, GameFlavor flavor);
     Task<bool> IsDeveloper(string server, string characterName, string region, GameFlavor flavor);

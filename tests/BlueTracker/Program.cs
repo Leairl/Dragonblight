@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Text.Json;
+using Dragonblight_Website.Server.Helpers;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -31,7 +32,7 @@ Check(!InFlavor(4, "Hotfixes", GameFlavor.Forever), "MoP posts must not appear i
 Check(!Matches(10, "WoW: Forever Hotfixes", false) && !Matches(10, "WoW: Forever Hotfixes", true), "Forever posts must not appear in Retail or MoP");
 using var cache = new MemoryCache(new MemoryCacheOptions());
 var factory = new FakeFactory(categories.GetRawText());
-var controller = new BlueTrackerController(factory, cache, NullLogger<BlueTrackerController>.Instance) { ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() } };
+var controller = new BlueTrackerController(factory, cache, new BlueTrackerCache(), NullLogger<BlueTrackerController>.Instance) { ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() } };
 var result = await controller.List("us") as OkObjectResult;
 Check(result != null, "Tracker should return JSON");
 Check(factory.Paths.Any(p => p.Contains("before_post_id=100")), "Tracker must use post-ID cursor");
@@ -59,7 +60,7 @@ var foreverFactory = new FakeFactory(categories.GetRawText(), new()
     ["/posts/203.json"] = """{"primary_group_name":"community-manager","name":"Kaivax","topic_id":31,"post_number":165,"cooked":"<p>Reply</p>"}""",
 });
 using var foreverCache = new MemoryCache(new MemoryCacheOptions());
-var forever = new BlueTrackerController(foreverFactory, foreverCache, NullLogger<BlueTrackerController>.Instance) { ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() } };
+var forever = new BlueTrackerController(foreverFactory, foreverCache, new BlueTrackerCache(), NullLogger<BlueTrackerController>.Instance) { ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() } };
 forever.HttpContext.Request.Headers[GameFlavorRequest.HeaderName] = "forever";
 var listed = JsonSerializer.Serialize((await forever.List("us") as OkObjectResult)?.Value);
 Check(listed.Contains("\"id\":201") && listed.Contains("\"id\":202"), "Forever must list Blizzard's threads and their updates");
@@ -68,6 +69,28 @@ Check((await forever.Post("us", 203)) is NotFoundResult, "A Blizzard reply in a 
 var calls = foreverFactory.Paths.Count(p => p.Contains("/t/30.json"));
 await forever.List("us");
 Check(foreverFactory.Paths.Count(p => p.Contains("/t/30.json")) == calls, "Who opened a thread must be cached");
+
+//Any post number can be typed into the address; only the listing's are free to ask for
+var guessFactory = new FakeFactory(categories.GetRawText(), new() { ["/posts/100.json"] = """{"primary_group_name":"community-manager","name":"Kaivax","topic_id":10,"post_number":1,"cooked":"<p>News</p>"}""", ["/posts/3"] = "", ["/posts/5"] = """{"primary_group_name":"users"}""" });
+using var guessCache = new MemoryCache(new MemoryCacheOptions());
+BlueTrackerController Visitor(BlueTrackerCache opened) => new(guessFactory, guessCache, opened, NullLogger<BlueTrackerController>.Instance) { ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() } };
+var guesser = Visitor(new BlueTrackerCache(new CallPace(TimeSpan.Zero, 20)));
+guesser.HttpContext.Request.Headers[GameFlavorRequest.HeaderName] = "classic";
+await guesser.List("us");
+int Asked(string path) => guessFactory.Paths.Count(p => p.Contains(path));
+Check(await guesser.Post("us", 300) is NotFoundResult && await guesser.Post("us", 300) is NotFoundResult && Asked("/posts/300.json") == 1, "A post that doesn't exist must be asked for once");
+for (var id = 5000; id < 5100; id++) await guesser.Post("us", id);
+Check(Asked("/posts/5") == 19, "Guessed posts must stop at the hour's share");
+Check(await guesser.Post("us", 5099) is ObjectResult { StatusCode: 503 }, "The rest must be refused");
+Check(await guesser.Post("us", 100) is OkObjectResult, "A listed post must still open");
+Check(await guesser.Post("us", 5000) is NotFoundResult && Asked("/posts/5000.json") == 1, "A post already asked for must cost nothing");
+guessFactory.Paths.Clear();
+var crowded = new BlueTrackerCache();
+await Task.WhenAll(Enumerable.Range(0, 50).Select(_ => Visitor(crowded).Post("us", 7)));
+Check(Asked("/posts/7.json") == 1, "Visitors opening one post together must share a call");
+var bounded = new BlueTrackerCache();
+for (var i = 0; i < 100; i++) bounded.Keep("k" + i, default, 1_000_000);
+Check(Enumerable.Range(0, 100).Count(i => bounded.TryGet("k" + i, out _)) <= 16, "Opened posts must not fill the memory");
 Console.WriteLine($"Passed {checks} blue tracker checks.");
 
 //responses: path fragment -> JSON, checked before the defaults below
@@ -77,12 +100,14 @@ class FakeFactory(string categories, Dictionary<string, string>? responses = nul
     public HttpClient CreateClient(string name) => new(new Handler(categories, Paths, responses ?? []));
     class Handler(string categories, List<string> paths, Dictionary<string, string> responses) : HttpMessageHandler
     {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
         {
             var path = request.RequestUri!.PathAndQuery; paths.Add(path);
             var custom = responses.FirstOrDefault(r => path.Contains(r.Key)).Value;
+            await Task.Delay(5, token);
+            if (custom == "") return new HttpResponseMessage(System.Net.HttpStatusCode.NotFound);
             var json = custom != null ? custom : path.EndsWith("site.json") ? categories : path.Contains("/posts/2.json") ? """{"primary_group_name":"community-manager","name":"Blizzard Author","topic_id":10,"post_number":2,"cooked":"<p>Hotfix</p>"}""" : path.Contains("/t/10.json") ? """{"title":"MoP Hotfixes","category_id":4}""" : path.Contains("/posts/1.json") ? """{"primary_group_name":"users"}""" : path.Contains("before_post_id") ? """{"posts":[]}""" : """{"posts":[{"id":100,"category_id":4,"topic_title":"MoP news","topic_id":10,"post_number":1,"created_at":"2026-10-01T00:00:00Z"}]}""";
-            return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new StringContent(json) });
+            return new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new StringContent(json) };
         }
     }
 }

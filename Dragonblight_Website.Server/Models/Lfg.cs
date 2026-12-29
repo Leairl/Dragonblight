@@ -71,6 +71,8 @@ public class LfgUser
     public string? AvatarUrl { get; set; }
     //the last time they used the site signed in (sign-in, or opening LFG or the Account page; updated every few minutes)
     public DateTimeOffset LastActiveAt { get; set; }
+    //sign-in cookies carry this number and stop working once it is raised ("Sign out everywhere", see LfgSession)
+    public int SessionVersion { get; set; }
 }
 
 //a character on the player's Battle.net account, with the ratings Blizzard reported for it
@@ -185,7 +187,7 @@ public class LfgGroupMember
     public string Spec { get; set; } = "";
     public LfgRole Role { get; set; }
     public int Rating { get; set; }
-    //null until they answer
+    //null until they answer; false for whoever declined the group, or closed it once formed
     public bool? Accepted { get; set; }
     public DateTimeOffset? RespondedAt { get; set; }
 }

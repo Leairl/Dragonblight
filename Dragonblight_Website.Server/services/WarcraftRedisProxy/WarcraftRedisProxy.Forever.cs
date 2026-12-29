@@ -506,6 +506,8 @@ partial class WarcraftRedisProxy
         //nobody waits for the searches: until they are in, the week-old catalog or the game file alone names the looks
         _ = Task.Run(async () =>
         {
+            //nobody waits for this, so visitors go first
+            RateLimitedHttpClient.ForVisitor = false;
             try
             {
                 await FetchOnce("AppearanceCatalog" + ns, () => BuildAppearanceCatalog(ns, region));

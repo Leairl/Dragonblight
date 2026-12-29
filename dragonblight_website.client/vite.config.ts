@@ -44,7 +44,11 @@ export default defineConfig({
             },
             '^/data': {
                 target,
-                secure: false
+                secure: false,
+                // model viewer files, which come from Wowhead: the login cookie has no business there
+                configure: proxy => {
+                    proxy.on('proxyReq', request => request.removeHeader('cookie'));
+                }
             }
         },
         port: 5173,

@@ -11,6 +11,25 @@ export function signInHref(page: "lfg" | "account" = "lfg"): string {
   return `/api/Lfg/BattleNetSignIn?flavor=${getFlavor()}&return=${page}`;
 }
 
+//what ?error= can say after a sign-in or connecting Patreon: the server sends a code (see LfgSignInException), so a
+//link can't put words of its own on the site
+const linkProblems = new Map<string, string>([
+  ["sign-in-off", "Battle.net sign-in isn't set up on this site yet."],
+  ["sign-in-cancelled", "Battle.net sign-in was cancelled."],
+  ["sign-in-expired", "That Battle.net sign-in expired or wasn't started here. Please try again."],
+  ["sign-in-unknown", "Battle.net didn't say who you are. Please try again."],
+  ["sign-in-failed", "Battle.net sign-in didn't go through. Please try again."],
+  ["characters-missing", "You're signed in, but Battle.net didn't list your characters. Sign in again to retry."],
+  ["characters-failed", "You're signed in, but your characters couldn't be read from Battle.net. Sign in again to retry."],
+  ["patreon", "Couldn't connect Patreon"],
+  ["twitch", "Couldn't connect Twitch"],
+]);
+
+//null for a code that isn't one of them
+export function linkProblem(search: URLSearchParams): string | null {
+  return linkProblems.get(search.get("error") ?? "") ?? null;
+}
+
 export function bracketLabel(bracket: Dragonblight.LfgBracket | undefined): string {
   if (bracket === Dragonblight.LfgBracket.TwoVsTwo) {
     return "2v2";

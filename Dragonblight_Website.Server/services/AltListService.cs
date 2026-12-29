@@ -7,7 +7,7 @@ using StackExchange.Redis;
 //The alt lists of retail and classic profiles. What is known about each alt is stored by its Blizzard id, so opening
 //one character of an account also fills in the lists of the others.
 public class AltListService(IWarcraftRedisProxy proxy, GuildRankingService guildRankings, IConnectionMultiplexer redis, IMemoryCache memoryCache,
-    IServiceScopeFactory scopes, ILogger<AltListService> logger)
+    LfgCharacterService lfgCharacters, IServiceScopeFactory scopes, ILogger<AltListService> logger)
 {
     //Blizzard calls at once for everyone's alt lists together. Its limit of 100 a second is shared with the ladder syncs
     private static readonly SemaphoreSlim VisitorCalls = new(16);
@@ -18,11 +18,42 @@ public class AltListService(IWarcraftRedisProxy proxy, GuildRankingService guild
     private string AltKey(int id, string region, GameFlavor flavor)
         => proxy.ExternalVersionedKey(flavor.KeyPrefix() + "StoredAlt-" + region.ToLowerInvariant() + "-" + id);
 
+    //The account's other characters as visitors may see them, without the ones their owners hid (signed in on the Account
+    //page). A hidden character has none, so the link can't be seen from its side either. Everything that names someone's
+    //alts goes through here. Read after the caches, so a change shows at once. Null means the account isn't known yet.
+    public async Task<List<CharacterIdentity>?> Members(string server, string characterName, string region, GameFlavor flavor, bool wait)
+    {
+        region = region.ToLowerInvariant();
+        //another version's region ("classic-us") would be looked up without its hidden characters
+        if (region is not ("us" or "eu" or "kr" or "tw"))
+        {
+            return [];
+        }
+        var account = await proxy.GetAltMembers(server, characterName, region, flavor, wait);
+        if (account == null)
+        {
+            return null;
+        }
+        if (account.Alts.Count == 0)
+        {
+            return [];
+        }
+        var hidden = await lfgCharacters.HiddenFromAlts(flavor, region);
+        return hidden.Visible(account, server, characterName);
+    }
+
+    //the cutoff popup, whose alts name their main, as visitors may see it
+    public async Task<EstimateDetail> Visible(EstimateDetail detail, string region, GameFlavor flavor)
+    {
+        var hidden = await lfgCharacters.HiddenFromAlts(flavor, region.ToLowerInvariant());
+        return hidden.Visible(detail);
+    }
+
     //Without wait only what is stored is read, and null means the account isn't known yet. With wait everything that is
     //missing is asked for first. Either way a list that is getting old is shown and brought up to date afterwards.
     public async Task<List<GetAltsResponse>?> Get(string server, string characterName, string region, GameFlavor flavor, bool wait)
     {
-        var members = await proxy.GetAltMembers(server, characterName, region, flavor, wait);
+        var members = await Members(server, characterName, region, flavor, wait);
         if (members == null)
         {
             return null;
@@ -266,6 +297,8 @@ public class AltListService(IWarcraftRedisProxy proxy, GuildRankingService guild
         }
         _ = Task.Run(async () =>
         {
+            //nobody waits for this, so visitors go first
+            RateLimitedHttpClient.ForVisitor = false;
             try
             {
                 await using var scope = scopes.CreateAsyncScope();

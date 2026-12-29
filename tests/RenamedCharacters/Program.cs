@@ -59,6 +59,11 @@ var database = Stub.Create<IDatabase>((method, args) =>
             return Task.FromResult(true);
         case "HashDeleteAsync":
             return Task.FromResult(HashOf(args[0]).Remove(args[1]!.ToString()!));
+        //the accounts of the badge checks: Jax's and Skide's
+        case "SetContainsAsync":
+            var member = args[1]!.ToString();
+            return Task.FromResult((((RedisKey)args[0]!).ToString() == "one" && member == DeveloperCharacters.All[0].Id.ToString())
+                || (((RedisKey)args[0]!).ToString() == "two" && member == SupporterCharacters.All[0].Id.ToString()));
         case "ListRemoveAsync":
             Check(((RedisKey)args[0]!).ToString() == List, "The search's list");
             return Task.FromResult((long)list.RemoveAll(entry => entry == args[1]!.ToString()));
@@ -180,10 +185,10 @@ await RenamedCharacters.Fill(redis, flavor);
 Check(scans == before, "It is only done once");
 
 //---- the badges of the accounts named by hand ----
-Check(SupporterService.NamedBadge("tichondrius", "Jax", "us") == AccountBadge.Developer, "Jax is a developer");
-Check(SupporterService.NamedBadge("sargeras", "skide", "us") == AccountBadge.Supporter && SupporterService.NamedBadge("tichondrius", "jax", "eu") == AccountBadge.None, "The others are as they were");
+Check(SupporterService.NamedBadge(DeveloperCharacters.All[0].Id, "us") == AccountBadge.Developer, "Jax is a developer");
+Check(SupporterService.NamedBadge(SupporterCharacters.All[0].Id, "us") == AccountBadge.Supporter && SupporterService.NamedBadge(DeveloperCharacters.All[0].Id, "eu") == AccountBadge.None, "The others are as they were");
 Check(!SupporterCharacters.All.Intersect(DeveloperCharacters.All).Any(), "Nobody is both");
-void File(string realm, string name, string key) => values[$"v6:AltKey{realm}{name}us{flavor.KeyPrefix()}"] = key;
+void File(string realm, string name, string key) => values[$"v6:{flavor.KeyPrefix()}AltKey/us/{realm}/{name}"] = key;
 File("tichondrius", "jax", "one");
 File("sargeras", "skide", "two");
 File("dalaran", "jaxalt", "one");

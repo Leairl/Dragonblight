@@ -28,6 +28,10 @@ namespace Dragonblight_Website.Server.Controllers
             {
                 var flavor = HttpContext.GetGameFlavor();
                 var profile = await _warcraftCachedData.GetCharSummary(server.ToLower(), characterName.ToLower(), region, flavor);
+                if (profile == null)
+                {
+                    return Ok(new List<RatingHistoryPoint>());
+                }
                 var ladder = await _warcraftCachedData.RewardLadder(bracketType, region, specId, flavor);
                 var season = await _warcraftCachedData.GetSeason(region, flavor);
                 var titlesTask = GetTitleCutoffs(bracketType, specId, profile.Faction?.Type, region, flavor);
@@ -90,8 +94,14 @@ namespace Dragonblight_Website.Server.Controllers
                 List<CharacterPvpBracketStatistics> results = new List<CharacterPvpBracketStatistics>();
                 //every bracket is asked for at once rather than one after another; WhenAll keeps them in
                 //the order asked, which is the order the cards are labelled by
-                var bracketRatings = await Task.WhenAll(Brackets.Select(bracket =>
-                    _warcraftCachedData.GetPvpBracketRating(server.ToLower(), characterName.ToLower(), bracket, region, flavor)));
+                var (profile, notFound) = await _warcraftCachedData.FindCharSummary(server.ToLower(), characterName.ToLower(), region, flavor);
+                var bracketRatings = new CharacterPvpBracketStatistics?[Brackets.Count];
+                //a character Blizzard doesn't have has no ratings to ask for either
+                if (!notFound)
+                {
+                    bracketRatings = await Task.WhenAll(Brackets.Select(async bracket =>
+                        (CharacterPvpBracketStatistics?)await _warcraftCachedData.GetPvpBracketRating(server.ToLower(), characterName.ToLower(), bracket, region, flavor)));
+                }
                 foreach (var fetchedBracketRating in bracketRatings)
                 {
                     var BracketRating = fetchedBracketRating;
@@ -118,7 +128,6 @@ namespace Dragonblight_Website.Server.Controllers
                 //the ones the character has played are kept: an unplayed spec comes back null.
                 if (flavor == GameFlavor.Retail)
                 {
-                    var profile = await _warcraftCachedData.GetCharSummary(server.ToLower(), characterName.ToLower(), region, flavor);
                     var ladderBrackets = await _warcraftCachedData.GetLadderBrackets(region, flavor);
                     var specBrackets = ladderBrackets.Where(b => b.SpecName != null && b.ClassName == profile?.CharacterClass?.Name).ToList();
                     //a class has a Shuffle and a Blitz ladder per spec, up to 8 calls, so these run at once too

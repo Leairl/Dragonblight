@@ -83,9 +83,13 @@ partial class WarcraftRedisProxy
     {
         var db = redis.GetDatabase();
         var keys = entries
-            .Select(e => (RedisKey)VersionedKey("AltKey" + e.Character.Realm.Slug.ToLowerInvariant() + e.Character.Name.ToLowerInvariant() + region + flavor.KeyPrefix()))
+            .Select(e => (RedisKey)AltKeyOf(e.Character.Realm.Slug, e.Character.Name, region, flavor))
             .ToArray();
         var values = await db.StringGetAsync(keys);
+        //Keys saved before the name was written this way. They last 2 days, so this can go after the first release with it
+        var earlier = await db.StringGetAsync(entries
+            .Select(e => (RedisKey)VersionedKey("AltKey" + e.Character.Realm.Slug.ToLowerInvariant() + e.Character.Name.ToLowerInvariant() + region + flavor.KeyPrefix()))
+            .ToArray());
         var accounts = new Dictionary<int, string>();
         for (var i = 0; i < entries.Count; i++)
         {
@@ -94,6 +98,10 @@ partial class WarcraftRedisProxy
             if (values[i].HasValue)
             {
                 account = values[i].ToString();
+            }
+            else if (earlier[i].HasValue)
+            {
+                account = earlier[i].ToString();
             }
             accounts[entries[i].Character.Id] = account;
         }
@@ -288,6 +296,7 @@ partial class WarcraftRedisProxy
         return titles;
     }
 
+    //with the accounts and hidden characters: AltListService takes those out for visitors
     //historykey holds data for each sync and each point is the data from that bracket at a specific timestamp
     public async Task<EstimateDetail> GetEstimateDetail(string bracket, int achievementId, string region, GameFlavor flavor)
     {

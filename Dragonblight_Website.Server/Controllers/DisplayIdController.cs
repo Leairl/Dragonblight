@@ -21,6 +21,9 @@ namespace Dragonblight_Website.Server.Controller
             _warcraftCachedData = warcraftCachedData;
         }
 
+        //a character wears 19
+        private const int MaxItems = 40;
+
         [HttpGet("GetDisplayInfo")]
         //Iactionresult used when you have action results incoming (200/401/404)
         //pulls the displayidinfo of each item from wowhead xml page, and does a check to find the correct id displayed in our model viewer. 
@@ -52,6 +55,11 @@ namespace Dragonblight_Website.Server.Controller
         // pulls a list of item display info for multiple item ids from the query string.
         public async Task<ActionResult<IEnumerable<ItemDisplayInfo>>> GetDisplayInfos([FromQuery] IEnumerable<int> item_ids)
         {
+            item_ids = item_ids.Where(id => id > 0).Distinct().ToList();
+            if (item_ids.Count() > MaxItems)
+            {
+                return BadRequest($"At most {MaxItems} items");
+            }
             try
             {
                 if (HttpContext.GetGameFlavor() == GameFlavor.Retail)

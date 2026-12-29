@@ -451,6 +451,9 @@ namespace Dragonblight_Website.Server.Migrations.Lfg
                         .HasMaxLength(254)
                         .HasColumnType("character varying(254)");
 
+                    b.Property<int>("SessionVersion")
+                        .HasColumnType("integer");
+
                     b.HasKey("Id");
 
                     b.HasIndex("BattleNetId")

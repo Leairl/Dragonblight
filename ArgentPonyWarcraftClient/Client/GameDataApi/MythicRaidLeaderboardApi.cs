@@ -12,6 +12,6 @@ public partial class WarcraftClient
     public async Task<RequestResult<MythicRaidLeaderboard>> GetMythicRaidLeaderboardAsync(string raid, string faction, string @namespace, Region region, Locale locale)
     {
         string host = GetHost(region);
-        return await GetAsync<MythicRaidLeaderboard>($"{host}/data/wow/leaderboard/hall-of-fame/{raid}/{faction}?namespace={@namespace}&locale={locale}");
+        return await GetAsync<MythicRaidLeaderboard>($"{host}/data/wow/leaderboard/hall-of-fame/{PathPart(raid)}/{PathPart(faction)}?namespace={@namespace}&locale={locale}");
     }
 }

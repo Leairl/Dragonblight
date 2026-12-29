@@ -6,25 +6,51 @@ Wants=network-online.target
 [Service]
 Type=exec
 WorkingDirectory=/opt/dragonblight/current/app
-ExecStart=/opt/dragonblight/current/app/Dragonblight_Website.Server
+# Set here and not with Environment=, which the environment file below would override: a development site shows its
+# errors and API documentation to everyone
+ExecStart=/usr/bin/env ASPNETCORE_ENVIRONMENT=Production DOTNET_ENVIRONMENT=Production /opt/dragonblight/current/app/Dragonblight_Website.Server
 # Redis__ConnectionString, ConnectionStrings__Postgres, POSTGRES_PASSWORD - see deploy/README.md
 EnvironmentFile=/etc/dragonblight/dragonblight.env
-Environment=ASPNETCORE_ENVIRONMENT=Production
 Environment=ASPNETCORE_URLS=http://127.0.0.1:5000
 Environment=DOTNET_NOLOGO=1
+# the keys of the sign-in cookies are kept in here, so players stay signed in after a deploy
 Environment=HOME=/var/lib/dragonblight
 Restart=always
 RestartSec=5
 TimeoutStopSec=30
+# a damage sim that runs out of memory only ends itself, not the site
+OOMPolicy=continue
 SyslogIdentifier=dragonblight
 
 # run as a throwaway user with a read-only filesystem; the app only writes logs to the console
 DynamicUser=yes
+# the releases are readable by root and this group only (remote-deploy.sh creates it)
+SupplementaryGroups=dragonblight-app
 StateDirectory=dragonblight
+StateDirectoryMode=0700
+UMask=0077
 NoNewPrivileges=yes
 ProtectSystem=strict
 ProtectHome=yes
 PrivateTmp=yes
+PrivateDevices=yes
+ProtectClock=yes
+ProtectControlGroups=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectProc=invisible
+CapabilityBoundingSet=
+LockPersonality=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+# netlink: .NET and name lookups read the network interfaces through it
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+# MemoryDenyWriteExecute can't be used: .NET compiles its code while it runs
 
 [Install]
 WantedBy=multi-user.target

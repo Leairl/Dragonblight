@@ -4,7 +4,7 @@ using Microsoft.Extensions.Caching.Memory;
 
 //Looks up a character Blizzard has no profile for in what the site has stored. It asks Blizzard for nothing.
 public class HiddenProfileService(IWarcraftRedisProxy proxy, GuildRankingService guildRankings, RatingHistoryService ratingHistory,
-    IMemoryCache memoryCache, ILogger<HiddenProfileService> logger)
+    LfgCharacterService lfgCharacters, IMemoryCache memoryCache, ILogger<HiddenProfileService> logger)
 {
     //reading a region's ladders takes about a second, so their names are kept for a while
     private static readonly TimeSpan MemoryLifetime = TimeSpan.FromMinutes(10);
@@ -29,20 +29,43 @@ public class HiddenProfileService(IWarcraftRedisProxy proxy, GuildRankingService
             var key = "HiddenProfile:" + flavor.KeyPrefix() + region + "-" + player.Id;
             if (memoryCache.TryGetValue<HiddenProfile>(key, out var known) && known != null)
             {
-                return known;
+                return await WithoutHiddenBadge(known, player, region, flavor);
             }
-            return await WarcraftRedisProxy.FetchOnce(key, async () =>
+            var found = await WarcraftRedisProxy.FetchOnce(key, async () =>
             {
                 var hidden = await Describe(player, region, flavor);
                 memoryCache.Set(key, hidden, MemoryLifetime);
                 return hidden;
             });
+            return await WithoutHiddenBadge(found, player, region, flavor);
         }
         catch (Exception ex)
         {
             logger.LogError(ex, "Could not look for a hidden profile");
             return null;
         }
+    }
+
+    //the badge would show whose alt it is, which its owner can choose to hide. Read after the cache, so a change shows at once
+    private async Task<HiddenProfile> WithoutHiddenBadge(HiddenProfile profile, LadderPlayer player, string region, GameFlavor flavor)
+    {
+        if (!profile.IsDeveloper)
+        {
+            return profile;
+        }
+        try
+        {
+            var hidden = await lfgCharacters.HiddenFromAlts(flavor, region);
+            if (!hidden.Contains(player.Id, player.Realm, player.Name))
+            {
+                return profile;
+            }
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Could not read whether a hidden character is hidden from alt lists");
+        }
+        return profile with { IsDeveloper = false };
     }
 
     private async Task<Dictionary<(string Realm, string Name), LadderPlayer>> OnLadders(string region, GameFlavor flavor)

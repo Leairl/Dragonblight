@@ -3,7 +3,7 @@ import { Button, Callout, Flex, Text, TextField } from "@radix-ui/themes";
 import { ExitIcon } from "@radix-ui/react-icons";
 import { useSearchParams } from "react-router";
 import { Dragonblight } from "../../clients/Dragonblight";
-import { battleName, bracketLabel, errorMessage, lfgClient, publishMe, signInHref, useLfgCatalog } from "./lfg-helpers";
+import { battleName, bracketLabel, errorMessage, lfgClient, linkProblem, publishMe, signInHref, useLfgCatalog } from "./lfg-helpers";
 import { GroupLink } from "./lfg-queue";
 import BattleNetMark from "./battle-net-mark";
 import LfgBoard from "./lfg-board";
@@ -14,9 +14,8 @@ import "./lfg.css";
 export default function LfgPage() {
   const catalog = useLfgCatalog();
   const [search, setSearch] = useSearchParams();
-  //Battle.net sent the player back with a problem: ?error=<message>; good news comes as ?notice=<message>
-  const signInError = search.get("error");
-  const notice = search.get("notice");
+  //Battle.net sent the player back with a problem
+  const signInError = linkProblem(search);
   const [me, setMe] = useState<Dragonblight.LfgMeDto | null>(null);
   const [tab, setTab] = useState("board");
   const [error, setError] = useState<string | null>(null);
@@ -86,13 +85,6 @@ export default function LfgPage() {
         <Callout.Root color="red" mb="4">
           <Callout.Text>
             {signInError} <button className="underline" onClick={() => setSearch({}, { replace: true })}>Dismiss</button>
-          </Callout.Text>
-        </Callout.Root>
-      )}
-      {notice && (
-        <Callout.Root color="green" mb="4">
-          <Callout.Text>
-            {notice} <button className="underline" onClick={() => setSearch({}, { replace: true })}>Dismiss</button>
           </Callout.Text>
         </Callout.Root>
       )}

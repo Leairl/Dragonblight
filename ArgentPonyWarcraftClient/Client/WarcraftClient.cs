@@ -171,7 +171,7 @@ public partial class WarcraftClient : IWarcraftClient
         //new instance for each thread to maintain thread safety
         var request = new HttpRequestMessage(HttpMethod.Get, requestUri);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
-        HttpResponseMessage response = await Client.SendAsync(request).ConfigureAwait(false);
+        HttpResponseMessage response = await Client.SendAsync(request, ClientId).ConfigureAwait(false);
 
         if (!response.IsSuccessStatusCode)
         {
@@ -255,10 +255,23 @@ public partial class WarcraftClient : IWarcraftClient
         };
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
         request.Headers.Authorization = new AuthenticationHeaderValue("Basic", Convert.ToBase64String(Encoding.UTF8.GetBytes(credentials)));
-        HttpResponseMessage responseMessage = await Client.SendAsync(request);
+        HttpResponseMessage responseMessage = await Client.SendAsync(request, ClientId);
         responseMessage.EnsureSuccessStatusCode();
         string response = await responseMessage.Content.ReadAsStringAsync();
         return JsonSerializer.Deserialize<OAuthAccessToken>(response);
+    }
+
+    /// <summary>
+    ///     Escapes a realm, character, guild or bracket for a URL's path, so it can't lead to another endpoint.
+    /// </summary>
+    private static string PathPart(string value)
+    {
+        // Escaping leaves dots as they are, and a path part of only dots names another folder.
+        if (value is "." or "..")
+        {
+            throw new ArgumentException("Not a name.", nameof(value));
+        }
+        return Uri.EscapeDataString(value ?? "");
     }
 
     /// <summary>
