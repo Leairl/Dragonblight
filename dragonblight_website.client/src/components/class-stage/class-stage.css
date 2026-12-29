@@ -36,7 +36,7 @@
   height: calc(var(--w) * 0.75);
   max-width: none;
   /* its base sinks into the snow */
-  mask-image: linear-gradient(to top, transparent var(--base), #000 calc(var(--base) + 34%)), linear-gradient(to right, transparent, #000 14%, #000 86%, transparent);
+  mask-image: linear-gradient(to top, transparent var(--base), #000 calc(var(--base) + var(--rise))), linear-gradient(to right, transparent, #000 14%, #000 86%, transparent);
   mask-composite: intersect;
 }
 /* everything below is drawn flat on the ground, so each is a wide, low ellipse around the platform */
@@ -83,17 +83,41 @@
   top: calc(var(--ground-h) / -2);
   background: radial-gradient(closest-side, rgba(0, 0, 0, 0.6), transparent);
 }
+/* the pictures carry a dark haze up to their top edge, so they fade in under the name rather than end in a line */
+.stage-figure {
+  position: absolute;
+  inset: 0 -120px -90px;
+  mask-image: linear-gradient(to bottom, transparent, #000 110px);
+}
 /* Blizzard draws every race standing 20% above the bottom of a 4:3 picture */
 .stage-render {
   position: absolute;
   left: 50%;
-  bottom: calc(var(--stage-ground) - var(--render-height) * 0.195);
+  bottom: calc(90px + var(--stage-ground) - var(--render-height) * 0.195);
   height: var(--render-height);
-  width: auto;
-  max-width: none;
+  aspect-ratio: 4 / 3;
   transform: translateX(-50%);
   /* weapon glows reach the picture's edge, which would show as a straight cut */
-  mask-image: linear-gradient(to top, transparent, #000 9%), linear-gradient(to right, transparent, #000 12%, #000 88%, transparent);
+  mask-image: linear-gradient(to top, transparent, #000 9%), linear-gradient(to right, transparent 8%, #000 30%, #000 70%, transparent 92%);
+  mask-composite: intersect;
+}
+.stage-render img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  object-fit: contain;
+}
+/* enchant glows are painted into the picture. At the hands and beyond, where they spill over the gear, a muted copy
+   takes over from the colored one. The two masks are each other's opposite */
+.stage-render-color {
+  mask-image: linear-gradient(to bottom, #000 42%, transparent 52%), linear-gradient(to right, transparent 33%, #000 42%, #000 58%, transparent 67%);
+  mask-composite: add;
+}
+.stage-render-muted {
+  filter: saturate(0.3) brightness(0.6);
+  mask-image: linear-gradient(to bottom, transparent 42%, #000 52%), linear-gradient(to right, #000 33%, transparent 42%, transparent 58%, #000 67%);
   mask-composite: intersect;
 }
 .stage-render-tauren {

@@ -331,6 +331,12 @@
     --header-drop: 30px;
   }
 }
+/* the tabs drop into the room above the name, without moving anything under them */
+.profile-page > .button-row {
+  position: relative;
+  top: calc(var(--header-drop) + 8px);
+  z-index: 1;
+}
 .profile-page .header-card {
   z-index: 2;
   padding-top: calc(var(--space-3) + var(--header-drop));
@@ -342,10 +348,4 @@
 }
 .profile-page .stage-card {
   margin-top: calc(-1 * var(--header-drop));
-}
-/* a character only known from a guild roster has no stat cards, so the search is as wide as the name's column */
-@media only screen and (min-width: 801px) {
-  .rt-Container:has(.profile-page):not(:has(.forever-character-stats, .profile-stats)) .rt-Card:has(.rc-select) {
-    max-width: 60vw;
-  }
 }

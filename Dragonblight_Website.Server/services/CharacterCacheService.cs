@@ -169,6 +169,15 @@ partial class CharacterCacheService(IWarcraftRedisProxy warcraftRedisProxy, ILog
         ;
         //an empty ladder never enters the loop, so finishing is what marks it complete
         await redis.GetDatabase().StringSetAsync(SyncStatusKey(bracket, region, flavor), "1");
+        try
+        {
+            //a player who refreshed their profile keeps that rating when Blizzard's ladder is still behind it
+            await warcraftRedisProxy.ReapplyRefreshedRatings(bracket, region, flavor);
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Error reapplying refreshed ratings for " + bracket);
+        }
         await warcraftRedisProxy.BracketPlayerExpiration(bracket, region, flavor);
         try
         {

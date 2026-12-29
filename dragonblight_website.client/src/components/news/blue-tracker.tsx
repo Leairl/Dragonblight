@@ -1,9 +1,12 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Card, SegmentedControl } from "@radix-ui/themes";
 import { Link, useParams, useSearchParams } from "react-router";
 import { getFlavor } from "../../helpers/game-flavor";
 import { ClassColor } from "../../helpers/classColorHelper";
 import { RegionFlag } from "../ladder-controls/ladder-controls";
+import { HomeTileError, HomeTileSkeletons } from "./home-tile-states";
+import { useNewsData } from "./use-news-data";
+import "../home-page/home-section.css";
 import "./blue-tracker.css";
 
 interface BluePost {
@@ -59,20 +62,8 @@ function formatBluePost(html: string, region: string): string {
     return output.innerHTML;
 }
 
-function useBlueData<T>(url: string) {
-    const [attempt, retry] = useState(0);
-    const key = `${url}:${attempt}`;
-    const [result, setResult] = useState<{ key: string; data?: T; error?: string }>();
-    useEffect(() => {
-        const controller = new AbortController();
-        fetch(url, { signal: controller.signal }).then(async response => {
-            if (!response.ok) throw new Error(response.status === 404 ? "This post is unavailable for the selected game flavor." : "Blizzard’s forums could not be loaded. Please try again.");
-            return response.json() as Promise<T>;
-        }).then(data => { if (!controller.signal.aborted) setResult({ key, data }); }).catch(e => { if (!controller.signal.aborted) setResult({ key, error: e.message }); });
-        return () => controller.abort();
-    }, [url, key]);
-    return { data: result?.key === key ? result.data : undefined, error: result?.key === key ? result.error : undefined, retry: () => retry(n => n + 1) };
-}
+const forumError = "Blizzard’s forums could not be loaded. Please try again.";
+const postMissing = "This post is unavailable for the selected game flavor.";
 
 // the forum's own default picture, for authors without one and pictures that fail to load
 const defaultAvatar = "/Nav/blue-default.png";
@@ -89,7 +80,7 @@ export function BlueTracker({ compact = false }: { compact?: boolean }) {
     const [params, setParams] = useSearchParams();
     const region = params.get("region") === "eu" ? "eu" : "us";
     const [search, setSearch] = useState("");
-    const { data, error, retry } = useBlueData<BluePost[]>(`/api/blue-tracker?region=${region}`);
+    const { data, error, retry } = useNewsData<BluePost[]>(`/api/blue-tracker?region=${region}`, forumError);
     const posts = data?.filter(p => `${p.title} ${p.excerpt} ${p.category}`.toLowerCase().includes(search.toLowerCase()));
     const trackerUrl = `https://${region}.forums.blizzard.com/en/wow/g/blizzard-tracker/activity/posts`;
     const regionControl = <SegmentedControl.Root className="slider-border" size="1" value={region} aria-label="Forum region" onValueChange={r => setParams(previous => { const next = new URLSearchParams(previous); next.set("region", r); return next; })}>
@@ -97,29 +88,28 @@ export function BlueTracker({ compact = false }: { compact?: boolean }) {
         <SegmentedControl.Item value="eu"><RegionFlag region="eu" /></SegmentedControl.Item>
     </SegmentedControl.Root>;
     if (compact) {
-        return <section className="blue-home" aria-label="Blizzard blue tracker">
-            <header className="blue-home-header">
-                <h2>Blizzard Forums Blue Tracker <span>{label()}</span></h2>
-                <div className="blue-home-actions">
+        return <section className="home-section" aria-labelledby="blue-tracker-heading">
+            <header className="home-section-header">
+                <h2 className="home-section-heading" id="blue-tracker-heading">Blue Tracker</h2>
+                <div className="home-section-actions">
                     {regionControl}
                     <Link to={`/blue-tracker?region=${region}`} aria-label="View all blue posts">View all →</Link>
-                    <a href={trackerUrl} target="_blank" rel="noopener noreferrer">Blizzard ↗</a>
                 </div>
             </header>
             <div aria-live="polite">
-                {error && <div className="blue-status db-card" role="alert">{error} <button onClick={retry}>Retry</button></div>}
-                {!error && !posts && <p className="blue-status db-card">Loading Blizzard posts…</p>}
-                {posts && posts.length === 0 && <p className="blue-status db-card">No recent {label()} blue posts</p>}
-                {posts && posts.length > 0 && <div className="blue-grid">{posts.slice(0, 8).map(post =>
-                    <Link className="blue-card db-card" key={post.id} to={`/blue-tracker/${region}/${post.id}`}>
+                {error && <HomeTileError text={error} retry={retry} />}
+                {!error && !posts && <HomeTileSkeletons />}
+                {posts && posts.length === 0 && <p className="home-section-status db-card">No recent {label()} blue posts</p>}
+                {posts && posts.length > 0 && <div className="home-tiles">{posts.slice(0, 8).map(post =>
+                    <Link className="home-tile db-card" key={post.id} to={`/blue-tracker/${region}/${post.id}`}>
                         <BlueAvatar url={post.avatar} />
-                        <div className="blue-card-body">
-                            <div className="blue-card-meta">
-                                <span><span className="blue-card-author">{post.author}</span> · <span style={{ color: ClassColor.get(post.category) }}>{post.category}</span></span>
+                        <div className="home-tile-body">
+                            <div className="home-tile-meta">
+                                <span><span className="home-tile-source">{post.author}</span> · <span style={{ color: ClassColor.get(post.category) }}>{post.category}</span></span>
                                 <time dateTime={post.createdAt}>{date(post.createdAt)}</time>
                             </div>
-                            <h3>{post.title}</h3>
-                            <p>{post.excerpt}</p>
+                            <h3 className="home-tile-title" title={post.title}>{post.title}</h3>
+                            <p className="home-tile-text">{post.excerpt}</p>
                         </div>
                     </Link>)}
                 </div>}
@@ -147,7 +137,7 @@ export function BlueTracker({ compact = false }: { compact?: boolean }) {
 export function BluePostPage() {
     const { region = "us", postId = "" } = useParams();
     const valid = ["us", "eu"].includes(region) && /^\d+$/.test(postId);
-    const { data: post, error, retry } = useBlueData<BluePost>(valid ? `/api/blue-tracker/${region}/${postId}` : "/api/blue-tracker/invalid/0");
+    const { data: post, error, retry } = useNewsData<BluePost>(valid ? `/api/blue-tracker/${region}/${postId}` : "/api/blue-tracker/invalid/0", forumError, postMissing);
     return <Card asChild><article className="blue-tracker blue-article">
         <Link className="blue-back" to={`/blue-tracker?region=${region}`}>← Blue Tracker</Link>
         {error ? <p role="alert">{error} <button onClick={retry}>Retry</button></p> : !post ? <p aria-live="polite">Loading Blizzard post…</p> : <>

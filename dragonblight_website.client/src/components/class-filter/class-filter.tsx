@@ -128,7 +128,7 @@ const ClassFilter: React.FC<ClassFilterProps> = (props) => {
   //the class's name, an "All" switch and its spec icons, shared by the popover and the mobile sheet
   function specPicker(wowClass: Dragonblight.WowClass) {
     return (
-      <div className="class-filter-picker">
+      <div className="class-filter-picker" style={{ "--class-color": ClassColor.get(wowClass.name) } as React.CSSProperties}>
         <div className="class-filter-picker-header">
           <img src={classIcon(wowClass.name)} alt="" />
           <span className="class-filter-picker-title">{wowClass.name}</span>

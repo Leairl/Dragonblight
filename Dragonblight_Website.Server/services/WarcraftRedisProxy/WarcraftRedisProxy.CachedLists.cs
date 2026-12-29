@@ -127,7 +127,7 @@ partial class WarcraftRedisProxy
         try
         {
             var ladder = await load.Value;
-            //callers get their own list, kept in Redis order: the profile page rewrites an entry by its index
+            //callers get their own list, kept in Redis order
             return new List<PvpCharacterSummary?>(ladder);
         }
         catch
@@ -176,13 +176,5 @@ partial class WarcraftRedisProxy
         var serializedPlayer = JsonSerializer.Serialize(new ClassLadderEntry(player) { Spec = specName });
         await db.ListRemoveAsync(key, serializedPlayer);
         await db.ListRightPushAsync(key, serializedPlayer);
-    }
-
-    // Replaces a Pvp character by looking at the index of a redis list whenever profile is pulled
-    public async Task ReplacePvpCharacterSummary(int index, PvpCharacterSummary summary, string bracket, string region, GameFlavor flavor)
-    {
-        var db = redis.GetDatabase();
-        string key = flavor.KeyPrefix() + bracket + "_" + region + "_LADDER_COMBINED";
-        await db.ListSetByIndexAsync(key, index, RedisCompression.Pack(summary));
     }
 }

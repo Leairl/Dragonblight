@@ -11,6 +11,7 @@ using StackExchange.Redis;
 //  .Shuffle               - Solo Shuffle ladders, one per spec (retail only)
 //  .Characters            - a character's profile endpoints
 //  .Talents               - character talents and the retail talent trees
+//  .LadderRefresh         - a refreshed character's rows on the ladders (between syncs)
 //  .Activity              - rating changes between ladder syncs (Redis only)
 //  .CachedLists           - looked-up characters and per-class ladder lists (Redis only)
 //  .Alts                  - grouping characters by battle.net account

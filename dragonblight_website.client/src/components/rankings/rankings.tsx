@@ -8,21 +8,30 @@ import {
   Flex,
   Container,
   SegmentedControl,
-  Progress,
-  Tooltip,
 } from "@radix-ui/themes";
 import { Dragonblight } from "../../clients/Dragonblight";
 import "./rankings.css";
+import "../ladder-controls/ladder-page.css";
 import { ClassColor } from "../../helpers/classColorHelper";
 import { useParams } from "react-router";
 import ClassFilter, { ladderFilter } from "../class-filter/class-filter";
-import Cutoffs from "../cutoffs/cutoffs";
 import { LadderPagination, LadderSkeletonRows, MobileDetailRow, MobileDetailsDialog, RegionToggle } from "../ladder-controls/ladder-controls";
 import { brackets } from "../../helpers/game-flavor";
 import { SoloSpec, defaultBlitzSpec, isBlitzBracket, setShuffleSpecs, setBlitzSpecs, defaultShuffleSpec, isShuffleBracket, shuffleSpecs, blitzSpecs, SoloSpecIcon } from "../../helpers/solo-bracket-specs";
 import SoloSpecFilter from "../solo-spec-filter/solo-spec-filter";
 import { realmName } from "../../helpers/realmNameHelper";
 import { rankOneRatingClass } from "../../helpers/ratingTierHelper";
+import { useCharacterRefreshes } from "../../helpers/ladder-refresh";
+
+//the share of the season's games won, empty for a character with none
+function winRate(entry: Dragonblight.PvpCharacterSummary): string {
+  const won = entry.pvpEntry.season_match_statistics?.won ?? 0;
+  const lost = entry.pvpEntry.season_match_statistics?.lost ?? 0;
+  if (won + lost === 0) {
+    return "";
+  }
+  return `${((won / (won + lost)) * 100).toFixed(1)}%`;
+}
 
 function Rankings() {
   //const [count, setCount] = useState(0); //store dynamic data, focus on arena ladder component
@@ -38,11 +47,15 @@ function Rankings() {
   const [selectedClasses, setSelectedClasses] = useState<string[]>(["All Classes"]);
   const [soloClass, setSoloClass] = useState<string | null>(null);
   const [selectedSpecs, setSelectedSpecs] = useState<string[]>([]);
-  const [syncStatus, setSyncStatus] = useState<number>(0);
   const [ladders, setLadders] = useState<Dragonblight.LadderBracket[]>([]);
   const [rewards, setRewards] = useState<Dragonblight.PvpSeasonRewardWithRank[]>([]);
   const [hoveredAlts, setHoveredAlts] = useState<Dragonblight.CharacterIdentity[]>([]);
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
+  //counts the ladders picked, so an answer for an earlier one can be told apart
+  const request = useRef<number>(0);
+  const refreshes = useCharacterRefreshes(region);
+  const isSolo = isShuffleBracket(bracket) || isBlitzBracket(bracket);
 
   function ratingClass(entry: Dragonblight.PvpCharacterSummary): string {
     return rankOneRatingClass(
@@ -75,27 +88,14 @@ function Rankings() {
   }
   //getting values that are changeable
   useEffect(() => {
-    setLoading(true);
-    //a class filter left over from another bracket does not apply to a Shuffle or Blitz ladder
-    if ((isShuffleBracket(bracket) || isBlitzBracket(bracket)) && soloClass) {
-      FilteredLadderData(soloClass ? [soloClass] : [], bracket);
-    }
-    else if (selectedClasses.includes("All Classes") || isShuffleBracket(bracket) || isBlitzBracket(bracket)) {
-      LadderData();
-    }
-    else {
-      FilteredLadderData(ladderFilter(selectedClasses, selectedSpecs), bracket);
-    }
-
-    //the sync runs every two hours and a bracket can start at any moment, so the bar is refreshed for
-    //as long as this bracket is on screen rather than only while it was last seen below 100%
-    setSyncStatus(0);
-    GetSyncStatus();
-    const interval = setInterval(() => {
-      GetSyncStatus();
-    }, 5000);
-    return () => clearInterval(interval);
+    LadderData();
   }, [bracket, region, page, selectedClasses, selectedSpecs, soloClass]);
+  //a character updated from its profile in another tab
+  useEffect(() => {
+    if (refreshes > 0) {
+      UpdateLadderData();
+    }
+  }, [refreshes]);
   useEffect(() => {
     const DragonblightClient = new Dragonblight.PvpLeaderboardClient();
     //a failed lookup just leaves the ratings uncolored
@@ -148,25 +148,7 @@ function Rankings() {
   }
 
   return (
-    <div>
-      <Cutoffs region={region} bracket={bracket}></Cutoffs>
-      {/* a Shuffle or Blitz ladder is a single spec, so there are no classes to filter */}
-      {isShuffleBracket(bracket) || isBlitzBracket(bracket) ? (
-        <SoloSpecFilter
-          selected={bracket}
-          onSelect={BracketClick}
-          selectedClass={soloClass}
-          onClassSelect={setSoloClass}
-          isBlitz={isBlitzBracket(bracket)}
-          isShuffle={isShuffleBracket(bracket)}
-        />
-      ) : (
-        <ClassFilter region={region} onChange={(classes, specs) => {
-          setSelectedClasses(classes);
-          setSelectedSpecs(specs);
-        }} />
-
-      )}
+    <div className="ladder-page">
       <div className="ladder-toolbar desktopWidth toolbar py-3">
 
         <div className={loading ? "div-disabled" : ""}>
@@ -240,20 +222,27 @@ function Rankings() {
           </SegmentedControl.Root>
         </div>
         <div className="toolbar-right">
-
-          <Tooltip className="flex items-center" content="Percentage synced with Blizzard">
-            <span className="flex items-center">
-              <span>{Math.round(syncStatus * 100)}%</span>
-              <Progress
-                value={syncStatus}
-                max={1}
-                className="grow-0 w-[100px] h-[10px] mx-2"
-              />
-            </span>
-          </Tooltip>
-
           <RegionToggle defaultValue={URLregion ?? "us"} disabled={loading} onSelect={RegionClick} />
         </div>
+      </div>
+      <div className="ladder-classes">
+        {/* a Shuffle or Blitz ladder is a single spec, so there are no classes to filter */}
+        {isSolo && (
+          <SoloSpecFilter
+            selected={bracket}
+            onSelect={BracketClick}
+            selectedClass={soloClass}
+            onClassSelect={setSoloClass}
+            isBlitz={isBlitzBracket(bracket)}
+            isShuffle={isShuffleBracket(bracket)}
+          />
+        )}
+        {!isSolo && (
+          <ClassFilter region={region} onChange={(classes, specs) => {
+            setSelectedClasses(classes);
+            setSelectedSpecs(specs);
+          }} />
+        )}
       </div>
       <div className="desktopWidth">
         <LadderPagination
@@ -277,12 +266,13 @@ function Rankings() {
                 <Table.ColumnHeaderCell className="desktopOnly" width="110px">Rating</Table.ColumnHeaderCell>
                 <Table.ColumnHeaderCell className="desktopOnly" width="70px">Win</Table.ColumnHeaderCell>
                 <Table.ColumnHeaderCell className="desktopOnly" width="70px">Loss</Table.ColumnHeaderCell>
+                <Table.ColumnHeaderCell className="desktopOnly" width="80px">Win %</Table.ColumnHeaderCell>
                 <Table.ColumnHeaderCell className="mobileOnly" width="90px">Details</Table.ColumnHeaderCell>
               </Table.Row>
             </Table.Header>
 
             <Table.Body>
-              {loading && <LadderSkeletonRows />}
+              {loading && <LadderSkeletonRows desktopColumns={4} />}
               {loading &&
                 <div className="h-[1000px]">
 
@@ -422,6 +412,17 @@ function Rankings() {
                   >
                     {characterEntry.pvpEntry.season_match_statistics?.lost}
                   </Table.Cell>
+                  <Table.Cell
+                    onClick={() => {
+                      if (characterEntry.charSummary?.name == null) {
+                        return;
+                      }
+                      navigate(`/profile/${region}/${characterEntry.charSummary?.realm?.slug}/${characterEntry.charSummary?.name}`);
+                    }}
+                    className="desktopOnly"
+                  >
+                    {winRate(characterEntry)}
+                  </Table.Cell>
                   <Table.Cell className="mobileOnly">
                     <MobileDetailsDialog
                       region={region}
@@ -448,6 +449,7 @@ function Rankings() {
                       <MobileDetailRow label="Losses" valueClassName="lossColor">
                         {characterEntry.pvpEntry.season_match_statistics?.lost}
                       </MobileDetailRow>
+                      <MobileDetailRow label="Win %">{winRate(characterEntry)}</MobileDetailRow>
                     </MobileDetailsDialog>
                   </Table.Cell>
                 </Table.Row>
@@ -466,26 +468,42 @@ function Rankings() {
       </Container>
     </div>
   );
-  async function FilteredLadderData(selectedClasses: string[], bracket: string) {
-    setLoading(true);
+  function fetchLadder(): Promise<Dragonblight.PvpCharacterSummary[]> {
     const DragonblightClient = new Dragonblight.PvpLeaderboardClient();
-    setLadderData([]);
-    setLadderData(await DragonblightClient.getLadderFiltered(page * 50, 50, region, selectedClasses, bracket));
-    setLoading(false);
+    //a class filter left over from another bracket does not apply to a Shuffle or Blitz ladder
+    if (isSolo && soloClass) {
+      return DragonblightClient.getLadderFiltered(page * 50, 50, region, [soloClass], bracket);
+    }
+    if (isSolo || selectedClasses.includes("All Classes")) {
+      //one endpoint serves every ladder: arena, RBG, each Shuffle and Blitz spec, and the combined lists
+      return DragonblightClient.getLadders(page * 50, 50, region, bracket);
+    }
+    return DragonblightClient.getLadderFiltered(page * 50, 50, region, ladderFilter(selectedClasses, selectedSpecs), bracket);
   }
-  //setting bracket we want to show on rankings page
   async function LadderData() {
-    const DragonblightClient = new Dragonblight.PvpLeaderboardClient();
+    request.current++;
+    const current = request.current;
+    setLoading(true);
     setLadderData([]);
-    //one endpoint serves every ladder: arena, RBG, each Shuffle and Blitz spec, and the combined lists
-    setLadderData(await DragonblightClient.getLadders(page * 50, 50, region, bracket));
-
+    const rows = await fetchLadder();
+    //another ladder was picked before this one arrived
+    if (current !== request.current) {
+      return;
+    }
+    setLadderData(rows);
     setLoading(false);
   }
-
-  async function GetSyncStatus() {
-    const DragonblightClient = new Dragonblight.PvpLeaderboardClient();
-    setSyncStatus(await DragonblightClient.getSyncStatus(region, bracket));
+  //new rows take the old ones' place without the page going blank, unless another ladder was picked meanwhile
+  async function UpdateLadderData() {
+    const current = request.current;
+    try {
+      const rows = await fetchLadder();
+      if (current === request.current) {
+        setLadderData(rows);
+      }
+    } catch {
+      //the rows on screen stay
+    }
   }
 
 }

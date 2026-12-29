@@ -38,18 +38,19 @@ export const RegionToggle: FC<RegionToggleProps> = (props) => {
   );
 };
 
+//the site is always dark, whatever the visitor's system is set to
 const paginationStyles = {
   compact: {
-    arrowButton: "bg-[#292c31] mx-1 h-[28px] w-[28px] py-2 px-2.5 inline-flex justify-center items-center gap-x-1.5 text-xs first:rounded-s-lg last:rounded-e-lg border border-black text-gray-800 hover:bg-gray-100 disabled:opacity-50 disabled:pointer-events-none dark:text-white dark:hover:bg-white/10 ",
-    inactivePage: "bg-transparent h-[28px] w-[28px] flex justify-center items-center text-center first:rounded-s-md last:rounded-e-md text-gray-800 hover:bg-gray-100 py-3 px-4 text-xs focus:outline-hidden focus:bg-gray-100 disabled:opacity-50 disabled:pointer-events-none dark:text-white dark:hover:bg-white/10 dark:focus:bg-white/10",
-    activePage: "h-[28px] w-[28px] flex justify-center items-center text-center bg-gray-200 first:rounded-s-md last:rounded-e-md text-gray-800  py-3 px-4 text-xs focus:outline-hidden focus:bg-gray-300 disabled:opacity-50 disabled:pointer-events-none dark:bg-neutral-600 dark:text-white dark:focus:bg-neutral-500",
+    arrowButton: "bg-[#292c31] mx-1 h-[28px] w-[28px] py-2 px-2.5 inline-flex justify-center items-center gap-x-1.5 text-xs first:rounded-s-lg last:rounded-e-lg border border-black disabled:opacity-50 disabled:pointer-events-none text-white hover:bg-white/10 ",
+    inactivePage: "bg-transparent h-[28px] w-[28px] flex justify-center items-center text-center first:rounded-s-md last:rounded-e-md py-3 px-4 text-xs focus:outline-hidden disabled:opacity-50 disabled:pointer-events-none text-white hover:bg-white/10 focus:bg-white/10",
+    activePage: "h-[28px] w-[28px] flex justify-center items-center text-center first:rounded-s-md last:rounded-e-md py-3 px-4 text-xs focus:outline-hidden disabled:opacity-50 disabled:pointer-events-none bg-neutral-600 text-white focus:bg-neutral-500",
     page: "mx-px",
     truncableText: " ... ",
   },
   large: {
-    arrowButton: "bg-[#292c31] mx-2 min-h-[38px] min-w-[38px] py-2 px-2.5 inline-flex justify-center items-center gap-x-1.5 text-sm first:rounded-s-lg last:rounded-e-lg border border-black text-gray-800 hover:bg-gray-100 disabled:opacity-50 disabled:pointer-events-none dark:text-white dark:hover:bg-white/10 ",
-    inactivePage: "bg-[#292c31] min-h-[38px] min-w-[38px] flex justify-center items-center text-gray-800 hover:bg-gray-100 py-2 px-3 text-sm first:rounded-s-lg last:rounded-e-lg focus:outline-hidden focus:bg-gray-100 disabled:opacity-50 disabled:pointer-events-none dark:text-white dark:hover:bg-white/10 dark:focus:bg-white/10",
-    activePage: " min-h-[38px] min-w-[38px] flex justify-center items-center bg-gray-200 text-gray-800 py-2 px-3 text-sm first:rounded-s-lg last:rounded-e-lg focus:outline-hidden focus:bg-gray-300 disabled:opacity-50 disabled:pointer-events-none dark:bg-neutral-600 dark:text-white dark:focus:bg-neutral-500",
+    arrowButton: "bg-[#292c31] mx-2 min-h-[38px] min-w-[38px] py-2 px-2.5 inline-flex justify-center items-center gap-x-1.5 text-sm first:rounded-s-lg last:rounded-e-lg border border-black disabled:opacity-50 disabled:pointer-events-none text-white hover:bg-white/10 ",
+    inactivePage: "bg-[#292c31] min-h-[38px] min-w-[38px] flex justify-center items-center py-2 px-3 text-sm first:rounded-s-lg last:rounded-e-lg focus:outline-hidden disabled:opacity-50 disabled:pointer-events-none text-white hover:bg-white/10 focus:bg-white/10",
+    activePage: " min-h-[38px] min-w-[38px] flex justify-center items-center py-2 px-3 text-sm first:rounded-s-lg last:rounded-e-lg focus:outline-hidden disabled:opacity-50 disabled:pointer-events-none bg-neutral-600 text-white focus:bg-neutral-500",
     page: "mx-1",
     truncableText: " - ",
   },
@@ -140,8 +141,8 @@ export const LadderPagination: FC<LadderPaginationProps> = (props) => {
   );
 };
 
-//placeholder rows while a ladder page loads
-export const LadderSkeletonRows: FC = () => (
+//placeholder rows while a ladder page loads. desktopColumns: how many of the table's columns phones don't show, past the first three
+export const LadderSkeletonRows: FC<{ desktopColumns?: number }> = ({ desktopColumns = 3 }) => (
   <>
     {[0, 1, 2].map((row) => (
       <Table.Row key={"skeleton" + row}>
@@ -155,7 +156,7 @@ export const LadderSkeletonRows: FC = () => (
           <Skeleton></Skeleton>
         </Table.Cell>
         {/* only three columns show on mobile */}
-        {[3, 4, 5].map((cell) => (
+        {Array.from({ length: desktopColumns }, (_, cell) => (
           <Table.Cell key={cell} className="desktopOnly">
             <Skeleton></Skeleton>
           </Table.Cell>

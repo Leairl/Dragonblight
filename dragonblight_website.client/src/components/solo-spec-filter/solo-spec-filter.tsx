@@ -2,6 +2,7 @@ import React from 'react';
 import { blitzSpecs, shuffleSpecs, SoloSpecIcon, defaultBlitzSpec, defaultShuffleSpec } from '../../helpers/solo-bracket-specs';
 import { classIcon } from '../../helpers/classIconHelper';
 import { ClassColor } from '../../helpers/classColorHelper';
+import '../class-filter/class-filter.css';
 import './solo-spec-filter.css';
 
 interface SoloSpecFilterProps {
@@ -25,6 +26,14 @@ const SoloSpecFilter: React.FC<SoloSpecFilterProps> = (props) => {
   const openClass = props.selectedClass ?? (current?.specName ? current.className : undefined);
   const openSpecs = specList.filter((s) => s.className === openClass && s.specName !== '');
   const isOverall = props.selected === overallSlug && props.selectedClass === null;
+
+  //the dot of the spec whose ladder is showing is lit
+  function dotClass(slug: string) {
+    if (slug === props.selected) {
+      return "class-filter-dot on";
+    }
+    return "class-filter-dot";
+  }
 
   function pickSpec(spec: typeof specList[number]) {
     if (spec.slug === props.selected) {
@@ -51,9 +60,14 @@ const SoloSpecFilter: React.FC<SoloSpecFilterProps> = (props) => {
                 props.onSelect(overallSlug);
               }}
               title={className}
-              style={{ borderColor: ClassColor.get(className) }}
+              style={{ borderColor: ClassColor.get(className), "--class-color": ClassColor.get(className) } as React.CSSProperties}
             >
               <img src={classIcon(className)} alt={className} />
+              <span className="class-filter-dots" aria-hidden>
+                {specList.filter((s) => s.className === className && s.specName !== '').map((spec) => (
+                  <span key={spec.slug} className={dotClass(spec.slug)} />
+                ))}
+              </span>
             </button>
             {openClass === className && openSpecs.length > 0 && (
               <div className="SpecPopout">

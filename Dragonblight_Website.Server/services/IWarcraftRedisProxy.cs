@@ -73,6 +73,7 @@ public interface IWarcraftRedisProxy
     Task BracketPlayerExpiration(string bracket, string region, GameFlavor flavor);
     Task InsertToBracketActivityPage(string bracket, string region, PvpLeaderboardEntry oldPlayer, PvpLeaderboardEntry newPlayer, string specName, GameFlavor flavor);
     Task<IEnumerable<PlayerActivity?>> GetBracketActivityPage(string bracket, string region, GameFlavor flavor);
+    Task<IReadOnlyDictionary<string, PvpLeaderboardEntry>> GetCurrentStandings(string bracket, string region, GameFlavor flavor);
     Task<CharacterProfileSummary> GetCharSummary(string server, string characterName, string region, GameFlavor flavor);
     Task<PvpRewardsIndex> GetPvPRewards(string region, GameFlavor flavor);
     Task<CharacterAppearanceSummary> GetCharAppearance(string server, string characterName, string region, GameFlavor flavor);
@@ -109,7 +110,8 @@ public interface IWarcraftRedisProxy
     Task<List<CharacterIdentity>> GetAlts(string server, string characterName, string region, GameFlavor flavor);
     Task<bool> IsDeveloper(string server, string characterName, string region, GameFlavor flavor);
     Task<RealmsIndex?> GetRealms(string region, GameFlavor flavor);
-    Task ReplacePvpCharacterSummary(int index, PvpCharacterSummary summary, string bracket, string region, GameFlavor flavor);
+    Task UpdateCharacterOnLadders(string server, string characterName, string region, GameFlavor flavor);
+    Task ReapplyRefreshedRatings(string bracket, string region, GameFlavor flavor);
     Task<List<WowClass>> GetPlayableClasses(string region, GameFlavor flavor);
     Task<string> RewardLadder(string bracketType, string region, int? specId, GameFlavor flavor);
     Task UpdateEstimatedCutoffs(string bracket, string region, PvpLeaderboardEntry[] ladder, GameFlavor flavor);

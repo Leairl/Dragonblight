@@ -1,107 +1,335 @@
 .cutoffs-page {
-  --cutoff-surface: #1d2830;
-  --cutoff-header: #24323c;
-  --cutoff-border: #2c3a44;
-  --cutoff-muted: #8b9aa6;
-  --cutoff-shuffle: #6fd0e6;
-  --cutoff-blitz: #b4a3ef;
-  width: 100%;
-  max-width: 1180px;
-  margin: 0 auto;
-  padding: 32px 16px;
+  color: var(--db-text);
 }
 
-/* title on the left, region toggle on the right; wraps on phones */
+/* the heading is centered over the cards, with the regions at the row's right end */
 .cutoffs-header {
+  position: relative;
   display: flex;
-  justify-content: space-between;
-  align-items: flex-end;
-  flex-wrap: wrap;
-  gap: 16px;
-  margin-bottom: 24px;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  margin-bottom: 18px;
 }
-.cutoffs-title { font-size: 26px; font-weight: 700; }
-.cutoffs-subtitle { margin-top: 4px; font-size: 14px; color: var(--cutoff-muted); }
+.cutoffs-title {
+  font-family: var(--font-display);
+  font-size: 24px;
+  line-height: 32px;
+  font-weight: 600;
+}
+.cutoffs-region {
+  position: absolute;
+  right: 0;
+}
 
-/* heading + title pills */
-.solo-heading-row {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
+/* one card per bracket, two in a row */
+.cutoff-brackets {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 20px;
+}
+.cutoff-bracket,
+.cutoff-specs {
+  background: color-mix(in srgb, var(--db-surface) 72%, transparent);
+  border: 1px solid var(--db-border-strong);
+  border-radius: var(--db-radius);
+  backdrop-filter: blur(14px);
+}
+.cutoff-bracket {
+  min-width: 0;
+  padding: 16px 20px;
+}
+.cutoff-bracket-name {
+  margin-bottom: 6px;
+  font-family: var(--font-display);
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 600;
+}
+/* the columns are shared by the card's rows, so its ratings and ranks line up */
+.cutoff-tier-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 56px 76px;
+  align-items: baseline;
   gap: 12px;
-  margin-bottom: 12px;
+  padding: 6px 0;
+  font-size: 14px;
+  line-height: 20px;
 }
-/* one title per row, each in a card like the tables around it */
-.solo-title-cards {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-bottom: 12px;
+.cutoff-tier-row + .cutoff-tier-row {
+  border-top: 1px solid var(--db-border);
 }
-.solo-title-card {
+.cutoff-tier-title {
+  text-shadow: 0 2px 4px #000;
+}
+.cutoff-value {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.cutoff-ranks {
+  text-align: right;
+  white-space: nowrap;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--db-text-secondary);
+}
+/* a bracket with a single title: its icon, the title large under the bracket and its ranks, and the rating large */
+.cutoff-bracket.single {
   display: flex;
   align-items: center;
-  gap: 24px;
-  font-size: 14px;
+  gap: 16px;
+  min-height: 104px;
+  padding: 18px 20px;
 }
-.title-shadow {
-    text-shadow: 0px 2px 4px black;
+.cutoff-bracket.single > :nth-last-child(2) {
+  flex: 1;
+  min-width: 0;
 }
-/* a cutoff rating glows in its own color, with the same drop shadow as the titles */
+.cutoff-icon {
+  flex: none;
+  width: 50px;
+  height: 50px;
+}
+.cutoff-bracket-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 12px;
+}
+.cutoff-bracket.single .cutoff-bracket-name {
+  margin-bottom: 2px;
+}
+.cutoff-bracket.single .cutoff-tier-title {
+  font-family: var(--font-display);
+  font-size: 24px;
+  line-height: 29px;
+  font-weight: 600;
+  text-wrap: balance;
+}
+.cutoff-bracket.single .cutoff-value {
+  flex: none;
+  font-size: 46px;
+  line-height: 48px;
+}
+.cutoff-bracket.single .cutoff-value .cutoff-rating-glow {
+  font-weight: 800;
+}
+.cutoff-bracket.single .cutoff-ranks {
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 500;
+}
+
+/* a cutoff rating is in its title's color, and opens its graph when it has one */
 .cutoff-rating-glow {
   font-weight: 700;
-  text-shadow: 0px 2px 4px black;
+  text-shadow: 0 2px 4px #000;
 }
 .cutoff-rating-open {
   cursor: pointer;
   transition: filter 0.15s ease;
 }
 .cutoff-rating-open:hover {
-  filter: brightness(1.1);
+  filter: brightness(1.25);
 }
-.title-pill-label {
-  flex-shrink: 0;
-  width: 72px;
+.cutoff-rating-open:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+/* the panel of specs */
+.cutoff-specs {
+  overflow: hidden;
+}
+.cutoff-spec-titles {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 32px;
+  padding: 14px 16px;
+  font-size: 13px;
+  line-height: 20px;
+}
+.cutoff-spec-titles b {
+  margin-right: 8px;
+  font-weight: 600;
+}
+/* one row per spec, with a line before each ladder's two columns */
+.cutoff-spec-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 15px;
+  line-height: 24px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.cutoff-spec-table th {
+  padding: 10px 16px;
+  font-family: var(--font-display);
   font-size: 14px;
-  white-space: nowrap;
+  font-weight: 600;
+  text-align: center;
+  background: var(--db-surface-2);
+  border-top: 1px solid var(--db-border);
 }
-/* the page sizes to its contents, so a percentage has nothing to resolve against. Never wider than the screen */
-.cutoffs-wrap {
-  width: min(1000px, 95vw);
-  margin: 0 auto;
+.cutoff-spec-table td {
+  padding: 8px 16px;
+  border-top: 1px solid var(--db-border);
 }
-/* Each table would otherwise size its columns from its own titles, so these keep every bracket's
-   columns lined up, with the title taking the rest of the width */
-.cutoff-bracket-table .rt-TableRootTable { table-layout: fixed; }
-.cutoff-bracket-table { border-color: #000000; }
-.cutoff-rating-col { width: 130px; }
-.cutoff-ranks-col { width: 90px; }
+.cutoff-spec-table .cutoff-spec {
+  width: 32%;
+  text-align: left;
+}
+.cutoff-spec-table .cutoff-spec-rating {
+  border-left: 1px solid var(--db-border);
+}
+.cutoff-spec-table td.cutoff-spec-ranks {
+  font-weight: 500;
+}
+.cutoff-spec-table tbody tr:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+.cutoff-spec-name {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 500;
+  color: var(--class-color);
+}
+.cutoff-spec-name img {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 4px;
+}
+.cutoff-spec-name span {
+  min-width: 0;
+}
 
-.label-short { display: none; }
+.cutoffs-empty {
+  padding: 32px 16px;
+  font-size: 14px;
+  text-align: center;
+  color: var(--db-text-secondary);
+}
 
-/* tablets and phones: same breakpoint as rankings/activity */
 @media only screen and (max-width: 950px) {
+  .cutoff-spec-table :is(th, td) {
+    padding-inline: 8px;
+  }
+  .cutoff-spec-table th {
+    font-size: 13px;
+  }
+  .cutoff-spec-table .cutoff-spec {
+    width: 36%;
+    padding-left: 14px;
+  }
+  .cutoff-bracket.single {
+    gap: 14px;
+  }
+  .cutoff-icon {
+    width: 42px;
+    height: 42px;
+  }
+  .cutoff-bracket.single .cutoff-tier-title {
+    font-size: 18px;
+    line-height: 23px;
+  }
+  .cutoff-bracket.single .cutoff-value {
+    font-size: 34px;
+    line-height: 38px;
+  }
+}
+@media only screen and (max-width: 760px) {
+  /* the ranks go under their ratings */
+  .cutoff-spec-table tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 80px 80px;
+    border-top: 1px solid var(--db-border);
+  }
+  .cutoffs-page .cutoff-spec-table :is(th, td) {
+    width: auto !important; /* the ladder tables' columns have set widths */
+    padding: 0 6px;
+    border-top: 0;
+  }
+  .cutoff-spec-table .cutoff-spec {
+    grid-area: 1 / 1 / span 2;
+    align-self: center;
+    padding-left: 12px !important;
+  }
+  .cutoff-spec-table .cutoff-spec-rating {
+    padding-top: 7px !important;
+  }
+  .cutoff-spec-table .cutoff-spec-ranks {
+    grid-row: 2;
+    padding-bottom: 7px !important;
+    font-size: 13px;
+    line-height: 18px;
+  }
+  .cutoff-spec-table .shuffle {
+    grid-column: 2;
+  }
+  .cutoff-spec-table .blitz {
+    grid-column: 3;
+  }
+  .cutoff-spec-table .cutoff-spec-ranks {
+    border-left: 1px solid var(--db-border);
+  }
+  .cutoff-spec-table thead tr {
+    background: var(--db-surface-2);
+  }
+  .cutoff-spec-table th.cutoff-spec-rating {
+    padding-bottom: 7px !important;
+  }
+  .cutoff-spec-table th.cutoff-spec-ranks,
+  .cutoff-spec-table th span {
+    display: none;
+  }
+  .cutoff-spec-name {
+    font-size: 14px;
+    line-height: 18px;
+  }
+  .cutoff-brackets {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media only screen and (max-width: 640px) {
+  .cutoffs-header {
+    justify-content: space-between;
+  }
+  .cutoff-spec-titles {
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    text-wrap: balance;
+  }
+  .cutoffs-region {
+    position: relative; /* the highlight on the chosen region is placed inside it */
+  }
+  .cutoff-bracket {
+    padding: 14px;
+  }
+  .cutoff-bracket-head {
+    column-gap: 10px;
+  }
+  /* the rating goes under the title */
+  .cutoff-bracket.single {
+    display: grid;
+    grid-template-columns: 50px minmax(0, 1fr);
+    align-items: start;
+    gap: 4px 12px;
+    min-height: 0;
+    padding: 14px;
+  }
+  .cutoff-bracket.single .cutoff-value {
+    grid-column: 2;
+    text-align: left;
+  }
 }
 
-/* phones: same breakpoint as the profile and nav */
-@media only screen and (max-width: 800px) {
-  .cutoffs-title { font-size: 22px; }
-  .cutoffs-wrap { width: 100vw; padding-left: 16px; padding-right: 16px; }
-}
-
-/* small phones: shorter headers so every column fits */
-@media only screen and (max-width: 600px) {
-  .cutoff-ranks-col { width: 70px; }
-  .label-full { display: none; }
-  .label-short { display: inline; }
-  .cutoff-spec-table .rt-TableCell { padding-inline: 5px; font-size: 13px; }
-  .cutoff-spec-table .ranks-col { white-space: nowrap; }
-}
-
-.cutoffs-footnote { font-size: 12px; color: var(--cutoff-muted); }
-
-.shuffle-col.group-start { border-left: 2px solid rgba(131, 131, 133, 0.2) }
-.blitz-col.group-start { border-left: 2px solid rgba(131, 131, 133, 0.2) }
-th{
-    text-shadow: 0px 2px 4px black;
+th {
+  text-shadow: 0px 2px 4px black;
 }
