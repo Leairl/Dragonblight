@@ -2503,6 +2503,43 @@ export class LfgClient {
         return Promise.resolve<LfgMeDto>(null as any);
     }
 
+    confirmEmail(request: LfgConfirmEmailRequest): Promise<LfgMeDto> {
+        let url_ = this.baseUrl + "/api/Lfg/ConfirmEmail";
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(request);
+
+        let options_: RequestInit = {
+            body: content_,
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processConfirmEmail(_response);
+        });
+    }
+
+    protected processConfirmEmail(response: Response): Promise<LfgMeDto> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as LfgMeDto;
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<LfgMeDto>(null as any);
+    }
+
     signOutOfLfg(): Promise<LfgMeDto> {
         let url_ = this.baseUrl + "/api/Lfg/SignOut";
         url_ = url_.replace(/[?&]$/, "");
@@ -2520,6 +2557,39 @@ export class LfgClient {
     }
 
     protected processSignOutOfLfg(response: Response): Promise<LfgMeDto> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as LfgMeDto;
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<LfgMeDto>(null as any);
+    }
+
+    signOutEverywhere(): Promise<LfgMeDto> {
+        let url_ = this.baseUrl + "/api/Lfg/SignOutEverywhere";
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: RequestInit = {
+            method: "POST",
+            headers: {
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processSignOutEverywhere(_response);
+        });
+    }
+
+    protected processSignOutEverywhere(response: Response): Promise<LfgMeDto> {
         const status = response.status;
         let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
         if (status === 200) {
@@ -3750,27 +3820,23 @@ export class SupporterClient {
         return Promise.resolve<SupporterStatus>(null as any);
     }
 
-    setTwitch(request: SetTwitchRequest): Promise<SupporterStatus> {
-        let url_ = this.baseUrl + "/api/Supporter/SetTwitch";
+    removeTwitch(): Promise<SupporterStatus> {
+        let url_ = this.baseUrl + "/api/Supporter/RemoveTwitch";
         url_ = url_.replace(/[?&]$/, "");
 
-        const content_ = JSON.stringify(request);
-
         let options_: RequestInit = {
-            body: content_,
             method: "POST",
             headers: {
-                "Content-Type": "application/json",
                 "Accept": "application/json"
             }
         };
 
         return this.http.fetch(url_, options_).then((_response: Response) => {
-            return this.processSetTwitch(_response);
+            return this.processRemoveTwitch(_response);
         });
     }
 
-    protected processSetTwitch(response: Response): Promise<SupporterStatus> {
+    protected processRemoveTwitch(response: Response): Promise<SupporterStatus> {
         const status = response.status;
         let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
         if (status === 200) {
@@ -3968,11 +4034,8 @@ export interface SupporterStatus {
     patreonLinked: boolean;
     patreonReconnect: boolean;
     isSupporter: boolean;
+    twitchAvailable: boolean;
     twitchLogin?: string | undefined;
-}
-
-export interface SetTwitchRequest {
-    login?: string | undefined;
 }
 
 export interface ItemDisplayInfo {
@@ -5300,6 +5363,10 @@ export interface LfgGroupMessageRequest {
 
 export interface LfgEmailRequest {
     email: string;
+}
+
+export interface LfgConfirmEmailRequest {
+    token: string;
 }
 
 export interface CreateLfgPostingRequest {

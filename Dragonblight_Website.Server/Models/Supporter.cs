@@ -20,16 +20,20 @@ public class SupporterLink
     //their Twitch channel; the id stays when the channel is renamed. One channel belongs to one player at most.
     public string? TwitchUserId { get; set; }
     public string? TwitchLogin { get; set; }
-    //they typed (or cleared) the channel themselves, so the one on their Patreon account no longer fills it in
+    //they connected (or removed) the channel themselves, so the one on their Patreon account no longer fills it in
     public bool TwitchTyped { get; set; }
 }
+
+//A character named by hand. Its Id is Blizzard's, which stays with it: a name can go to someone else. Server and Name
+//are where it was when it was added.
+public record NamedCharacter(int Id, string Server, string Name, string Region);
 
 //the characters named as supporters by hand, retail only. Their whole account counts.
 public static class SupporterCharacters
 {
-    public static readonly (string Server, string Name, string Region)[] All =
+    public static readonly NamedCharacter[] All =
     [
-        ("sargeras", "skide", "us"),
+        new(200963571, "sargeras", "skide", "us"),
     ];
 }
 
@@ -37,9 +41,10 @@ public static class SupporterCharacters
 //supporter one, and everything else a supporter has.
 public static class DeveloperCharacters
 {
-    public static readonly (string Server, string Name, string Region)[] All =
+    public static readonly NamedCharacter[] All =
     [
-        ("tichondrius", "jax", "us"),
+        new(246783897, "tichondrius", "jax", "us"),
+        new(267002887, "stormrage", "awakenx", "us"),
     ];
 }
 
@@ -61,13 +66,9 @@ public class SupporterStatus
     //linked, but the site can't ask Patreon about them anymore until they connect it again
     public bool PatreonReconnect { get; set; }
     public bool IsSupporter { get; set; }
+    //the site has a Twitch client set up
+    public bool TwitchAvailable { get; set; }
     public string? TwitchLogin { get; set; }
-}
-
-public class SetTwitchRequest
-{
-    //a channel name, @name or twitch.tv link; null or empty removes the channel
-    public string? Login { get; set; }
 }
 
 //a request that can't be done, with the message and HTTP status to answer with

@@ -12,7 +12,7 @@ public partial class WarcraftClient
     public async Task<RequestResult<Guild>> GetGuildAsync(string realmSlug, string nameSlug, string @namespace, Region region, Locale locale)
     {
         string host = GetHost(region);
-        return await GetAsync<Guild>($"{host}/data/wow/guild/{realmSlug}/{nameSlug?.ToLowerInvariant()}?namespace={@namespace}&locale={locale}");
+        return await GetAsync<Guild>($"{host}/data/wow/guild/{PathPart(realmSlug)}/{PathPart(nameSlug?.ToLowerInvariant())}?namespace={@namespace}&locale={locale}");
     }
 
     /// <inheritdoc />
@@ -25,7 +25,7 @@ public partial class WarcraftClient
     public async Task<RequestResult<GuildActivity>> GetGuildActivityAsync(string realmSlug, string nameSlug, string @namespace, Region region, Locale locale)
     {
         string host = GetHost(region);
-        return await GetAsync<GuildActivity>($"{host}/data/wow/guild/{realmSlug}/{nameSlug?.ToLowerInvariant()}/activity?namespace={@namespace}&locale={locale}");
+        return await GetAsync<GuildActivity>($"{host}/data/wow/guild/{PathPart(realmSlug)}/{PathPart(nameSlug?.ToLowerInvariant())}/activity?namespace={@namespace}&locale={locale}");
     }
 
     /// <inheritdoc />
@@ -38,7 +38,7 @@ public partial class WarcraftClient
     public async Task<RequestResult<GuildAchievements>> GetGuildAchievementsAsync(string realmSlug, string nameSlug, string @namespace, Region region, Locale locale)
     {
         string host = GetHost(region);
-        return await GetAsync<GuildAchievements>($"{host}/data/wow/guild/{realmSlug}/{nameSlug?.ToLowerInvariant()}/achievements?namespace={@namespace}&locale={locale}");
+        return await GetAsync<GuildAchievements>($"{host}/data/wow/guild/{PathPart(realmSlug)}/{PathPart(nameSlug?.ToLowerInvariant())}/achievements?namespace={@namespace}&locale={locale}");
     }
 
     /// <inheritdoc />
@@ -51,6 +51,6 @@ public partial class WarcraftClient
     public async Task<RequestResult<GuildRoster>> GetGuildRosterAsync(string realmSlug, string nameSlug, string @namespace, Region region, Locale locale)
     {
         string host = GetHost(region);
-        return await GetAsync<GuildRoster>($"{host}/data/wow/guild/{realmSlug}/{nameSlug?.ToLowerInvariant()}/roster?namespace={@namespace}&locale={locale}");
+        return await GetAsync<GuildRoster>($"{host}/data/wow/guild/{PathPart(realmSlug)}/{PathPart(nameSlug?.ToLowerInvariant())}/roster?namespace={@namespace}&locale={locale}");
     }
 }

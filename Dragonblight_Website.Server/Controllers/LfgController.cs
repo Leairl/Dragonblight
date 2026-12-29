@@ -11,7 +11,7 @@ namespace Dragonblight_Website.Server.Controllers
     [ApiController]
     [Route("api/[controller]")]
     public class LfgController(LfgAccountService accounts, LfgCharacterService characters, LfgPostingService postings,
-        LfgBlizzardService blizzard, LfgQueueService queue, LfgEmailService email, IMemoryCache cache, IHostEnvironment environment,
+        LfgBlizzardService blizzard, LfgQueueService queue, LfgEmailService email, LfgSession session, IMemoryCache cache, IHostEnvironment environment,
         IWarcraftRedisProxy warcraft, LfgDbContext db, ILogger<LfgController> logger) : ControllerBase
     {
         private static readonly TimeSpan RefreshCooldown = TimeSpan.FromMinutes(5);
@@ -135,9 +135,9 @@ namespace Dragonblight_Website.Server.Controllers
         {
             return Run(async (userId, game) =>
             {
-                //out of the queue first; a formed group stays
-                await queue.LeaveForPosting(userId, request.Id);
+                //closed first, so it can't be queued again in between; a formed group stays
                 await postings.Close(userId, request.Id);
+                await queue.LeaveForPosting(userId, request.Id);
             });
         }
 
@@ -311,28 +311,48 @@ namespace Dragonblight_Website.Server.Controllers
             return Run(lfgOnly: false, change: async (userId, game) => await email.RemoveEmail(userId));
         }
 
-        //the link in the confirmation email; anyone with the link can open it, signed in or not
+        //the button on the page the confirmation email links to; anyone with the link can use it, signed in or not
+        [HttpPost("ConfirmEmail")]
+        public async Task<ActionResult<LfgMeDto>> ConfirmEmail(LfgConfirmEmailRequest request)
+        {
+            if (!await email.Confirm(request.Token))
+            {
+                return Problem(detail: "That link expired or was already used.", statusCode: 400);
+            }
+            return Ok(await Describe(LfgAccountService.UserId(User)));
+        }
+
+        //emails sent before the page had the button link here. Opening a link confirms nothing, since mail scanners
+        //open them too
         [ApiExplorerSettings(IgnoreApi = true)]
         [HttpGet("ConfirmEmail")]
-        public async Task<IActionResult> ConfirmEmail(string? token)
+        public IActionResult ConfirmEmailLink(string? token)
         {
-            var confirmed = false;
-            if (!string.IsNullOrWhiteSpace(token))
-            {
-                confirmed = await email.Confirm(token);
-            }
-            if (confirmed)
-            {
-                return Redirect("/retail/account?notice=" + Uri.EscapeDataString("Your email is confirmed. We'll email you when the queue finds you a group."));
-            }
-            return Redirect(Page(GameFlavor.Retail, "account", "That confirmation link expired or was already used. Add your email again."));
+            Response.Headers["Referrer-Policy"] = "no-referrer";
+            Response.Headers.CacheControl = "no-store";
+            return Redirect(LfgEmailService.ConfirmPage(token ?? ""));
         }
 
         [HttpPost("SignOut")]
         public async Task<ActionResult<LfgMeDto>> SignOutOfLfg()
         {
             await HttpContext.SignOutAsync(LfgAccountService.Scheme);
+            LfgSession.DropOldCookie(HttpContext);
             return Ok(new LfgMeDto());
+        }
+
+        //signs the player out in every browser they are signed in with
+        [Authorize]
+        [HttpPost("SignOutEverywhere")]
+        public async Task<ActionResult<LfgMeDto>> SignOutEverywhere()
+        {
+            var userId = LfgAccountService.UserId(User);
+            if (userId == null)
+            {
+                return Unauthorized();
+            }
+            await session.SignOutEverywhere(userId.Value);
+            return await SignOutOfLfg();
         }
 
         //the browser goes here to sign in: it is sent on to Battle.net
@@ -364,7 +384,7 @@ namespace Dragonblight_Website.Server.Controllers
             {
                 return Redirect(accounts.StartSignIn(game, page, Response));
             }
-            catch (LfgException ex)
+            catch (LfgSignInException ex)
             {
                 return Redirect(Page(game, page, ex.Message));
             }
@@ -379,21 +399,21 @@ namespace Dragonblight_Website.Server.Controllers
             if (!string.IsNullOrEmpty(error) || string.IsNullOrEmpty(code) || string.IsNullOrEmpty(state))
             {
                 //the player cancelled on Battle.net's page, or it sent nothing usable
-                return Redirect(LfgPage(game, "Battle.net sign-in was cancelled."));
+                return Redirect(LfgPage(game, "sign-in-cancelled"));
             }
             try
             {
                 var (started, warning) = await accounts.CompleteSignIn(HttpContext, state, code);
                 return Redirect(Page(started.Flavor, started.Page, warning));
             }
-            catch (LfgException ex)
+            catch (LfgSignInException ex)
             {
                 return Redirect(LfgPage(game, ex.Message));
             }
             catch (Exception ex)
             {
                 logger.LogError(ex, "Battle.net sign-in failed");
-                return Redirect(LfgPage(game, "Battle.net sign-in didn't go through. Please try again."));
+                return Redirect(LfgPage(game, "sign-in-failed"));
             }
         }
 
@@ -455,6 +475,7 @@ namespace Dragonblight_Website.Server.Controllers
             return Page(game, "lfg", error);
         }
 
+        //error: a code the page has the text for
         private static string Page(GameFlavor game, string page, string? error)
         {
             var url = $"/{LfgCatalog.FlavorSegment(game)}/{page}";
@@ -543,7 +564,7 @@ namespace Dragonblight_Website.Server.Controllers
             };
             //Forever's are for the account page's alt list switches
             var xp = await characters.Experience(game, [user.Id]);
-            dto.Characters = (await characters.Characters(user.Id, game)).Select(c => LfgCharacterService.ToDto(c, xp)).ToList();
+            dto.Characters = (await characters.Characters(user.Id, game)).Select(c => LfgCharacterService.ToDto(c, xp, user.Id)).ToList();
             if (LfgCatalog.HasLfg(game))
             {
                 dto.Postings = await postings.Mine(user.Id, game);

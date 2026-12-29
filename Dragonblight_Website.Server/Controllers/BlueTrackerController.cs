@@ -1,25 +1,77 @@
+using System.Collections.Concurrent;
 using System.Net;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Dragonblight_Website.Server.Helpers;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Caching.Memory;
 
+// The posts and threads opened from the tracker. Any post number can be asked for in the address, so they are kept apart
+// from the listing, up to a total size, and the ones the listing didn't show get a share of calls an hour.
+public class BlueTrackerCache(CallPace? unlisted = null)
+{
+    // in characters of JSON
+    private const int MaxSize = 16_000_000;
+    private const int MissingSize = 1_000;
+    private static readonly TimeSpan KeepFor = TimeSpan.FromMinutes(5);
+    private readonly MemoryCache _cache = new(new MemoryCacheOptions { SizeLimit = MaxSize });
+    // links to older posts still open, a few hundred an hour
+    private readonly CallPace _unlisted = unlisted ?? new CallPace(TimeSpan.Zero, 300);
+    // calls to the forums in progress, so visitors asking for the same page wait on one call
+    public ConcurrentDictionary<string, Lazy<Task<JsonElement>>> InFlight { get; } = new();
+
+    public bool TryGet(string key, out JsonElement value) => _cache.TryGetValue(key, out value);
+    public void Keep(string key, JsonElement value, int size) => _cache.Set(key, value, new MemoryCacheEntryOptions { Size = size, AbsoluteExpirationRelativeToNow = KeepFor });
+    public bool IsMissing(string key) => _cache.TryGetValue("missing:" + key, out _);
+    public void KeepMissing(string key) => _cache.Set("missing:" + key, true, new MemoryCacheEntryOptions { Size = MissingSize, AbsoluteExpirationRelativeToNow = KeepFor });
+    public bool TakeUnlisted() => _unlisted.Take(DateTimeOffset.UtcNow) != null;
+}
+
 [ApiController]
 [Route("api/blue-tracker")]
-public class BlueTrackerController(IHttpClientFactory clients, IMemoryCache cache, ILogger<BlueTrackerController> logger) : ControllerBase
+public class BlueTrackerController(IHttpClientFactory clients, IMemoryCache cache, BlueTrackerCache opened, ILogger<BlueTrackerController> logger) : ControllerBase
 {
     private static string Root(string region) => $"https://{region}.forums.blizzard.com/en/wow";
     private static string Text(JsonElement e, string key) => e.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString()! : "";
     private static int Number(JsonElement e, string key) => e.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var n) ? n : 0;
+    private static string Key(string region, string path) => $"blue:{region}:{path}";
+    private static string ListedKey(string region, int postId) => $"blue:listed:{region}:{postId}";
+    private static string PostPath(int postId) => $"/posts/{postId}.json";
+    // the categories and the listing, a handful of addresses
     private async Task<JsonElement> Get(string region, string path)
     {
-        var key = $"blue:{region}:{path}";
+        var key = Key(region, path);
         if (cache.TryGetValue<JsonElement>(key, out var value)) return value;
+        return await FetchOnce(region, path, (found, _) => cache.Set(key, found, TimeSpan.FromMinutes(5)));
+    }
+    // a post or a thread
+    private async Task<JsonElement> Open(string region, string path)
+    {
+        var key = Key(region, path);
+        if (opened.TryGet(key, out var value)) return value;
+        return await FetchOnce(region, path, (found, size) => opened.Keep(key, found, size));
+    }
+    private async Task<JsonElement> FetchOnce(string region, string path, Action<JsonElement, int> keep)
+    {
+        var key = Key(region, path);
+        var call = opened.InFlight.GetOrAdd(key, _ => new Lazy<Task<JsonElement>>(() => Fetch(region, path, keep)));
+        try
+        {
+            return await call.Value;
+        }
+        finally
+        {
+            opened.InFlight.TryRemove(new KeyValuePair<string, Lazy<Task<JsonElement>>>(key, call));
+        }
+    }
+    private async Task<JsonElement> Fetch(string region, string path, Action<JsonElement, int> keep)
+    {
         using var response = await clients.CreateClient("BlizzardForums").GetAsync(Root(region) + path);
         response.EnsureSuccessStatusCode();
-        using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        value = doc.RootElement.Clone();
-        cache.Set(key, value, TimeSpan.FromMinutes(5));
+        var json = await response.Content.ReadAsStringAsync();
+        using var doc = JsonDocument.Parse(json);
+        var value = doc.RootElement.Clone();
+        keep(value, json.Length);
         return value;
     }
     // the forum groups Blizzard employees post from
@@ -32,7 +84,7 @@ public class BlueTrackerController(IHttpClientFactory clients, IMemoryCache cach
         if (postNumber == 1) return true;
         var key = $"blue:starter:{region}:{topicId}";
         if (cache.TryGetValue<bool>(key, out var known)) return known;
-        var topic = await Get(region, $"/t/{topicId}.json");
+        var topic = await Open(region, $"/t/{topicId}.json");
         var started = false;
         if (topic.TryGetProperty("post_stream", out var stream) && stream.TryGetProperty("posts", out var first) && first.GetArrayLength() > 0)
         {
@@ -106,6 +158,7 @@ public class BlueTrackerController(IHttpClientFactory clients, IMemoryCache cach
             {
                 var batch = (await Get(region, $"/groups/blizzard-tracker/posts.json{cursor}")).GetProperty("posts");
                 if (batch.GetArrayLength() == 0) break;
+                foreach (var p in batch.EnumerateArray()) cache.Set(ListedKey(region, Number(p, "id")), true, TimeSpan.FromDays(1));
                 cursor = $"?before_post_id={Number(batch[batch.GetArrayLength() - 1], "id")}";
                 foreach (var p in batch.EnumerateArray().Where(p => Matches(categories, Number(p, "category_id"), Text(p, "topic_title"), flavor)))
                 {
@@ -127,12 +180,18 @@ public class BlueTrackerController(IHttpClientFactory clients, IMemoryCache cach
     public async Task<IActionResult> Post(string region, int postId)
     {
         if (region is not ("us" or "eu") || postId <= 0) return BadRequest();
+        var key = Key(region, PostPath(postId));
+        if (opened.IsMissing(key)) return NotFound();
+        if (!opened.TryGet(key, out _) && !cache.TryGetValue(ListedKey(region, postId), out _) && !opened.TakeUnlisted())
+        {
+            return Problem("This Blizzard post could not be loaded. Please try again shortly.", statusCode: 503);
+        }
         try
         {
-            var post = await Get(region, $"/posts/{postId}.json");
+            var post = await Open(region, PostPath(postId));
             // Individual post JSON includes the author's group, not membership in the tracker group.
             if (!IsBlizzardGroup(Text(post, "primary_group_name"))) return NotFound();
-            var topic = await Get(region, $"/t/{Number(post, "topic_id")}.json");
+            var topic = await Open(region, $"/t/{Number(post, "topic_id")}.json");
             var categories = await Categories(region);
             var flavor = HttpContext.GetGameFlavor();
             if (!Matches(categories, Number(topic, "category_id"), Text(topic, "title"), flavor)) return NotFound();
@@ -141,7 +200,11 @@ public class BlueTrackerController(IHttpClientFactory clients, IMemoryCache cach
                 authorTitle = Text(post, "user_title"), avatar = Avatar(post, region), createdAt = Text(post, "created_at"), updatedAt = Text(post, "updated_at"),
                 html = Text(post, "cooked"), sourceUrl = $"{Root(region)}/t/{Number(post, "topic_id")}/{Number(post, "post_number")}" });
         }
-        catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.NotFound) { return NotFound(); }
+        catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
+        {
+            opened.KeepMissing(key);
+            return NotFound();
+        }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
         {
             logger.LogWarning(ex, "Blizzard post {PostId} unavailable", postId);

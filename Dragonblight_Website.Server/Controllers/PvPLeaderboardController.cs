@@ -24,6 +24,8 @@ namespace Dragonblight_Website.Server.Controllers
             _redis = redis;
         }
 
+        private static readonly string PageRule = $"skip must be 0 or more and take 1 to {RequestInput.MaxTake}";
+
         [HttpGet("GetPlayableClasses")]
         public async Task<ActionResult<List<WowClass>>> GetPlayableClasses(string region)
     => Ok(await _warcraftCachedData.GetPlayableClasses(region, HttpContext.GetGameFlavor()));
@@ -51,6 +53,10 @@ namespace Dragonblight_Website.Server.Controllers
         [HttpGet("GetLadders")]
         public async Task<ActionResult<IEnumerable<PvpCharacterSummary>>> GetLadders(int skip, int take, string region, string bracket)
         {
+            if (!RequestInput.IsPage(skip, take))
+            {
+                return BadRequest(PageRule);
+            }
             try
             {
                 //only the page shown is read: the list is stored in rank order by the sync
@@ -222,11 +228,13 @@ namespace Dragonblight_Website.Server.Controllers
             }
         }
         [HttpGet("GetEstimateDetail")]
-        public async Task<ActionResult<EstimateDetail>> GetEstimateDetail(string region, string bracket, int achievementId)
+        public async Task<ActionResult<EstimateDetail>> GetEstimateDetail(string region, string bracket, int achievementId, [FromServices] AltListService altLists)
         {
             try
             {
-                return Ok(await _warcraftCachedData.GetEstimateDetail(bracket, achievementId, region, HttpContext.GetGameFlavor()));
+                var flavor = HttpContext.GetGameFlavor();
+                var detail = await _warcraftCachedData.GetEstimateDetail(bracket, achievementId, region, flavor);
+                return Ok(await altLists.Visible(detail, region, flavor));
             }
             catch (Exception ex)
             {
@@ -235,10 +243,21 @@ namespace Dragonblight_Website.Server.Controllers
             }
         }
 
+        [RequestSizeLimit(RequestInput.MaxFilterBytes)]
         [HttpPost("GetLadderFiltered")]
         public async Task<ActionResult<IEnumerable<PvpCharacterSummary>>> GetLadderFiltered(int skip, int take, string region, List<string> classes, string bracket)
         // foreach allows us to select multiple classes on our leaderboard
         {
+            if (!RequestInput.IsPage(skip, take))
+            {
+                return BadRequest(PageRule);
+            }
+            var picked = RequestInput.Classes(classes);
+            if (picked == null)
+            {
+                return BadRequest("classes is not valid");
+            }
+            classes = picked;
             try
             {
                 //filters by class and sorts by rank after pulling all data from the pvpleaderboard from a specific bracket
@@ -262,28 +281,26 @@ namespace Dragonblight_Website.Server.Controllers
                 var LadderLeaderboardEntries = filteredLadder.Where(p => p != null).Select(p => p!).Select(async ladderEntry =>
                 {
                     CharacterProfileSummary? ProfileSummaryEntries = null;
-                    var spec = "";
+                    var spec = (ladderEntry as ClassLadderEntry)?.Spec;
                     try
                     {
                         ProfileSummaryEntries = await _warcraftCachedData.GetCharSummary(ladderEntry.Character.Realm.Slug, ladderEntry.Character.Name, region, HttpContext.GetGameFlavor());
-                        spec = await _warcraftCachedData.GetCharacterSpecName(ladderEntry.Character.Realm.Slug, ladderEntry.Character.Name, region, HttpContext.GetGameFlavor());
+                        if (string.IsNullOrEmpty(spec))
+                        {
+                            spec = await _warcraftCachedData.GetCharacterSpecName(ladderEntry.Character.Realm.Slug, ladderEntry.Character.Name, region, HttpContext.GetGameFlavor());
+                        }
                     }
                     catch (Exception ex)
                     {
                         //one player Blizzard failed on keeps their row, without the profile, and the rest of the page still loads
                         _logger.LogError(ex, "An error occurred while fetching the profile of " + ladderEntry.Character.Name + " for the filtered ladder.");
                     }
-                    var savedSpec = (ladderEntry as ClassLadderEntry)?.Spec;
-                    if (!string.IsNullOrEmpty(savedSpec))
-                    {
-                        spec = savedSpec;
-                    }
                     return new PvpCharacterSummary
                     {
                         // 3 properties pulled from class below (rbgEntry is pulling all leaderboad data & ProfileSummaryEntry is pulling CharacterSummary data)
                         PvpEntry = ladderEntry,
                         charSummary = ProfileSummaryEntries!,
-                        spec = spec
+                        spec = spec ?? ""
                     };
                 });
                 List<PvpCharacterSummary> result = (await Task.WhenAll(LadderLeaderboardEntries)).ToList();
@@ -297,9 +314,9 @@ namespace Dragonblight_Website.Server.Controllers
             }
         }
         [HttpGet("GetLeaderboardAlts")]
-        public async Task<List<CharacterIdentity>> GetLeaderboardAlts(string characterName, string server, string region)
+        public async Task<List<CharacterIdentity>> GetLeaderboardAlts(string characterName, string server, string region, [FromServices] AltListService altLists)
         {
-            return await _warcraftCachedData.GetAlts(server, characterName, region, HttpContext.GetGameFlavor());
+            return await altLists.Members(server, characterName, region, HttpContext.GetGameFlavor(), true) ?? [];
         }
     }
 

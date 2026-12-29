@@ -104,7 +104,7 @@ var proxy = Stub.Create<IWarcraftRedisProxy>((method, args) =>
     }
     throw new NotSupportedException(method.Name);
 });
-var service = new GuildRankingService(redis, new MemoryCache(new MemoryCacheOptions()), proxy, NullLogger<GuildRankingService>.Instance);
+var service = new GuildRankingService(redis, new MemoryCache(new MemoryCacheOptions()), proxy, NobodyHidden.Scopes(), NullLogger<GuildRankingService>.Instance);
 
 PvpLeaderboardEntry Entry(int id, string name, int rank, int rating) => new()
 {
@@ -132,7 +132,7 @@ void Cache(string name, string? guild)
 Check(await service.Get("us", GameFlavor.Retail) == null, "There is no ranking before the first one is made");
 Cache("ann", "die-w%C3%B6lfe");
 Cache("bob", null);
-values[VersionedKey("AltKeyarea-52annus" + GameFlavor.Retail.KeyPrefix())] = "account-1";
+values[VersionedKey(GameFlavor.Retail.KeyPrefix() + "AltKey/us/area-52/ann")] = "account-1";
 var ladders = new Dictionary<string, PvpLeaderboard>
 {
     ["3v3"] = new() { Entries = [Entry(1, "Ann", 1, 2700), Entry(2, "Bob", 2, 2600), Entry(3, "Unknown", 3, 2500)] },
@@ -152,6 +152,19 @@ Check((await service.Get("us", GameFlavor.Retail))!.Guilds.Count == 1, "A guild 
 Cache("ann", null);
 await service.Build("us", GameFlavor.Retail, ladders);
 Check((await service.Get("us", GameFlavor.Retail))!.Guilds.Count == 0, "A player who left is taken out");
+
+//---- characters hidden from alt lists ----
+RatedCharacter Rated(int id, int rating, string person) => new()
+    { Id = id, Name = "P" + id, RealmSlug = "area-52", ClassName = "Mage", Person = person, Guild = one, SeenAt = DateTimeOffset.UnixEpoch, Ratings = [new("3v3", "3v3", rating, 1, 1)] };
+var accountOne = new[] { Rated(1, 2700, "account-1"), Rated(2, 2600, "account-1"), Rated(3, 2500, "account-1") };
+string People(HiddenAlts? hidden) => string.Join(",", GuildScoring.Rank(GuildScoring.Apart(accountOne, hidden)).Single().Best["3v3"].Select(c => c.Id));
+Check(People(new HiddenAlts([])) == "1", "An account is one person");
+Check(People(new HiddenAlts([new(2, "area-52", "P2")])) == "1,2", "A hidden character is listed like a stranger");
+Check(People(new HiddenAlts([new(1, "area-52", "P1")])) == "1,2", "A hidden main doesn't stand for its alts");
+Check(People(null) == "1,2,3", "Nobody is anyone's alt while it isn't known who is hidden");
+Check(accountOne.All(c => c.Person == "account-1"), "The saved characters aren't changed");
+var noDatabase = new GuildRankingService(redis, new MemoryCache(new MemoryCacheOptions()), proxy, new ServiceCollection().BuildServiceProvider().GetRequiredService<IServiceScopeFactory>(), NullLogger<GuildRankingService>.Instance);
+Check((await noDatabase.Get("us", GameFlavor.Retail))!.Characters.Values.All(c => c.Person == "id-" + c.Id), "Without the database the page still opens");
 
 //---- a ladder that couldn't be read ----
 Cache("ann", "one");
@@ -175,6 +188,17 @@ await service.Build("us", GameFlavor.Retail, only2v2);
 Check(!(await service.Get("us", GameFlavor.Retail))!.Characters.ContainsKey(7), "A ladder that is gone takes its ratings with it");
 
 Console.WriteLine($"{checks} checks passed");
+
+//nobody hid a character
+public class NobodyHidden() : LfgCharacterService(null!)
+{
+    public static IServiceScopeFactory Scopes()
+    {
+        return new ServiceCollection().AddScoped<LfgCharacterService, NobodyHidden>().BuildServiceProvider().GetRequiredService<IServiceScopeFactory>();
+    }
+
+    public override Task<HiddenAlts> HiddenFromAlts(GameFlavor game, string region) => Task.FromResult(new HiddenAlts([]));
+}
 
 public class Stub : DispatchProxy
 {

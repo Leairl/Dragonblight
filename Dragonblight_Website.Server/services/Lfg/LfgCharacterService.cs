@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Dragonblight_Website.Server.Helpers;
 using Microsoft.EntityFrameworkCore;
 
 //reads LfgCharacters. The rows come from the player's Battle.net account and their ratings from Blizzard
@@ -73,29 +74,17 @@ public partial class LfgCharacterService(LfgDbContext db)
         await db.SaveChangesAsync();
     }
 
-    //the characters in one game and region their owners hid from alt lists, as "realm-slug/name" in lower case
-    public async Task<HashSet<string>> HiddenFromAlts(GameFlavor game, string region)
+    //The characters in one game and region their owners hid from alt lists. One that left the account (moved to another
+    //region, or Blizzard didn't list it) stays hidden until another player has it.
+    public virtual async Task<HiddenAlts> HiddenFromAlts(GameFlavor game, string region)
     {
         var rows = await db.Characters.AsNoTracking()
-            .Where(c => c.Game == game && c.Region == region && c.Active && c.HiddenFromAlts)
-            .Select(c => new { c.RealmSlug, c.Name })
+            .Where(c => c.Game == game && c.Region == region && c.HiddenFromAlts
+                && (c.Active || (c.BlizzardId > 0 && !db.Characters.Any(o => o.BlizzardId == c.BlizzardId && o.Game == game && o.Region == region
+                    && o.Active && o.UserId != c.UserId))))
+            .Select(c => new { c.BlizzardId, c.RealmSlug, c.Name })
             .ToListAsync();
-        return rows.Select(c => AltKey(c.RealmSlug, c.Name)).ToHashSet();
-    }
-
-    //the same characters by Blizzard's id
-    public async Task<HashSet<long>> HiddenIdsFromAlts(GameFlavor game, string region)
-    {
-        var ids = await db.Characters.AsNoTracking()
-            .Where(c => c.Game == game && c.Region == region && c.Active && c.HiddenFromAlts)
-            .Select(c => c.BlizzardId)
-            .ToListAsync();
-        return ids.ToHashSet();
-    }
-
-    public static string AltKey(string realmSlug, string name)
-    {
-        return realmSlug.ToLowerInvariant() + "/" + name.ToLowerInvariant();
+        return new HiddenAlts(rows.Select(c => new HiddenCharacter(c.BlizzardId, c.RealmSlug, c.Name)));
     }
 
     //the rating a posting is shown by: the character's current rating in the bracket, else its class's XP
@@ -123,7 +112,8 @@ public partial class LfgCharacterService(LfgDbContext db)
         return Spaces().Replace(realm.Trim().ToLowerInvariant().Replace("'", ""), "-");
     }
 
-    public static LfgCharacterDto ToDto(LfgCharacter c, ClassExperience xp)
+    //only its owner is told that a character is hidden from alt lists
+    public static LfgCharacterDto ToDto(LfgCharacter c, ClassExperience xp, long? viewerId = null)
     {
         var best = xp.For(c);
         return new LfgCharacterDto
@@ -141,7 +131,7 @@ public partial class LfgCharacterService(LfgDbContext db)
             Best3v3 = best.Best3v3,
             Best5v5 = best.Best5v5,
             RatingsUpdatedAt = c.RatingsUpdatedAt,
-            HiddenFromAlts = c.HiddenFromAlts,
+            HiddenFromAlts = c.HiddenFromAlts && viewerId == c.UserId,
         };
     }
 

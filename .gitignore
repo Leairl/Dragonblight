@@ -979,3 +979,9 @@ claude-logs/
 
 # local docker compose secrets
 .env
+.env.*
+!.env.example
+
+# settings with secrets in them; appsettings.json itself is committed with placeholders
+appsettings.Production.json
+appsettings.*.local.json

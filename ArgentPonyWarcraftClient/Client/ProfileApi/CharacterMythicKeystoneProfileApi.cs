@@ -12,7 +12,7 @@ public partial class WarcraftClient
     public async Task<RequestResult<CharacterMythicKeystoneProfileIndex>> GetCharacterMythicKeystoneProfileIndexAsync(string realmSlug, string characterName, string @namespace, Region region, Locale locale)
     {
         string host = GetHost(region);
-        return await GetAsync<CharacterMythicKeystoneProfileIndex>($"{host}/profile/wow/character/{realmSlug}/{characterName?.ToLowerInvariant()}/mythic-keystone-profile?namespace={@namespace}&locale={locale}");
+        return await GetAsync<CharacterMythicKeystoneProfileIndex>($"{host}/profile/wow/character/{PathPart(realmSlug)}/{PathPart(characterName?.ToLowerInvariant())}/mythic-keystone-profile?namespace={@namespace}&locale={locale}");
     }
 
     /// <inheritdoc />
@@ -25,6 +25,6 @@ public partial class WarcraftClient
     public async Task<RequestResult<CharacterMythicKeystoneSeasonDetails>> GetCharacterMythicKeystoneSeasonDetailsAsync(string realmSlug, string characterName, int seasonId, string @namespace, Region region, Locale locale)
     {
         string host = GetHost(region);
-        return await GetAsync<CharacterMythicKeystoneSeasonDetails>($"{host}/profile/wow/character/{realmSlug}/{characterName?.ToLowerInvariant()}/mythic-keystone-profile/season/{seasonId}?namespace={@namespace}&locale={locale}");
+        return await GetAsync<CharacterMythicKeystoneSeasonDetails>($"{host}/profile/wow/character/{PathPart(realmSlug)}/{PathPart(characterName?.ToLowerInvariant())}/mythic-keystone-profile/season/{seasonId}?namespace={@namespace}&locale={locale}");
     }
 }

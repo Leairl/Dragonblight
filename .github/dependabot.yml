@@ -1,0 +1,30 @@
+# Weekly update pull requests, one per group instead of one per package
+version: 2
+updates:
+- package-ecosystem: npm
+  directory: /dragonblight_website.client
+  schedule:
+    interval: weekly
+  groups:
+    npm:
+      patterns: ['*']
+      update-types: [minor, patch]
+
+- package-ecosystem: nuget
+  directories:
+  - /Dragonblight_Website.Server
+  - /ArgentPonyWarcraftClient
+  schedule:
+    interval: weekly
+  groups:
+    nuget:
+      patterns: ['*']
+      update-types: [minor, patch]
+
+- package-ecosystem: github-actions
+  directory: /
+  schedule:
+    interval: weekly
+  groups:
+    actions:
+      patterns: ['*']

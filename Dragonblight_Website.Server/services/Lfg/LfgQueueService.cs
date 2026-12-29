@@ -7,11 +7,24 @@ using Microsoft.EntityFrameworkCore;
 //are no further apart than any of their rating ranges allow, they're proposed as a group. The group waits until
 //everyone accepts; if anyone declines it falls apart, and the others go back into the queue, keeping their place.
 public partial class LfgQueueService(LfgDbContext db, LfgCharacterService characterStore, LfgEmailService email,
-    ILogger<LfgQueueService> logger)
+    LfgLimits limits, ILogger<LfgQueueService> logger)
 {
-    //one matching run at a time, so two runs can't put the same player in two groups (the site runs one server)
-    private static readonly SemaphoreSlim MatchLock = new(1, 1);
     private const int CandidateLimit = 200;
+
+    //after someone declines a group, or closes a formed one, they and its other players aren't put together again for
+    //this long; much longer once the same two had it happen twice
+    private static readonly TimeSpan ApartAfterOne = TimeSpan.FromMinutes(10);
+    private static readonly TimeSpan ApartAfterMore = TimeSpan.FromHours(24);
+    private const int DeclinesForMore = 2;
+    //how long someone who declined waits before queueing again: by how many times they did in the last hours
+    private static readonly TimeSpan DeclineMemory = TimeSpan.FromHours(6);
+    private static readonly TimeSpan[] DeclineWaits =
+        [TimeSpan.FromSeconds(10), TimeSpan.FromMinutes(2), TimeSpan.FromMinutes(10), TimeSpan.FromMinutes(30), TimeSpan.FromHours(1)];
+
+    private const int LongestMessage = 2000;
+    private const int MessagesShown = 200;
+    private static readonly LfgLimit MessagesPerMinute = new(20, TimeSpan.FromMinutes(1));
+    private static readonly LfgLimit MessagesPerDay = new(1000, TimeSpan.FromDays(1));
 
     //the rating ranges a player can pick: how far apart the group's ratings may be
     public const int DefaultRange = 100;
@@ -43,6 +56,8 @@ public partial class LfgQueueService(LfgDbContext db, LfgCharacterService charac
     public async Task Enqueue(long userId, GameFlavor game, long postingId, int? ratingRange)
     {
         var range = CheckRange(ratingRange);
+        using var held = await LfgLock.Enter();
+        db.ChangeTracker.Clear();
         var posting = await db.Postings.AsNoTracking()
             .FirstOrDefaultAsync(p => p.Id == postingId && p.UserId == userId && p.Game == game && p.Status == LfgPostingStatus.Active);
         if (posting == null)
@@ -53,6 +68,7 @@ public partial class LfgQueueService(LfgDbContext db, LfgCharacterService charac
         {
             throw new LfgException($"You're already queued or in a group for {LfgPostingService.Label(posting.Bracket)}. Leave or close that first.");
         }
+        await CheckDeclines(userId);
         var character = await characterStore.Own(userId, game, posting.CharacterId);
         var xp = await characterStore.Experience(game, [userId]);
 
@@ -75,7 +91,45 @@ public partial class LfgQueueService(LfgDbContext db, LfgCharacterService charac
         db.QueueEntries.Add(entry);
         await db.SaveChangesAsync();
         logger.LogInformation("User {UserId} queued posting {PostingId} for {Game} {Bracket} at {Rating}", userId, posting.Id, game, posting.Bracket, entry.Rating);
-        await TryMatch(entry.Id);
+        await Match(entry.Id);
+    }
+
+    //someone who keeps declining waits longer each time before they can queue again
+    private async Task CheckDeclines(long userId)
+    {
+        var now = DateTimeOffset.UtcNow;
+        var since = now - DeclineMemory;
+        var declines = await (from m in db.GroupMembers.AsNoTracking()
+                              join g in db.Groups.AsNoTracking() on m.GroupId equals g.Id
+                              where m.UserId == userId && m.Accepted == false && g.Status == LfgGroupStatus.Disbanded && g.FormedAt == null && g.ClosedAt > since
+                              orderby g.ClosedAt descending
+                              select g.ClosedAt!.Value).ToListAsync();
+        if (declines.Count == 0)
+        {
+            return;
+        }
+        var wait = declines[0] + DeclineWaits[Math.Min(declines.Count, DeclineWaits.Length) - 1] - now;
+        if (wait > TimeSpan.Zero)
+        {
+            throw new LfgException($"You declined a group. You can queue again in {Duration(wait)}.");
+        }
+    }
+
+    private static string Duration(TimeSpan time)
+    {
+        var seconds = (int)Math.Ceiling(time.TotalSeconds);
+        var count = seconds;
+        var unit = "second";
+        if (seconds > 60)
+        {
+            count = (seconds + 59) / 60;
+            unit = "minute";
+        }
+        if (count == 1)
+        {
+            return $"1 {unit}";
+        }
+        return $"{count} {unit}s";
     }
 
     //searching, or in a group that's forming or formed, in this game and bracket
@@ -97,6 +151,8 @@ public partial class LfgQueueService(LfgDbContext db, LfgCharacterService charac
     public async Task SetRange(long userId, long entryId, int ratingRange)
     {
         var range = CheckRange(ratingRange);
+        using var held = await LfgLock.Enter();
+        db.ChangeTracker.Clear();
         var entry = await db.QueueEntries.FirstOrDefaultAsync(e => e.Id == entryId && e.UserId == userId);
         if (entry == null)
         {
@@ -108,12 +164,14 @@ public partial class LfgQueueService(LfgDbContext db, LfgCharacterService charac
         }
         entry.RatingRange = range;
         await db.SaveChangesAsync();
-        await TryMatch(entry.Id);
+        await Match(entry.Id);
     }
 
     //leaves the queue, or declines a group that hasn't formed yet
     public async Task Leave(long userId, long entryId)
     {
+        using var held = await LfgLock.Enter();
+        db.ChangeTracker.Clear();
         var entry = await db.QueueEntries.FirstOrDefaultAsync(e => e.Id == entryId && e.UserId == userId);
         if (entry == null)
         {
@@ -220,83 +278,132 @@ public partial class LfgQueueService(LfgDbContext db, LfgCharacterService charac
     //looks for a group that includes this entry and proposes the first one found, favouring the longest waiting
     public async Task<long?> TryMatch(long entryId)
     {
-        LfgGroup group;
-        List<LfgQueueEntry> members;
-        await MatchLock.WaitAsync();
-        try
+        using var held = await LfgLock.Enter();
+        return await Match(entryId);
+    }
+
+    //the same, for whoever already holds LfgLock
+    private async Task<long?> Match(long entryId)
+    {
+        db.ChangeTracker.Clear();
+        var entry = await db.QueueEntries.FirstOrDefaultAsync(e => e.Id == entryId);
+        if (entry == null || entry.Status != LfgQueueStatus.Queued)
         {
-            db.ChangeTracker.Clear();
-            var entry = await db.QueueEntries.FirstOrDefaultAsync(e => e.Id == entryId);
-            if (entry == null || entry.Status != LfgQueueStatus.Queued)
-            {
-                return null;
-            }
-            //the group's spread can't be wider than this player's range; the others' ranges are checked in Find
-            var gap = entry.RatingRange;
-            var candidates = await db.QueueEntries
-                .Where(e => e.Status == LfgQueueStatus.Queued && e.Id != entry.Id && e.UserId != entry.UserId
-                    && e.Game == entry.Game && e.Bracket == entry.Bracket && e.Region == entry.Region
-                    && e.Rating >= entry.Rating - gap && e.Rating <= entry.Rating + gap)
-                .OrderBy(e => e.QueuedAt).Take(CandidateLimit).ToListAsync();
-
-            var found = Find(entry.Game, entry, candidates, Size(entry.Bracket));
-            if (found == null)
-            {
-                return null;
-            }
-            members = found;
-
-            group = new LfgGroup
-            {
-                Game = entry.Game,
-                Bracket = entry.Bracket,
-                Region = entry.Region,
-                Status = LfgGroupStatus.Proposed,
-                CreatedAt = DateTimeOffset.UtcNow,
-            };
-            db.Groups.Add(group);
-            await db.SaveChangesAsync();
-
-            var postingIds = members.Select(m => m.PostingId).ToList();
-            var postings = await db.Postings.AsNoTracking().Where(p => postingIds.Contains(p.Id)).ToDictionaryAsync(p => p.Id);
-            var characters = (await characterStore.ByIds(postings.Values.Select(p => p.CharacterId))).ToDictionary(c => c.Id);
-            foreach (var m in members)
-            {
-                var posting = postings[m.PostingId];
-                var character = characters[posting.CharacterId];
-                m.Status = LfgQueueStatus.Matched;
-                m.GroupId = group.Id;
-                db.GroupMembers.Add(new LfgGroupMember
-                {
-                    GroupId = group.Id,
-                    EntryId = m.Id,
-                    UserId = m.UserId,
-                    CharacterId = character.Id,
-                    CharacterName = character.Name,
-                    RealmName = character.RealmName,
-                    RealmSlug = character.RealmSlug,
-                    ClassName = character.ClassName,
-                    Spec = posting.Spec,
-                    Role = m.Role,
-                    Rating = m.Rating,
-                });
-            }
-            await db.SaveChangesAsync();
-            logger.LogInformation("LFG group {GroupId} proposed: entries {Entries}", group.Id, string.Join(", ", members.Select(m => m.Id)));
+            return null;
         }
-        finally
+        //the group's spread can't be wider than this player's range; the others' ranges are checked in Find
+        var gap = entry.RatingRange;
+        var candidates = await db.QueueEntries
+            .Where(e => e.Status == LfgQueueStatus.Queued && e.Id != entry.Id && e.UserId != entry.UserId
+                && e.Game == entry.Game && e.Bracket == entry.Bracket && e.Region == entry.Region
+                && e.Rating >= entry.Rating - gap && e.Rating <= entry.Rating + gap)
+            .OrderBy(e => e.QueuedAt).Take(CandidateLimit).ToListAsync();
+
+        if (candidates.Count == 0)
         {
-            MatchLock.Release();
+            return null;
         }
+        var apart = await Apart(candidates.Select(c => c.UserId).Append(entry.UserId));
+        var found = Find(entry.Game, entry, candidates, Size(entry.Bracket), apart);
+        if (found == null)
+        {
+            return null;
+        }
+        var members = found;
+
+        var group = new LfgGroup
+        {
+            Game = entry.Game,
+            Bracket = entry.Bracket,
+            Region = entry.Region,
+            Status = LfgGroupStatus.Proposed,
+            CreatedAt = DateTimeOffset.UtcNow,
+        };
+        db.Groups.Add(group);
+        await db.SaveChangesAsync();
+
+        var postingIds = members.Select(m => m.PostingId).ToList();
+        var postings = await db.Postings.AsNoTracking().Where(p => postingIds.Contains(p.Id)).ToDictionaryAsync(p => p.Id);
+        var characters = (await characterStore.ByIds(postings.Values.Select(p => p.CharacterId))).ToDictionary(c => c.Id);
+        foreach (var m in members)
+        {
+            var posting = postings[m.PostingId];
+            var character = characters[posting.CharacterId];
+            m.Status = LfgQueueStatus.Matched;
+            m.GroupId = group.Id;
+            db.GroupMembers.Add(new LfgGroupMember
+            {
+                GroupId = group.Id,
+                EntryId = m.Id,
+                UserId = m.UserId,
+                CharacterId = character.Id,
+                CharacterName = character.Name,
+                RealmName = character.RealmName,
+                RealmSlug = character.RealmSlug,
+                ClassName = character.ClassName,
+                Spec = posting.Spec,
+                Role = m.Role,
+                Rating = m.Rating,
+            });
+        }
+        await db.SaveChangesAsync();
+        logger.LogInformation("LFG group {GroupId} proposed: entries {Entries}", group.Id, string.Join(", ", members.Select(m => m.Id)));
         await email.Matched(group, members.Select(m => m.UserId));
         return group.Id;
     }
 
+    //the pairs of these players who aren't put together for now, because one of them declined or closed a group with
+    //the other in it. Two who only happened to be in such a group still can be.
+    private async Task<HashSet<(long, long)>> Apart(IEnumerable<long> userIds)
+    {
+        var ids = userIds.Distinct().ToList();
+        var now = DateTimeOffset.UtcNow;
+        var since = now - ApartAfterMore;
+        var rows = await (from m in db.GroupMembers.AsNoTracking()
+                          join g in db.Groups.AsNoTracking() on m.GroupId equals g.Id
+                          where ids.Contains(m.UserId) && g.Status == LfgGroupStatus.Disbanded && g.ClosedAt > since
+                          select new { m.GroupId, m.UserId, m.Accepted, Formed = g.FormedAt != null, ClosedAt = g.ClosedAt!.Value }).ToListAsync();
+        var declines = new Dictionary<(long, long), int>();
+        var apart = new HashSet<(long, long)>();
+        foreach (var group in rows.GroupBy(r => r.GroupId))
+        {
+            foreach (var quit in group.Where(r => r.Accepted == false))
+            {
+                foreach (var other in group.Where(r => r.UserId != quit.UserId))
+                {
+                    var pair = Pair(quit.UserId, other.UserId);
+                    if (quit.ClosedAt > now - ApartAfterOne)
+                    {
+                        apart.Add(pair);
+                    }
+                    //partners who play, close the group and queue again later aren't kept apart for longer
+                    if (quit.Formed)
+                    {
+                        continue;
+                    }
+                    declines[pair] = declines.GetValueOrDefault(pair) + 1;
+                    if (declines[pair] >= DeclinesForMore)
+                    {
+                        apart.Add(pair);
+                    }
+                }
+            }
+        }
+        return apart;
+    }
+
+    private static (long, long) Pair(long a, long b)
+    {
+        return (Math.Min(a, b), Math.Max(a, b));
+    }
+
     //the first set of players (this entry plus size-1 others, in queue order) with exactly one healer, where for
     //every player the others are one of the compositions they listed, with ratings no further apart than any
-    //member's rating range
-    public static List<LfgQueueEntry>? Find(GameFlavor game, LfgQueueEntry entry, List<LfgQueueEntry> candidates, int size)
+    //member's rating range. apart: the players who can't be together (see Apart)
+    public static List<LfgQueueEntry>? Find(GameFlavor game, LfgQueueEntry entry, List<LfgQueueEntry> candidates, int size, HashSet<(long, long)>? apart = null)
     {
+        apart ??= [];
+        candidates = candidates.Where(c => !apart.Contains(Pair(entry.UserId, c.UserId))).ToList();
         foreach (var team in Teams(entry, candidates, size))
         {
             if (team.Max(m => m.Rating) - team.Min(m => m.Rating) > team.Min(m => m.RatingRange))
@@ -304,6 +411,10 @@ public partial class LfgQueueService(LfgDbContext db, LfgCharacterService charac
                 continue;
             }
             if (team.Count(m => m.Role == LfgRole.Healer) != 1)
+            {
+                continue;
+            }
+            if (size == 3 && apart.Contains(Pair(team[1].UserId, team[2].UserId)))
             {
                 continue;
             }
@@ -384,6 +495,8 @@ public partial class LfgQueueService(LfgDbContext db, LfgCharacterService charac
 
     public async Task<LfgGroupDto> Respond(long userId, long groupId, bool accept)
     {
+        using var held = await LfgLock.Enter();
+        db.ChangeTracker.Clear();
         var group = await db.Groups.FirstOrDefaultAsync(g => g.Id == groupId);
         var member = await db.GroupMembers.FirstOrDefaultAsync(m => m.GroupId == groupId && m.UserId == userId);
         if (group == null || member == null)
@@ -418,6 +531,8 @@ public partial class LfgQueueService(LfgDbContext db, LfgCharacterService charac
     //a member ends the group: one still forming is declined, a formed one simply ends
     public async Task<LfgGroupDto> Close(long userId, long groupId)
     {
+        using var held = await LfgLock.Enter();
+        db.ChangeTracker.Clear();
         var group = await MemberGroup(userId, groupId);
         if (group.Status == LfgGroupStatus.Proposed)
         {
@@ -426,13 +541,14 @@ public partial class LfgQueueService(LfgDbContext db, LfgCharacterService charac
         else if (group.Status == LfgGroupStatus.Formed)
         {
             var who = await db.Users.Where(u => u.Id == userId).Select(u => u.BattleTag).FirstOrDefaultAsync();
+            await db.GroupMembers.Where(m => m.GroupId == groupId && m.UserId == userId).ExecuteUpdateAsync(s => s.SetProperty(m => m.Accepted, false));
             await Disband(group, null, $"closed by {who}");
         }
         return await Group(groupId, userId);
     }
 
     //ends a group. removed: who leaves the queue (declined); everyone else goes back into the queue.
-    //null keeps every entry as it is (a formed group that ended).
+    //null keeps every entry as it is (a formed group that ended). For whoever holds LfgLock.
     private async Task Disband(LfgGroup group, IReadOnlyCollection<long>? removed, string why)
     {
         group.Status = LfgGroupStatus.Disbanded;
@@ -441,6 +557,11 @@ public partial class LfgQueueService(LfgDbContext db, LfgCharacterService charac
         var requeued = new List<long>();
         if (removed != null)
         {
+            foreach (var m in await db.GroupMembers.Where(m => m.GroupId == group.Id && removed.Contains(m.UserId)).ToListAsync())
+            {
+                m.Accepted = false;
+                m.RespondedAt = group.ClosedAt;
+            }
             var entries = await db.QueueEntries.Where(e => e.GroupId == group.Id).ToListAsync();
             foreach (var e in entries)
             {
@@ -460,7 +581,7 @@ public partial class LfgQueueService(LfgDbContext db, LfgCharacterService charac
         logger.LogInformation("LFG group {GroupId} disbanded: {Why}", group.Id, why);
         foreach (var id in requeued)
         {
-            await TryMatch(id);
+            await Match(id);
         }
     }
 
@@ -485,6 +606,16 @@ public partial class LfgQueueService(LfgDbContext db, LfgCharacterService charac
         {
             invite = group.DiscordInviteUrl;
         }
+        var answers = new Dictionary<long, bool?>();
+        foreach (var m in members)
+        {
+            answers[m.Id] = m.Accepted;
+            //who declined or closed it is for the queue to know; the others aren't told
+            if (m.Accepted == false)
+            {
+                answers[m.Id] = null;
+            }
+        }
         return new LfgGroupDto
         {
             Id = group.Id,
@@ -501,7 +632,7 @@ public partial class LfgQueueService(LfgDbContext db, LfgCharacterService charac
                 Spec = m.Spec,
                 Role = m.Role,
                 Rating = m.Rating,
-                Accepted = m.Accepted,
+                Accepted = answers[m.Id],
                 IsMe = m.UserId == viewerId,
                 BattleTag = tags.GetValueOrDefault(m.UserId),
             }).ToList(),
@@ -516,6 +647,8 @@ public partial class LfgQueueService(LfgDbContext db, LfgCharacterService charac
     //a member shares the group's Discord invite, or clears it
     public async Task<LfgGroupDto> SetDiscord(long userId, LfgGroupDiscordRequest request)
     {
+        using var held = await LfgLock.Enter();
+        db.ChangeTracker.Clear();
         var group = await FormedGroup(userId, request.GroupId);
         string? invite = null;
         if (!string.IsNullOrWhiteSpace(request.InviteUrl))
@@ -534,7 +667,8 @@ public partial class LfgQueueService(LfgDbContext db, LfgCharacterService charac
     public async Task<List<LfgGroupMessageDto>> Messages(long userId, long groupId)
     {
         await FormedGroup(userId, groupId, allowClosed: true);
-        return await db.GroupMessages.AsNoTracking().Where(m => m.GroupId == groupId).OrderBy(m => m.CreatedAt)
+        var newest = await db.GroupMessages.AsNoTracking().Where(m => m.GroupId == groupId)
+            .OrderByDescending(m => m.CreatedAt).ThenByDescending(m => m.Id).Take(MessagesShown)
             .Select(m => new LfgGroupMessageDto
             {
                 Id = m.Id,
@@ -543,6 +677,8 @@ public partial class LfgQueueService(LfgDbContext db, LfgCharacterService charac
                 Mine = m.AuthorId == userId,
                 CreatedAt = m.CreatedAt,
             }).ToListAsync();
+        newest.Reverse();
+        return newest;
     }
 
     public async Task<List<LfgGroupMessageDto>> PostMessage(long userId, LfgGroupMessageRequest request)
@@ -552,6 +688,14 @@ public partial class LfgQueueService(LfgDbContext db, LfgCharacterService charac
         if (body.Length == 0)
         {
             throw new LfgException("Write a message first.");
+        }
+        if (body.Length > LongestMessage)
+        {
+            throw new LfgException("That message is too long.");
+        }
+        if (limits.Take($"chat:{group.Id}:{userId}", MessagesPerMinute) != null || limits.Take($"chat-day:{userId}", MessagesPerDay) != null)
+        {
+            throw new LfgException("Too many messages. Wait a minute.");
         }
         var author = await db.Users.Where(u => u.Id == userId).Select(u => u.BattleTag).FirstAsync();
         db.GroupMessages.Add(new LfgGroupMessage

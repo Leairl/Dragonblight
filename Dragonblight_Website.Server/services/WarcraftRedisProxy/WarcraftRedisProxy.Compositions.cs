@@ -47,7 +47,11 @@ partial class WarcraftRedisProxy
         await db.KeyExpireAsync(key, TimeSpan.FromDays(7 + 1));
     }
 
-    public async Task<List<CompositionCounts>> GetCompositions(string bracket, string region, GameFlavor flavor)
+    //the counts only grow when a ladder syncs
+    public Task<List<CompositionCounts>> GetCompositions(string bracket, string region, GameFlavor flavor)
+        => KeptInMemory("Compositions:" + flavor.KeyPrefix() + bracket + "_" + region, TimeSpan.FromMinutes(2), () => ReadCompositions(bracket, region, flavor));
+
+    private async Task<List<CompositionCounts>> ReadCompositions(string bracket, string region, GameFlavor flavor)
     {
         var db = redis.GetDatabase();
         var countsByName = new Dictionary<string, Dictionary<int, int>>();

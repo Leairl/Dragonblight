@@ -1,3 +1,4 @@
+using System.Text;
 using ArgentPonyWarcraftClient;
 using Dragonblight_Website.Server.Helpers;
 using StackExchange.Redis;
@@ -110,6 +111,9 @@ partial class WarcraftRedisProxy
         return result;
     }
 
+    //short, for a character that was just made or is no longer hidden
+    private static readonly TimeSpan MissingCharacterFor = TimeSpan.FromMinutes(1);
+
     //The summary, or why there is none: NotFound is Blizzard saying it has no such profile, which it says for a character
     //that is hidden as well as for one that doesn't exist. False when Blizzard couldn't be reached or answered with an error.
     public async Task<(CharacterProfileSummary? Summary, bool NotFound)> FindCharSummary(string server, string characterName, string region, GameFlavor flavor)
@@ -121,14 +125,26 @@ partial class WarcraftRedisProxy
         {
             return (cached, false);
         }
+        var missing = MissingKey("GetCharacter", server, characterName, ns);
+        if (await IsMissing(missing))
+        {
+            return (null, true);
+        }
         return await FetchOnce<(CharacterProfileSummary? Summary, bool NotFound)>(key, async () =>
         {
             var response = await warcraftClient.GetCharacterProfileSummaryAsync(server, characterName, ns, GetRegion(region), GetLocale(region));
             if (response == null || !response.Success || response.Value == null)
             {
-                return (null, response?.Error?.Code == 404);
+                var notFound = response?.Error?.Code == 404;
+                if (notFound)
+                {
+                    //every part of a profile page asks for it
+                    await RememberMissing(missing, MissingCharacterFor);
+                }
+                return (null, notFound);
             }
-            await InsertCacheCharacter(characterName, server, ns, flavor);
+            //as Blizzard spells it: this list is kept for good, and the name asked for can be spelled in many ways
+            await InsertCacheCharacter(response.Value.Name, response.Value.Realm.Slug, ns, flavor);
             await RecordCharacter(response.Value.Id, response.Value.Name, response.Value.Realm.Slug, region, flavor, true);
             await SaveToRedis(VersionedKey(key), response.Value, TimeSpan.FromDays(1));
             return (response.Value, false);
@@ -266,10 +282,11 @@ partial class WarcraftRedisProxy
         Collect(response.Value.Categories);
         await SaveToRedis(key, highest, TimeSpan.FromHours(2));
         var best = highest.Values.DefaultIfEmpty().Max();
-        if (best > 0)
+        var character = response.Value.Character;
+        if (best > 0 && character?.Name != null && character.Realm?.Slug != null)
         {
-            //kept for good, since the search lists the most experienced first
-            await redis.GetDatabase().HashSetAsync(CharacterSearchService.ExperienceKey(flavor), CharacterIndex.Entry(characterName, server, ns), best);
+            //kept for good, since the search lists the most experienced first, so under the name Blizzard gives it
+            await redis.GetDatabase().HashSetAsync(CharacterSearchService.ExperienceKey(flavor), CharacterIndex.Entry(character.Name, character.Realm.Slug, ns), best);
         }
         return highest;
     }
@@ -314,12 +331,19 @@ partial class WarcraftRedisProxy
     public async Task<bool> ClearCharacterCache(string server, string characterName, string region, GameFlavor flavor)
     {
         var db = redis.GetDatabase();
-        var cooldown = flavor.KeyPrefix() + "RefreshCooldown" + server + characterName + region;
-        if (!await db.StringSetAsync(cooldown, "1", TimeSpan.FromMinutes(5), When.NotExists))
+        var profileRegion = GetProfileRegion(region, flavor);
+        var profile = await GetRedisData<CharacterProfileSummary>(VersionedKey("GetCharacter" + server + characterName + profileRegion));
+        //the realm and name run together like in the keys below, so splitting them in another place meets the same cooldown
+        var cooldown = flavor.KeyPrefix() + "RefreshCooldown" + PlainSpelling(server + characterName) + region;
+        if (!await db.StringSetAsync(cooldown, "1", RefreshCooldown, When.NotExists))
         {
             return false;
         }
-        var profileRegion = GetProfileRegion(region, flavor);
+        //and by id, for a spelling Blizzard takes for the same character
+        if (profile?.Id > 0 && !await db.StringSetAsync(flavor.KeyPrefix() + "RefreshCooldownId-" + region + "-" + profile.Id, "1", RefreshCooldown, When.NotExists))
+        {
+            return false;
+        }
         var keys = new List<RedisKey>
         {
             VersionedKey("GetCharacter" + server + characterName + profileRegion),
@@ -329,20 +353,34 @@ partial class WarcraftRedisProxy
             VersionedKey("GetCharacterStats" + server + characterName + profileRegion),
             VersionedKey("characterSpecSummary" + characterName + server + profileRegion),
             VersionedKey(flavor.KeyPrefix() + "characterSpecName" + characterName + server + region),
-            VersionedKey(flavor.KeyPrefix() + "FullAltString" + server + characterName + region)
-
+            VersionedKey(flavor.KeyPrefix() + "FullAltString" + server + characterName + region),
+            MissingKey("GetCharacter", server, characterName, profileRegion)
         };
-        //one rating key per bracket played, and Shuffle and Blitz add one per spec, so these are found
-        //by pattern rather than listed
-        var ratings = VersionedKey("GetCharacterRating" + server + characterName) + "*" + profileRegion;
-        foreach (var endpoint in redis.GetEndPoints())
-        {
-            await foreach (var key in redis.GetServer(endpoint).KeysAsync(pattern: ratings))
-            {
-                keys.Add(key);
-            }
-        }
+        //one rating key per bracket, and Shuffle and Blitz have one per spec
+        keys.AddRange((await RatingBrackets(region, flavor)).Select(bracket =>
+            (RedisKey)VersionedKey("GetCharacterRating" + server + characterName + bracket + profileRegion)));
         await db.KeyDeleteAsync(keys.ToArray());
         return true;
     }
+
+    private static readonly TimeSpan RefreshCooldown = TimeSpan.FromMinutes(5);
+
+    //every bracket a character can have a cached rating in
+    private async Task<IEnumerable<string>> RatingBrackets(string region, GameFlavor flavor)
+    {
+        try
+        {
+            return flavor.Brackets().Concat((await GetLadderBrackets(region, flavor)).Select(b => b.Slug)).Distinct().ToList();
+        }
+        catch (Exception ex)
+        {
+            //the spec ratings then stay until they expire, two hours at most
+            logger.LogWarning(ex, "Could not read the ladder brackets for a refresh");
+            return flavor.Brackets();
+        }
+    }
+
+    //"Zul'jin" and "zuljin", "Area 52" and "area-52", and an accent typed apart or not
+    private static string PlainSpelling(string text)
+        => string.Concat(text.Normalize(NormalizationForm.FormC).ToLowerInvariant().Where(c => char.IsLetterOrDigit(c)));
 }

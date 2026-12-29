@@ -62,6 +62,25 @@ public static class GuildScoring
         return character.Ratings.Where(r => ladders.Contains(r.Ladder)).ToList();
     }
 
+    //A guild lists one character of each person, so a character missing from it would be someone's alt. Hidden characters
+    //count as people of their own, and everyone does while it isn't known who is hidden (null)
+    public static List<RatedCharacter> Apart(IEnumerable<RatedCharacter> characters, HiddenAlts? hidden)
+    {
+        var apart = new List<RatedCharacter>();
+        foreach (var character in characters)
+        {
+            if (hidden == null || hidden.Contains(character.Id, character.RealmSlug, character.Name))
+            {
+                apart.Add(character with { Person = "id-" + character.Id });
+            }
+            else
+            {
+                apart.Add(character);
+            }
+        }
+        return apart;
+    }
+
     //every guild with a rated character, best score first
     public static List<RankedGuild> Rank(IEnumerable<RatedCharacter> characters)
     {

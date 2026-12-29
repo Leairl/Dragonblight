@@ -4,7 +4,7 @@ import { Badge, Button, Callout, Dialog, Flex, Switch, Text, TextField } from "@
 import { Pencil1Icon } from "@radix-ui/react-icons";
 import { Dragonblight } from "../../clients/Dragonblight";
 import { classIcon } from "../../helpers/classIconHelper";
-import { battleName, errorMessage, lfgClient, publishMe, regionLabel, signInHref } from "../lfg/lfg-helpers";
+import { battleName, errorMessage, lfgClient, linkProblem, publishMe, regionLabel, signInHref } from "../lfg/lfg-helpers";
 import { DevSignIn } from "../lfg/lfg-page";
 import BattleNetMark from "../lfg/battle-net-mark";
 import ProfileIcon from "./profile-icon";
@@ -18,14 +18,31 @@ import "./account.css";
 //match emails stay hidden until the Resend domain is ready to send; true shows the section again
 const showEmail = false;
 
+//the link in the confirmation email ends in #confirm-email=<token> (LfgEmailService.ConfirmPage)
+const confirmHash = "#confirm-email=";
+
+function confirmToken(): string | null {
+  if (!window.location.hash.startsWith(confirmHash)) {
+    return null;
+  }
+  return window.location.hash.slice(confirmHash.length);
+}
+
+function dropToken() {
+  if (confirmToken() !== null) {
+    window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+  }
+}
+
 const supporterClient = new Dragonblight.SupporterClient();
 
 //the player's Dragonblight account: signing up and in are both Battle.net sign-in. Signed in, they choose whether
 //to get LFG match emails and which of their characters show on the profiles' alt lists.
 export default function AccountPage() {
   const [search, setSearch] = useSearchParams();
-  const notice = search.get("notice");
-  const problem = search.get("error");
+  const problem = linkProblem(search);
+  const [token, setToken] = useState(confirmToken);
+  const [emailConfirmed, setEmailConfirmed] = useState(false);
   const [me, setMe] = useState<Dragonblight.LfgMeDto | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -44,38 +61,86 @@ export default function AccountPage() {
       publishMe(me);
     }
   }, [me]);
+  //the token doesn't stay in the address or the browser's history. A link opened while this page is already open only
+  //changes the address
+  useEffect(() => {
+    function openLink() {
+      const next = confirmToken();
+      if (next !== null) {
+        setToken(next);
+        setEmailConfirmed(false);
+        dropToken();
+      }
+    }
+    dropToken();
+    window.addEventListener("hashchange", openLink);
+    return () => window.removeEventListener("hashchange", openLink);
+  }, []);
 
   async function signOut() {
     setMe(await lfgClient.signOutOfLfg());
+  }
+
+  async function signOutEverywhere() {
+    try {
+      setMe(await lfgClient.signOutEverywhere());
+    } catch (e) {
+      setError(errorMessage(e));
+    }
+  }
+
+  function confirmed(next: Dragonblight.LfgMeDto) {
+    setMe(next);
+    setToken(null);
+    setEmailConfirmed(true);
   }
 
   function dismiss() {
     setSearch({}, { replace: true });
   }
 
-  //the supporter links send back a code rather than a sentence
-  let problemText = problem;
-  if (problem === "patreon") {
-    problemText = "Couldn't connect Patreon";
-  }
-
   return (
     <div className="account-page">
-      {notice && (
+      {token !== null && <ConfirmEmail key={token} token={token} onConfirmed={confirmed} />}
+      {emailConfirmed && (
         <Callout.Root color="green" mb="4">
-          <Callout.Text>{notice} <button className="underline" onClick={dismiss}>Dismiss</button></Callout.Text>
+          <Callout.Text>Email confirmed. <button className="underline" onClick={() => setEmailConfirmed(false)}>Dismiss</button></Callout.Text>
         </Callout.Root>
       )}
       {problem && (
         <Callout.Root color="red" mb="4">
-          <Callout.Text>{problemText} <button className="underline" onClick={dismiss}>Dismiss</button></Callout.Text>
+          <Callout.Text>{problem} <button className="underline" onClick={dismiss}>Dismiss</button></Callout.Text>
         </Callout.Root>
       )}
       {error && <Callout.Root color="red" mb="4"><Callout.Text>{error}</Callout.Text></Callout.Root>}
 
       {!me && !error && <Text color="gray">Loading…</Text>}
       {me && !me.signedIn && <SignedOut onSignedIn={setMe} />}
-      {me?.signedIn && <SignedIn key={me.battleTag} me={me} onChange={setMe} onSignOut={signOut} />}
+      {me?.signedIn && <SignedIn key={me.battleTag} me={me} onChange={setMe} onSignOut={signOut} onSignOutEverywhere={signOutEverywhere} />}
+    </div>
+  );
+}
+
+//opening the emailed link confirms nothing by itself, since mail scanners open links too; the button does
+function ConfirmEmail({ token, onConfirmed }: { token: string; onConfirmed: (me: Dragonblight.LfgMeDto) => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function confirmEmail() {
+    setError(null);
+    setBusy(true);
+    try {
+      onConfirmed(await lfgClient.confirmEmail({ token }));
+    } catch (e) {
+      setError(errorMessage(e));
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="account-card account-card-body account-confirm">
+      <button type="button" className="account-button primary" disabled={busy} onClick={confirmEmail}>Confirm email</button>
+      {error && <div role="alert" className="account-error">{error}</div>}
     </div>
   );
 }
@@ -83,10 +148,11 @@ export default function AccountPage() {
 type SectionRef = RefObject<HTMLElement | null>;
 
 //the page's sections, with a menu of them under the player's name
-function SignedIn({ me, onChange, onSignOut }: {
+function SignedIn({ me, onChange, onSignOut, onSignOutEverywhere }: {
   me: Dragonblight.LfgMeDto;
   onChange: (me: Dragonblight.LfgMeDto) => void;
   onSignOut: () => void;
+  onSignOutEverywhere: () => void;
 }) {
   const [supporter, setSupporter] = useState<Dragonblight.SupporterStatus | null>(null);
   const supporterRef = useRef<HTMLElement>(null);
@@ -109,6 +175,8 @@ function SignedIn({ me, onChange, onSignOut }: {
   }, []);
 
   const showSupporter = hasSupporterSection(supporter);
+  //someone with an email can always turn it off, as the match emails say
+  const hasEmail = showEmail || Boolean(me.email) || Boolean(me.pendingEmail);
 
   return (
     <div className="account-layout">
@@ -123,14 +191,17 @@ function SignedIn({ me, onChange, onSignOut }: {
         <nav className="account-menu" aria-label="Account">
           {showSupporter && <button type="button" onClick={() => goToSection(supporterRef)}>Supporter</button>}
           <button type="button" onClick={() => goToSection(altsRef)}>Alt tracking</button>
-          {showEmail && <button type="button" onClick={() => goToSection(emailRef)}>Email</button>}
-          <button type="button" onClick={onSignOut}>Sign out</button>
+          {hasEmail && <button type="button" onClick={() => goToSection(emailRef)}>Email</button>}
+          <div className="account-sign-out">
+            <button type="button" onClick={onSignOut}>Sign out</button>
+            <button type="button" onClick={onSignOutEverywhere}>Sign out everywhere</button>
+          </div>
         </nav>
       </aside>
       <div className="min-w-0">
         {supporter && showSupporter && <SupporterSection ref={supporterRef} status={supporter} onChange={setSupporter} />}
         <AltVisibility ref={altsRef} me={me} onChange={onChange} />
-        {showEmail && <EmailSection ref={emailRef} me={me} onChange={onChange} />}
+        {hasEmail && <EmailSection ref={emailRef} me={me} onChange={onChange} />}
       </div>
     </div>
   );
@@ -281,15 +352,9 @@ function SupporterSection({ ref, status, onChange }: {
   onChange: (status: Dragonblight.SupporterStatus) => void;
 }) {
   const saved = status.twitchLogin ?? "";
-  const [login, setLogin] = useState(saved);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [twitchError, setTwitchError] = useState<string | null>(null);
-
-  function show(next: Dragonblight.SupporterStatus) {
-    onChange(next);
-    setLogin(next.twitchLogin ?? "");
-  }
 
   async function disconnect() {
     if (!confirm("Disconnect Patreon?")) {
@@ -298,7 +363,7 @@ function SupporterSection({ ref, status, onChange }: {
     setError(null);
     setBusy(true);
     try {
-      show(await supporterClient.disconnectPatreon());
+      onChange(await supporterClient.disconnectPatreon());
     } catch (e) {
       setError(errorMessage(e));
     } finally {
@@ -306,11 +371,11 @@ function SupporterSection({ ref, status, onChange }: {
     }
   }
 
-  async function saveTwitch(next: string | null) {
+  async function removeTwitch() {
     setTwitchError(null);
     setBusy(true);
     try {
-      show(await supporterClient.setTwitch({ login: next ?? undefined }));
+      onChange(await supporterClient.removeTwitch());
     } catch (e) {
       setTwitchError(errorMessage(e));
     } finally {
@@ -318,22 +383,14 @@ function SupporterSection({ ref, status, onChange }: {
     }
   }
 
-  function submitTwitch(e: FormEvent) {
-    e.preventDefault();
-    saveTwitch(login.trim());
-  }
-
-  const unchanged = login.trim().toLowerCase() === saved.toLowerCase();
-  let twitchErrorId: string | undefined;
-  if (twitchError) {
-    twitchErrorId = "twitch-error";
-  }
   //with neither Patreon nor a pledge there is only the saved channel left to remove
   const showPatreon = import.meta.env.DEV || status.patreonAvailable || status.patreonLinked || status.isSupporter;
 
   //beside the badge the row is already named Patreon
   //the version Patreon sends the player back to
   const connectUrl = `/api/Supporter/ConnectPatreon?flavor=${getFlavor()}`;
+  const twitchUrl = `/api/Supporter/ConnectTwitch?flavor=${getFlavor()}`;
+  const showConnectTwitch = status.isSupporter && status.twitchAvailable && !saved;
   let connectLabel = "Connect Patreon";
   if (status.isSupporter) {
     connectLabel = "Connect";
@@ -352,25 +409,19 @@ function SupporterSection({ ref, status, onChange }: {
         </div>
       )}
       {error && <div role="alert" className="account-error">{error}</div>}
-      {status.isSupporter && (
-        <form className="account-twitch" onSubmit={submitTwitch}>
-          <label htmlFor="twitch-login" className="account-brand"><TwitchMark /> Twitch name</label>
-          <input id="twitch-login" className="account-input" maxLength={100}
-            autoComplete="off" autoCapitalize="none" spellCheck={false} value={login}
-            aria-invalid={twitchError !== null} aria-describedby={twitchErrorId}
-            onChange={(e) => {
-              setLogin(e.target.value);
-              setTwitchError(null);
-            }} />
-          <button type="submit" className="account-button" disabled={busy || unchanged || !login.trim()}>Save</button>
-          {saved && <button type="button" className="account-quiet" disabled={busy} onClick={() => saveTwitch(null)}>Remove</button>}
-          {twitchError && <div id="twitch-error" role="alert" className="account-error">{twitchError}</div>}
-        </form>
-      )}
-      {!status.isSupporter && saved && (
+      {(showConnectTwitch || saved) && (
         <div className="account-twitch">
-          <div className="account-brand"><TwitchMark /> <span>{saved}</span></div>
-          <button type="button" className="account-quiet" aria-label="Remove Twitch name" disabled={busy} onClick={() => saveTwitch(null)}>Remove</button>
+          <div className="account-brand">
+            <TwitchMark />
+            <span className="account-brand-text">
+              Twitch
+              {saved && <span className="account-state on">{saved}</span>}
+            </span>
+          </div>
+          <div className="account-actions">
+            {showConnectTwitch && <a className="account-button" href={twitchUrl}>Connect Twitch</a>}
+            {saved && <button type="button" className="account-quiet" disabled={busy} onClick={removeTwitch}>Remove</button>}
+          </div>
           {twitchError && <div role="alert" className="account-error">{twitchError}</div>}
         </div>
       )}

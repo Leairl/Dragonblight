@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using Dragonblight_Website.Server.Helpers;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
 using Npgsql;
@@ -7,7 +8,8 @@ using Npgsql;
 public class SupporterService(LfgDbContext db, LfgAccountService accounts, PatreonService patreon, TwitchService twitch,
     IWarcraftRedisProxy warcraft, IMemoryCache cache, ILogger<SupporterService> logger)
 {
-    public const string StateCookie = "supporter_state";
+    private const string PatreonState = "supporter_state";
+    private const string TwitchState = "supporter_twitch_state";
     private const string StatePath = "/api/Supporter";
     private const string UsersKey = "supporter-users";
     private static readonly TimeSpan StateLifetime = TimeSpan.FromMinutes(10);
@@ -20,12 +22,10 @@ public class SupporterService(LfgDbContext db, LfgAccountService accounts, Patre
     private static readonly TimeSpan ChargeGrace = TimeSpan.FromDays(40);
     private static readonly TimeSpan UncheckedLimit = TimeSpan.FromDays(400);
     private const int ChecksPerRun = 20;
-    private static readonly TimeSpan TwitchTryWindow = TimeSpan.FromMinutes(10);
-    private const int TwitchTries = 10;
 
     public async Task<SupporterStatus> Status(long? userId)
     {
-        var status = new SupporterStatus { PatreonAvailable = patreon.Available };
+        var status = new SupporterStatus { PatreonAvailable = patreon.Available, TwitchAvailable = twitch.Available };
         if (userId == null || await accounts.Find(userId.Value) == null)
         {
             return status;
@@ -67,14 +67,14 @@ public class SupporterService(LfgDbContext db, LfgAccountService accounts, Patre
         }
         var supporters = (await db.Supporters.AsNoTracking().Where(s => s.IsPatron).Select(s => s.UserId).ToListAsync()).ToHashSet();
         var developers = new HashSet<long>();
-        var servers = SupporterCharacters.All.Concat(DeveloperCharacters.All).Select(c => c.Server).Distinct().ToList();
+        var named = SupporterCharacters.All.Concat(DeveloperCharacters.All).Select(c => (long)c.Id).ToList();
         var candidates = await db.Characters.AsNoTracking()
-            .Where(c => c.Active && c.BlizzardId > 0 && c.Game == GameFlavor.Retail && servers.Contains(c.RealmSlug))
-            .Select(c => new { c.UserId, c.RealmSlug, c.Name, c.Region })
+            .Where(c => c.Active && c.Game == GameFlavor.Retail && named.Contains(c.BlizzardId))
+            .Select(c => new { c.UserId, c.BlizzardId, c.Region })
             .ToListAsync();
         foreach (var c in candidates)
         {
-            var badge = NamedBadge(c.RealmSlug, c.Name, c.Region);
+            var badge = NamedBadge(c.BlizzardId, c.Region);
             if (badge != AccountBadge.None)
             {
                 supporters.Add(c.UserId);
@@ -89,11 +89,10 @@ public class SupporterService(LfgDbContext db, LfgAccountService accounts, Patre
         return users;
     }
 
-    //the badge of a character named by hand
-    public static AccountBadge NamedBadge(string realmSlug, string name, string region)
+    //the badge of a character named by hand, by Blizzard's id
+    public static AccountBadge NamedBadge(long blizzardId, string region)
     {
-        bool IsIn((string Server, string Name, string Region)[] named)
-            => named.Any(s => s.Server == realmSlug && s.Region == region && string.Equals(s.Name, name, StringComparison.OrdinalIgnoreCase));
+        bool IsIn(NamedCharacter[] named) => named.Any(s => s.Id == blizzardId && s.Region == region);
         if (IsIn(DeveloperCharacters.All))
         {
             return AccountBadge.Developer;
@@ -125,9 +124,11 @@ public class SupporterService(LfgDbContext db, LfgAccountService accounts, Patre
     {
         region = region.ToLowerInvariant();
         var slug = LfgCharacterService.Slug(server);
+        var name = HiddenAlts.Name(characterName);
+        var id = await warcraft.GetCharacterId(slug, name, region, flavor);
         if (flavor == GameFlavor.Retail)
         {
-            var named = NamedBadge(slug, characterName, region);
+            var named = NamedBadge(id, region);
             if (named != AccountBadge.None)
             {
                 return named;
@@ -136,10 +137,12 @@ public class SupporterService(LfgDbContext db, LfgAccountService accounts, Patre
         var users = await GetBadgeUsers();
         var supporters = users.Supporters;
         var rows = await db.Characters.AsNoTracking()
-            .Where(c => c.Active && c.Game == flavor && c.Region == region && c.RealmSlug == slug && (c.HiddenFromAlts || supporters.Contains(c.UserId)))
-            .Select(c => new { c.UserId, c.Name, c.HiddenFromAlts })
+            .Where(c => c.Active && c.Game == flavor && c.Region == region && (c.BlizzardId == id || c.RealmSlug == slug) && (c.HiddenFromAlts || supporters.Contains(c.UserId)))
+            .Select(c => new { c.UserId, c.BlizzardId, c.RealmSlug, c.Name, c.HiddenFromAlts })
             .ToListAsync();
-        var own = rows.Where(c => string.Equals(c.Name, characterName, StringComparison.OrdinalIgnoreCase)).ToList();
+        //by name only when one of the two has no id
+        var own = rows.Where(c => (id > 0 && c.BlizzardId == id)
+            || ((id == 0 || c.BlizzardId == 0) && c.RealmSlug == slug && HiddenAlts.Name(c.Name) == name)).ToList();
         //the badge would show whose alt it is, which its owner chose to hide
         if (own.Any(c => c.HiddenFromAlts))
         {
@@ -232,33 +235,39 @@ public class SupporterService(LfgDbContext db, LfgAccountService accounts, Patre
     public async Task<List<string>> TwitchIds()
     {
         var users = await SupporterUsers();
-        return await db.Supporters.AsNoTracking()
+        var links = await db.Supporters.AsNoTracking()
             .Where(s => users.Contains(s.UserId) && s.TwitchUserId != null)
-            .Select(s => s.TwitchUserId!)
+            .Select(s => new { s.TwitchUserId, s.TwitchLogin })
             .ToListAsync();
-    }
-
-    private string RedirectUri()
-    {
-        return accounts.SiteUrl() + "/api/Supporter/PatreonCallback";
-    }
-
-    //Patreon's page to connect an account; the state comes back with the player, and only works once, for this player,
-    //in this browser
-    public string StartPatreon(long userId, string? flavor, HttpResponse response)
-    {
-        if (!patreon.Available)
+        var blocked = links.Where(s => twitch.IsBlocked(s.TwitchUserId, s.TwitchLogin)).Select(s => s.TwitchUserId!).ToList();
+        if (blocked.Count > 0)
         {
-            throw new SupporterException("Patreon isn't set up on this site.", 404);
+            //unlinked too, so the channel is free for its owner once it is off the list
+            await db.Supporters.Where(s => s.TwitchUserId != null && blocked.Contains(s.TwitchUserId))
+                .ExecuteUpdateAsync(s => s.SetProperty(x => x.TwitchUserId, (string?)null)
+                    .SetProperty(x => x.TwitchLogin, (string?)null)
+                    .SetProperty(x => x.TwitchTyped, true));
         }
+        return links.Select(s => s.TwitchUserId!).Except(blocked).ToList();
+    }
+
+    private string RedirectUri(string callback)
+    {
+        return accounts.SiteUrl() + "/api/Supporter/" + callback;
+    }
+
+    //what a player takes along to Patreon or Twitch. It comes back with them, and only works once, for the same player,
+    //in the same browser and on the same site
+    private string StartState(string kind, long userId, string? flavor, HttpResponse response)
+    {
         //the version of the game goes along, so the player comes back to the account page they left
         if (flavor != "classic" && flavor != "forever")
         {
             flavor = "retail";
         }
         var state = flavor + "-" + Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
-        cache.Set($"supporter-state:{state}", userId, StateLifetime);
-        response.Cookies.Append(StateCookie, state, new CookieOptions
+        cache.Set($"{kind}:{state}", userId, StateLifetime);
+        response.Cookies.Append(kind, state, new CookieOptions
         {
             HttpOnly = true,
             Secure = true,
@@ -266,23 +275,42 @@ public class SupporterService(LfgDbContext db, LfgAccountService accounts, Patre
             MaxAge = StateLifetime,
             Path = StatePath,
         });
-        return patreon.AuthorizeUrl(state, RedirectUri());
+        return state;
+    }
+
+    private void FinishState(string kind, long userId, HttpContext context, string? state)
+    {
+        var cookie = context.Request.Cookies[kind];
+        context.Response.Cookies.Delete(kind, new CookieOptions { Path = StatePath });
+        if (string.IsNullOrEmpty(state) || cookie != state || !cache.TryGetValue<long>($"{kind}:{state}", out var startedBy))
+        {
+            throw new SupporterException("That expired or wasn't started here.", 400);
+        }
+        cache.Remove($"{kind}:{state}");
+        if (startedBy != userId)
+        {
+            throw new SupporterException("That was started by another player.", 400);
+        }
+    }
+
+    //Patreon's page to connect an account
+    public string StartPatreon(long userId, string? flavor, HttpResponse response)
+    {
+        if (!patreon.Available)
+        {
+            throw new SupporterException("Patreon isn't set up on this site.", 404);
+        }
+        return patreon.AuthorizeUrl(StartState(PatreonState, userId, flavor, response), RedirectUri("PatreonCallback"));
     }
 
     public async Task CompletePatreon(long userId, HttpContext context, string? state, string? code)
     {
-        var cookie = context.Request.Cookies[StateCookie];
-        context.Response.Cookies.Delete(StateCookie, new CookieOptions { Path = StatePath });
-        if (string.IsNullOrEmpty(state) || cookie != state || !cache.TryGetValue<long>($"supporter-state:{state}", out var startedBy))
-        {
-            throw new SupporterException("That expired or wasn't started here.", 400);
-        }
-        cache.Remove($"supporter-state:{state}");
-        if (startedBy != userId || string.IsNullOrEmpty(code) || !patreon.Available)
+        FinishState(PatreonState, userId, context, state);
+        if (string.IsNullOrEmpty(code) || !patreon.Available)
         {
             throw new SupporterException("Patreon wasn't connected.", 400);
         }
-        var tokens = await patreon.Exchange(code, RedirectUri());
+        var tokens = await patreon.Exchange(code, RedirectUri("PatreonCallback"));
         var identity = await patreon.Identity(tokens.AccessToken);
 
         var link = await FindOrAdd(userId);
@@ -323,7 +351,7 @@ public class SupporterService(LfgDbContext db, LfgAccountService accounts, Patre
         cache.Remove(UsersKey);
     }
 
-    //the channel on their Patreon account, unless they typed or cleared one themselves. Best effort.
+    //the channel on their Patreon account, unless they connected or removed one themselves. Best effort.
     private async Task FillTwitch(long userId, PatreonTwitch? found)
     {
         if (found == null || !twitch.Available)
@@ -346,7 +374,7 @@ public class SupporterService(LfgDbContext db, LfgAccountService accounts, Patre
             {
                 channel = await twitch.FindByLogin(found.Login!);
             }
-            if (channel == null || await db.Supporters.AnyAsync(s => s.TwitchUserId == channel.Id && s.UserId != userId))
+            if (channel == null || twitch.IsBlocked(channel.Id, channel.Login) || await db.Supporters.AnyAsync(s => s.TwitchUserId == channel.Id && s.UserId != userId))
             {
                 return;
             }
@@ -359,80 +387,50 @@ public class SupporterService(LfgDbContext db, LfgAccountService accounts, Patre
         }
     }
 
-    //the channel a supporter typed; empty removes it, which anyone can do, still a supporter or not
-    public async Task SetTwitch(long userId, string? typed)
+    //Twitch's page, where the player says which channel is theirs. Supporters only
+    public async Task<string> StartTwitch(long userId, string? flavor, HttpResponse response)
     {
-        if (string.IsNullOrWhiteSpace(typed))
+        if (!twitch.Available)
         {
-            await db.Supporters.Where(s => s.UserId == userId)
-                .ExecuteUpdateAsync(s => s.SetProperty(x => x.TwitchUserId, (string?)null)
-                    .SetProperty(x => x.TwitchLogin, (string?)null)
-                    .SetProperty(x => x.TwitchTyped, true));
-            return;
+            throw new SupporterException("Twitch isn't set up on this site.", 404);
         }
         if (!await IsSupporter(userId))
         {
             throw new SupporterException("Only supporters can add a Twitch channel.", 403);
         }
-        LimitTwitchTries(userId);
-        var login = TwitchService.NormalizeLogin(typed);
-        if (login == null)
+        return twitch.AuthorizeUrl(StartState(TwitchState, userId, flavor, response), RedirectUri("TwitchCallback"));
+    }
+
+    //the channel the player signed in to Twitch with. It is theirs, so nobody else keeps it
+    public async Task CompleteTwitch(long userId, HttpContext context, string? state, string? code)
+    {
+        FinishState(TwitchState, userId, context, state);
+        if (string.IsNullOrEmpty(code) || !twitch.Available || !await IsSupporter(userId))
         {
-            throw new SupporterException("Twitch channel not found", 400);
+            throw new SupporterException("Twitch wasn't connected.", 400);
         }
-        TwitchChannel? channel;
-        try
+        var channel = await twitch.OwnChannel(code, RedirectUri("TwitchCallback"));
+        if (channel == null || twitch.IsBlocked(channel.Id, channel.Login))
         {
-            if (!twitch.Available)
-            {
-                throw new HttpRequestException("Twitch API credentials not found.");
-            }
-            channel = await twitch.FindByLogin(login);
+            throw new SupporterException("That channel can't be linked.", 403);
         }
-        catch (Exception ex)
-        {
-            logger.LogWarning(ex, "Could not ask Twitch about a channel");
-            throw new SupporterException("Twitch isn't answering. Try again later.", 503);
-        }
-        if (channel == null)
-        {
-            throw new SupporterException("Twitch channel not found", 400);
-        }
-        //someone who is no longer a supporter doesn't keep a channel from the next player
-        var holder = await db.Supporters.FirstOrDefaultAsync(s => s.TwitchUserId == channel.Id && s.UserId != userId);
-        if (holder != null)
-        {
-            if ((await SupporterUsers()).Contains(holder.UserId))
-            {
-                throw new SupporterException("Already linked", 409);
-            }
-            holder.TwitchUserId = null;
-            holder.TwitchLogin = null;
-            await db.SaveChangesAsync();
-        }
+        var taken = await db.Supporters.Where(s => s.TwitchUserId == channel.Id && s.UserId != userId)
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.TwitchUserId, (string?)null).SetProperty(x => x.TwitchLogin, (string?)null));
         var link = await FindOrAdd(userId);
         link.TwitchUserId = channel.Id;
         link.TwitchLogin = channel.Login;
         link.TwitchTyped = true;
         await SaveUnique("Already linked");
+        logger.LogInformation("User {UserId} connected Twitch, taken back from another player: {Taken}", userId, taken > 0);
     }
 
-    private void LimitTwitchTries(long userId)
+    //anyone can, still a supporter or not
+    public async Task RemoveTwitch(long userId)
     {
-        var tries = cache.GetOrCreate($"supporter-twitch-tries:{userId}", entry =>
-        {
-            entry.AbsoluteExpirationRelativeToNow = TwitchTryWindow;
-            return new TryCount();
-        })!;
-        if (Interlocked.Increment(ref tries.Count) > TwitchTries)
-        {
-            throw new SupporterException("Too many tries. Wait a few minutes.", 429);
-        }
-    }
-
-    private class TryCount
-    {
-        public int Count;
+        await db.Supporters.Where(s => s.UserId == userId)
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.TwitchUserId, (string?)null)
+                .SetProperty(x => x.TwitchLogin, (string?)null)
+                .SetProperty(x => x.TwitchTyped, true));
     }
 
     //applies what a signed webhook says; the same webhook twice changes nothing more

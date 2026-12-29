@@ -92,6 +92,35 @@ partial class WarcraftRedisProxy(WarcraftClient _warcraftClient, IConnectionMult
         }
     }
 
+    //Remembers that Blizzard doesn't have something, so asking for it again and again doesn't reach Blizzard. The parts are
+    //kept apart: a name and realm split in another place must not answer for a real character.
+    private static string MissingKey(params string[] parts) => VersionedKey("Missing|" + string.Join("|", parts));
+
+    private async Task<bool> IsMissing(string missingKey) => (await redis.GetDatabase().StringGetAsync(missingKey)).HasValue;
+
+    private Task RememberMissing(string missingKey, TimeSpan time) => redis.GetDatabase().StringSetAsync(missingKey, "1", time);
+
+    //Kept in memory for a short while, for answers that take many reads to work out. Requests that arrive while one is
+    //being worked out wait for it.
+    private async Task<T> KeptInMemory<T>(string key, TimeSpan time, Func<Task<T>> load)
+    {
+        var kept = memoryCache.GetOrCreate(key, entry =>
+        {
+            entry.AbsoluteExpirationRelativeToNow = time;
+            return new Lazy<Task<T>>(load);
+        })!;
+        try
+        {
+            return await kept.Value;
+        }
+        catch
+        {
+            //a failed answer is not kept
+            memoryCache.Remove(key);
+            throw;
+        }
+    }
+
     //GetPvPRewards with each reward's rank on its ladder and its cutoff's change over the past day. Kept until the next sync, which deletes it.
     public static string RewardRanksKey(string region, GameFlavor flavor)
         => VersionedKey(flavor.KeyPrefix() + "RewardRanksWithChange-" + region.ToLowerInvariant());

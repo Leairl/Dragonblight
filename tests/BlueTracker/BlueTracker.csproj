@@ -4,5 +4,6 @@
     <Compile Include="../../Dragonblight_Website.Server/Controllers/BlueTrackerController.cs" Link="BlueTrackerController.cs" />
     <Compile Include="../../Dragonblight_Website.Server/services/GameFlavor.cs" Link="GameFlavor.cs" />
     <Compile Include="../../Dragonblight_Website.Server/services/GameFlavorRequest.cs" Link="GameFlavorRequest.cs" />
+    <Compile Include="../../Dragonblight_Website.Server/Helpers/GuildSpecs.cs" Link="GuildSpecs.cs" />
   </ItemGroup>
 </Project>

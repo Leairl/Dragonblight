@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Threading.Channels;
 using ArgentPonyWarcraftClient;
+using Dragonblight_Website.Server.Helpers;
 
 //Builds the WoW: Forever stats page's sample. Blizzard publishes no population figures, so the
 //sample is the guilds of characters someone searched on Dragonblight, and everyone in them:
@@ -10,13 +11,17 @@ using ArgentPonyWarcraftClient;
 //Characters not seen for 30 days are dropped, then the rest are counted into the summary the
 //page reads. The whole sample is rebuilt hourly; a guild whose member was just looked up is
 //crawled straight away through ForeverStatsQueue.
-public class ForeverStatsService(IWarcraftRedisProxy warcraftCachedData, ILogger<ForeverStatsService> logger)
+public class ForeverStatsService(IWarcraftRedisProxy warcraftCachedData, ForeverStatsBudget budget, ILogger<ForeverStatsService> logger)
 {
     //talents start at level 10, and below it the sample would be mostly brand-new characters
     private const int MinimumLevel = 10;
     private static readonly TimeSpan KeepFor = TimeSpan.FromDays(30);
     //a few calls at a time keeps a run well inside Blizzard's limit of 100 a second
     private const int ParallelCalls = 4;
+    //as long as GetForeverSpecName keeps an answer, so asking sooner would learn nothing
+    private static readonly TimeSpan SpecFreshFor = TimeSpan.FromDays(3);
+    //the most searched characters a run looks at in each region, the latest first in line
+    private const int MaxSearched = 5000;
 
     public async Task Run(CancellationToken cancellationToken)
     {
@@ -28,6 +33,7 @@ public class ForeverStatsService(IWarcraftRedisProxy warcraftCachedData, ILogger
                 .Select(entry => entry.Split(','))
                 .Where(parts => parts.Length == 2 && parts[1] == region)
                 .Select(parts => parts[0])
+                .TakeLast(MaxSearched)
                 .ToList();
             await CrawlRegion(region, regionSearched, seen, cancellationToken);
         }
@@ -43,7 +49,7 @@ public class ForeverStatsService(IWarcraftRedisProxy warcraftCachedData, ILogger
             return;
         }
         var seen = DateTimeOffset.UtcNow;
-        await CrawlGuild(region, guildSlug, names, seen, cancellationToken);
+        await CrawlGuild(region, guildSlug, names, seen, budget.Visitors, cancellationToken);
         await Summarize(seen);
         logger.LogInformation("Forever stats: crawled {Guild} in {Region} after a lookup.", guildSlug, region);
     }
@@ -92,7 +98,7 @@ public class ForeverStatsService(IWarcraftRedisProxy warcraftCachedData, ILogger
 
         foreach (var guildSlug in guildSlugs.Keys)
         {
-            await CrawlGuild(region, guildSlug, names, seen, cancellationToken);
+            await CrawlGuild(region, guildSlug, names, seen, budget.Hourly, cancellationToken);
         }
         logger.LogInformation("Forever stats: crawled {Guilds} guilds in {Region}.", guildSlugs.Count, region);
     }
@@ -102,8 +108,8 @@ public class ForeverStatsService(IWarcraftRedisProxy warcraftCachedData, ILogger
     //     guild's characters show on the page (and in the roster fallback) within seconds
     //  2. each member's spec, one call each, which for a big guild takes minutes
     //A member already in the sample keeps the spec it had until step 2 replaces it, so crawling
-    //a guild again never blanks its specs out.
-    private async Task CrawlGuild(string region, string guildSlug, ForeverNameLists names, DateTimeOffset seen, CancellationToken cancellationToken)
+    //a guild again never blanks its specs out. Members there are no calls left for this hour wait for a later run.
+    private async Task CrawlGuild(string region, string guildSlug, ForeverNameLists names, DateTimeOffset seen, CallPace pace, CancellationToken cancellationToken)
     {
         var guild = await warcraftCachedData.GetForeverGuild(guildSlug, region);
         var roster = await warcraftCachedData.GetForeverGuildRoster(guildSlug, region);
@@ -129,11 +135,13 @@ public class ForeverStatsService(IWarcraftRedisProxy warcraftCachedData, ILogger
             var slug = member.Slug.ToLowerInvariant();
             var specName = "";
             var specChecked = false;
+            DateTimeOffset? specCheckedAt = null;
             //if we've seen this character before, keep its spec until step 2 replaces it
             if (known.TryGetValue(slug, out var previous))
             {
                 specName = previous.SpecName;
                 specChecked = previous.SpecChecked;
+                specCheckedAt = previous.SpecCheckedAt;
             }
             //each roster
             records.Add(new ForeverStatsCharacter
@@ -151,6 +159,7 @@ public class ForeverStatsService(IWarcraftRedisProxy warcraftCachedData, ILogger
                 RaceName = NameOf(names.Races, member.PlayableRace?.Id),
                 SpecName = specName,
                 SpecChecked = specChecked,
+                SpecCheckedAt = specCheckedAt,
                 Level = member.Level,
                 GuildSlug = guildSlug,
                 SeenAt = seen,
@@ -163,18 +172,43 @@ public class ForeverStatsService(IWarcraftRedisProxy warcraftCachedData, ILogger
             await Summarize(seen);
         }
 
-        //step 2: specs. Most come from the three-day cache; a failed call leaves the character
-        //unchecked, to be tried again on the next run
-        await Parallel.ForEachAsync(records, ParallelOptions(cancellationToken), async (record, _) =>
+        //step 2: specs older than three days, characters without one first; a failed call leaves the
+        //character as it was, to be tried again on the next run
+        var due = records
+            .Where(r => r.SpecCheckedAt == null || seen - r.SpecCheckedAt >= SpecFreshFor)
+            .OrderBy(r => r.SpecChecked)
+            .ToList();
+        if (due.Count == 0)
         {
+            return;
+        }
+        var outOfCalls = 0;
+        await Parallel.ForEachAsync(due, ParallelOptions(cancellationToken), async (record, token) =>
+        {
+            if (Volatile.Read(ref outOfCalls) == 1)
+            {
+                return;
+            }
+            var wait = pace.Take(DateTimeOffset.UtcNow);
+            if (wait == null)
+            {
+                Volatile.Write(ref outOfCalls, 1);
+                return;
+            }
+            await Task.Delay(wait.Value, token);
             var specName = await warcraftCachedData.GetForeverSpecName(record.Slug, region);
             if (specName != null)
             {
                 record.SpecName = specName;
                 record.SpecChecked = true;
+                record.SpecCheckedAt = seen;
             }
         });
-        await warcraftCachedData.SaveForeverStatsCharacters(records);
+        await warcraftCachedData.SaveForeverStatsCharacters(due);
+        if (outOfCalls == 1)
+        {
+            logger.LogWarning("Forever stats: this hour's calls are used up, leaving the rest of {Guild} in {Region}.", guildSlug, region);
+        }
     }
 
     //drops characters not seen for 30 days, then counts the rest by every combination the page filters on
@@ -247,12 +281,25 @@ public class ForeverStatsService(IWarcraftRedisProxy warcraftCachedData, ILogger
     }
 }
 
+//How many specs an hour are asked for, out of Blizzard's 36,000 calls. Guilds visitors look up have their own share,
+//so they can't use up the hourly run's
+public class ForeverStatsBudget
+{
+    public CallPace Visitors { get; init; } = new(TimeSpan.FromMilliseconds(50), 5_000);
+    public CallPace Hourly { get; init; } = new(TimeSpan.FromMilliseconds(50), 10_000);
+}
+
 //Guilds waiting to be crawled because one of their members was just looked up. A guild queued
 //in the last hour isn't queued again: it was just crawled, and the hourly run covers it after that.
 public class ForeverStatsQueue
 {
-    private readonly Channel<(string Region, string GuildSlug)> guilds = Channel.CreateUnbounded<(string, string)>();
-    private readonly ConcurrentDictionary<string, DateTimeOffset> queuedAt = new();
+    //guilds past these aren't queued; a later visit queues them
+    private const int MaxWaiting = 100;
+    private const int MaxPerHour = 300;
+    private readonly Channel<(string Region, string GuildSlug)> guilds = Channel.CreateBounded<(string, string)>(MaxWaiting);
+    private readonly CallPace pace = new(TimeSpan.Zero, MaxPerHour);
+    //also the lock for itself
+    private readonly Dictionary<string, DateTimeOffset> queuedAt = [];
 
     public void QueueGuild(string region, string guildSlug)
     {
@@ -262,12 +309,21 @@ public class ForeverStatsQueue
         }
         var key = region + ":" + guildSlug;
         var now = DateTimeOffset.UtcNow;
-        if (queuedAt.TryGetValue(key, out var last) && now - last < TimeSpan.FromHours(1))
+        lock (queuedAt)
         {
-            return;
+            foreach (var old in queuedAt.Where(q => now - q.Value >= TimeSpan.FromHours(1)).Select(q => q.Key).ToList())
+            {
+                queuedAt.Remove(old);
+            }
+            if (queuedAt.ContainsKey(key) || guilds.Reader.Count >= MaxWaiting || pace.Take(now) == null)
+            {
+                return;
+            }
+            if (guilds.Writer.TryWrite((region, guildSlug)))
+            {
+                queuedAt[key] = now;
+            }
         }
-        queuedAt[key] = now;
-        guilds.Writer.TryWrite((region, guildSlug));
     }
 
     public ChannelReader<(string Region, string GuildSlug)> Reader => guilds.Reader;

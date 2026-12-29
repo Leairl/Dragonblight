@@ -188,6 +188,6 @@ public partial class WarcraftClient
     //names can carry accented letters, so the slug is escaped after lowercasing
     private static string ForeverSlug(string characterSlug)
     {
-        return Uri.EscapeDataString(characterSlug.ToLowerInvariant());
+        return PathPart(characterSlug.ToLowerInvariant());
     }
 }

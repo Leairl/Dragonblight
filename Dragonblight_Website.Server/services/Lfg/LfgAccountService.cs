@@ -4,18 +4,19 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Caching.Memory;
 
 //signing in to LFG with Battle.net (OAuth 2, openid and wow.profile scopes): Battle.net says who the player is and
 //their BattleTag, and the token lists the WoW characters on their account (LfgBlizzardService). The token is used
 //during sign-in only and never stored. The site's own Battle.net API client is used, so its redirect URL
 //({PublicUrl}/api/Lfg/BattleNetCallback) has to be registered at https://develop.battle.net/access/clients.
 public class LfgAccountService(LfgDbContext db, LfgBlizzardService blizzard, IConfiguration configuration, IHostEnvironment environment,
-    IHttpClientFactory httpFactory, IMemoryCache cache, ILogger<LfgAccountService> logger)
+    IHttpClientFactory httpFactory, IDataProtectionProvider protection, ILogger<LfgAccountService> logger)
 {
     public const string Scheme = CookieAuthenticationDefaults.AuthenticationScheme;
     public const string StateCookie = "lfg_state";
+    private static readonly TimeSpan SignInTime = TimeSpan.FromMinutes(10);
     private const string OAuth = "https://oauth.battle.net";
 
     //Lfg:ClientId and Lfg:ClientSecret name a Battle.net client of LFG's own, the one whose redirect URLs include
@@ -57,23 +58,28 @@ public class LfgAccountService(LfgDbContext db, LfgBlizzardService blizzard, ICo
         return SiteUrl() + "/api/Lfg/BattleNetCallback";
     }
 
-    //the Battle.net sign-in page; the state comes back with the player and says where to return them to: the flavor,
-    //and the page ("lfg" or "account")
+    private ITimeLimitedDataProtector StateProtector()
+    {
+        return protection.CreateProtector("lfg-sign-in").ToTimeLimitedDataProtector();
+    }
+
+    //the Battle.net sign-in page. The state comes back with the player; the cookie has it too, with where to return
+    //them to: the flavor, and the page ("lfg" or "account"). Nothing is kept here, since anyone can start a sign-in.
     public string StartSignIn(GameFlavor flavor, string page, HttpResponse response)
     {
         if (string.IsNullOrWhiteSpace(ClientId) || string.IsNullOrWhiteSpace(ClientSecret))
         {
-            throw new LfgException("Battle.net sign-in isn't set up on this site yet.");
+            throw new LfgSignInException("sign-in-off");
         }
         var state = Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
-        cache.Set($"lfg-state:{state}", new SignInState(flavor, page), TimeSpan.FromMinutes(10));
+        var started = StateProtector().Protect(JsonSerializer.Serialize(new StartedSignIn(state, flavor, page)), SignInTime);
         //the same browser has to come back with it, so someone else's sign-in link can't sign this browser in
-        response.Cookies.Append(StateCookie, state, new CookieOptions
+        response.Cookies.Append(StateCookie, started, new CookieOptions
         {
             HttpOnly = true,
             Secure = true,
             SameSite = SameSiteMode.Lax,
-            MaxAge = TimeSpan.FromMinutes(10),
+            MaxAge = SignInTime,
             Path = "/api/Lfg",
         });
         return $"{OAuth}/authorize?response_type=code&client_id={Uri.EscapeDataString(ClientId)}"
@@ -81,16 +87,15 @@ public class LfgAccountService(LfgDbContext db, LfgBlizzardService blizzard, ICo
     }
 
     //Battle.net sent the player back: find out who they are, sign them in and bring in their characters. Returns the
-    //flavor they started from, and a message when the characters couldn't be read.
+    //flavor they started from, and a code (see LfgSignInException) when the characters couldn't be read.
     public async Task<(SignInState Return, string? Warning)> CompleteSignIn(HttpContext context, string state, string code)
     {
-        var cookie = context.Request.Cookies[StateCookie];
+        var started = ReadState(context.Request.Cookies[StateCookie]);
         context.Response.Cookies.Delete(StateCookie, new CookieOptions { Path = "/api/Lfg" });
-        if (cookie != state || !cache.TryGetValue<SignInState>($"lfg-state:{state}", out var started) || started == null)
+        if (started == null || started.State != state)
         {
-            throw new LfgException("That Battle.net sign-in expired or wasn't started here. Please try again.");
+            throw new LfgSignInException("sign-in-expired");
         }
-        cache.Remove($"lfg-state:{state}");
 
         var token = await Token(code);
         var http = httpFactory.CreateClient("BattleNetLogin");
@@ -100,13 +105,13 @@ public class LfgAccountService(LfgDbContext db, LfgBlizzardService blizzard, ICo
         if (!response.IsSuccessStatusCode)
         {
             logger.LogWarning("Battle.net userinfo failed: {Status}", (int)response.StatusCode);
-            throw new LfgException("Battle.net didn't say who you are. Please try again.");
+            throw new LfgSignInException("sign-in-unknown");
         }
         using var info = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         var sub = info.RootElement.GetProperty("sub").ToString();
         if (!long.TryParse(sub, out var battleNetId))
         {
-            throw new LfgException("Battle.net didn't say who you are. Please try again.");
+            throw new LfgSignInException("sign-in-unknown");
         }
         var battleTag = "";
         if (info.RootElement.TryGetProperty("battletag", out var tag))
@@ -122,15 +127,32 @@ public class LfgAccountService(LfgDbContext db, LfgBlizzardService blizzard, ICo
         {
             if (!await blizzard.SyncAccount(user.Id, token))
             {
-                warning = "You're signed in, but Battle.net didn't list your characters. Sign in again to retry.";
+                warning = "characters-missing";
             }
         }
         catch (Exception ex)
         {
             logger.LogError(ex, "LFG character import failed for user {UserId}", user.Id);
-            warning = "You're signed in, but your characters couldn't be read from Battle.net. Sign in again to retry.";
+            warning = "characters-failed";
         }
-        return (started, warning);
+        return (new SignInState(started.Flavor, started.Page), warning);
+    }
+
+    //the sign-in this browser started, or null when it didn't or too long ago
+    private StartedSignIn? ReadState(string? cookie)
+    {
+        if (string.IsNullOrEmpty(cookie))
+        {
+            return null;
+        }
+        try
+        {
+            return JsonSerializer.Deserialize<StartedSignIn>(StateProtector().Unprotect(cookie));
+        }
+        catch (Exception ex) when (ex is CryptographicException or JsonException)
+        {
+            return null;
+        }
     }
 
     private async Task<string> Token(string code)
@@ -151,7 +173,7 @@ public class LfgAccountService(LfgDbContext db, LfgBlizzardService blizzard, ICo
         if (!response.IsSuccessStatusCode)
         {
             logger.LogWarning("Battle.net token request failed: {Status}", (int)response.StatusCode);
-            throw new LfgException("Battle.net sign-in didn't go through. Please try again.");
+            throw new LfgSignInException("sign-in-failed");
         }
         using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         return doc.RootElement.GetProperty("access_token").GetString() ?? "";
@@ -178,10 +200,12 @@ public class LfgAccountService(LfgDbContext db, LfgBlizzardService blizzard, ICo
     public static async Task SignIn(HttpContext context, LfgUser user)
     {
         var identity = new ClaimsIdentity(
-            [new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()), new Claim(ClaimTypes.Name, user.BattleTag)],
+            [new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()), new Claim(ClaimTypes.Name, user.BattleTag),
+                new Claim(LfgSession.VersionClaim, user.SessionVersion.ToString())],
             Scheme);
         await context.SignInAsync(Scheme, new ClaimsPrincipal(identity),
             new AuthenticationProperties { IsPersistent = true });
+        LfgSession.DropOldCookie(context);
     }
 
     //the signed-in player's id, or null
@@ -203,3 +227,10 @@ public class LfgAccountService(LfgDbContext db, LfgBlizzardService blizzard, ICo
 
 //where a sign-in started: the game and the page ("lfg" or "account") to come back to
 public record SignInState(GameFlavor Flavor, string Page);
+
+//the same as the browser keeps it, with the state Battle.net has to send back
+public record StartedSignIn(string State, GameFlavor Flavor, string Page);
+
+//a sign-in that didn't work out. The code goes back to the page in ?error=, and the page has the text for it
+//(linkProblem in lfg-helpers.ts), so a link can't put words of its own on the site.
+public class LfgSignInException(string code) : LfgException(code);

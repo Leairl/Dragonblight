@@ -33,6 +33,7 @@ public class LfgPostingService(LfgDbContext db, LfgCharacterService characterSto
             throw new LfgException(problem ?? "Those compositions can't be used.");
         }
 
+        using var held = await LfgLock.Enter();
         var active = await db.Postings.CountAsync(p => p.UserId == userId && p.Status == LfgPostingStatus.Active);
         if (active >= MaxActivePerUser)
         {
@@ -91,6 +92,7 @@ public class LfgPostingService(LfgDbContext db, LfgCharacterService characterSto
 
     public async Task Close(long userId, long postingId)
     {
+        using var held = await LfgLock.Enter();
         var posting = await db.Postings.FirstOrDefaultAsync(p => p.Id == postingId && p.UserId == userId);
         if (posting == null)
         {
@@ -264,7 +266,17 @@ public class LfgPostingService(LfgDbContext db, LfgCharacterService characterSto
         }
         var dto = ToDto(p, c, xp, tag, viewerId);
         dto.LastActiveAt = user?.LastActiveAt;
+        if (viewerId == null && user != null)
+        {
+            dto.LastActiveAt = Hour(user.LastActiveAt);
+        }
         return dto;
+    }
+
+    //the exact time is the same on all of a player's postings, which would tell signed-out visitors whose they are
+    private static DateTimeOffset Hour(DateTimeOffset time)
+    {
+        return new DateTimeOffset(time.UtcTicks - time.UtcTicks % TimeSpan.TicksPerHour, TimeSpan.Zero);
     }
 
     private static bool Matches(string term, LfgCharacter c, LfgUser? user, bool signedIn)

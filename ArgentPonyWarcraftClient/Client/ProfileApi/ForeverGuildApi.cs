@@ -13,7 +13,7 @@ public partial class WarcraftClient
     public async Task<RequestResult<ForeverGuild>> GetForeverGuildAsync(string guildSlug, string @namespace, Region region, Locale locale)
     {
         string host = GetHost(region);
-        return await GetAsync<ForeverGuild>($"{host}/data/wow/guild/{Uri.EscapeDataString(guildSlug)}?namespace={@namespace}&locale={locale}");
+        return await GetAsync<ForeverGuild>($"{host}/data/wow/guild/{PathPart(guildSlug)}?namespace={@namespace}&locale={locale}");
     }
 
     /// <summary>
@@ -22,6 +22,6 @@ public partial class WarcraftClient
     public async Task<RequestResult<ForeverGuildRoster>> GetForeverGuildRosterAsync(string guildSlug, string @namespace, Region region, Locale locale)
     {
         string host = GetHost(region);
-        return await GetAsync<ForeverGuildRoster>($"{host}/data/wow/guild/{Uri.EscapeDataString(guildSlug)}/roster?namespace={@namespace}&locale={locale}");
+        return await GetAsync<ForeverGuildRoster>($"{host}/data/wow/guild/{PathPart(guildSlug)}/roster?namespace={@namespace}&locale={locale}");
     }
 }

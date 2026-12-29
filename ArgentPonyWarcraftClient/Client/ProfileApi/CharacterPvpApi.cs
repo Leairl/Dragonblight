@@ -12,7 +12,7 @@ public partial class WarcraftClient
     public async Task<RequestResult<CharacterPvpBracketStatistics>> GetCharacterPvpBracketStatisticsAsync(string realmSlug, string characterName, string pvpBracket, string @namespace, Region region, Locale locale)
     {
         string host = GetHost(region);
-        return await GetAsync<CharacterPvpBracketStatistics>($"{host}/profile/wow/character/{realmSlug}/{characterName?.ToLowerInvariant()}/pvp-bracket/{pvpBracket}?namespace={@namespace}&locale={locale}");
+        return await GetAsync<CharacterPvpBracketStatistics>($"{host}/profile/wow/character/{PathPart(realmSlug)}/{PathPart(characterName?.ToLowerInvariant())}/pvp-bracket/{PathPart(pvpBracket)}?namespace={@namespace}&locale={locale}");
     }
 
     /// <inheritdoc />
@@ -25,6 +25,6 @@ public partial class WarcraftClient
     public async Task<RequestResult<CharacterPvpSummary>> GetCharacterPvpSummaryAsync(string realmSlug, string characterName, string @namespace, Region region, Locale locale)
     {
         string host = GetHost(region);
-        return await GetAsync<CharacterPvpSummary>($"{host}/profile/wow/character/{realmSlug}/{characterName?.ToLowerInvariant()}/pvp-summary?namespace={@namespace}&locale={locale}");
+        return await GetAsync<CharacterPvpSummary>($"{host}/profile/wow/character/{PathPart(realmSlug)}/{PathPart(characterName?.ToLowerInvariant())}/pvp-summary?namespace={@namespace}&locale={locale}");
     }
 }

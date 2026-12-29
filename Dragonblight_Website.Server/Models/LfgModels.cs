@@ -311,6 +311,12 @@ public class LfgEmailRequest
     public string Email { get; set; } = "";
 }
 
+public class LfgConfirmEmailRequest
+{
+    [Required, StringLength(100)]
+    public string Token { get; set; } = "";
+}
+
 public class LfgGearDto
 {
     public int ItemLevel { get; set; }

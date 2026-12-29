@@ -79,6 +79,8 @@ public class GuildSpecService(IConnectionMultiplexer redis, IServiceScopeFactory
         }
         _ = Task.Run(async () =>
         {
+            //nobody waits for this, so visitors go first
+            RateLimitedHttpClient.ForVisitor = false;
             try
             {
                 await LookUp(guild, due, region, flavor);

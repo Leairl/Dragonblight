@@ -16,9 +16,11 @@ namespace Dragonblight_Website.Server.Controllers
         private readonly ILogger<ProfileController> _logger;
         private readonly IWarcraftRedisProxy _warcraftCachedData; //underscore is syntax to global variable
         private readonly HiddenProfileService _hiddenProfiles;
+        private readonly LadderRefreshQueue _ladderRefreshes;
 
-        public ProfileController(ILogger<ProfileController> logger, IWarcraftRedisProxy warcraftCachedData, HiddenProfileService hiddenProfiles)
+        public ProfileController(ILogger<ProfileController> logger, IWarcraftRedisProxy warcraftCachedData, HiddenProfileService hiddenProfiles, LadderRefreshQueue ladderRefreshes)
         {
+            _ladderRefreshes = ladderRefreshes;
             _hiddenProfiles = hiddenProfiles;
             _logger = logger;
             _warcraftCachedData = warcraftCachedData; //dependency injection to IWarcraftRedisProxy cs file
@@ -33,7 +35,11 @@ namespace Dragonblight_Website.Server.Controllers
             try
             {
                 var (result, notFound) = await _warcraftCachedData.FindCharSummary(server.ToLower(), characterName.ToLower(), region, HttpContext.GetGameFlavor());
-                var specName = await _warcraftCachedData.GetCharacterSpecName(server.ToLower(), characterName.ToLower(), region, HttpContext.GetGameFlavor());
+                var specName = "";
+                if (!notFound)
+                {
+                    specName = await _warcraftCachedData.GetCharacterSpecName(server.ToLower(), characterName.ToLower(), region, HttpContext.GetGameFlavor());
+                }
                 List<PreviousCharacterName> previousNames = [];
                 var flavor = HttpContext.GetGameFlavor();
                 if (result != null)
@@ -118,18 +124,8 @@ namespace Dragonblight_Website.Server.Controllers
                 }
                 //The rankings show what the last sync stored, so the character's rows there (profile, rating, wins,
                 //losses and rank) are brought up to date too. This reads whole ladders, so it only runs on a
-                //refresh, which is limited to once every few minutes, and after the response has been sent.
-                _ = Task.Run(async () =>
-                {
-                    try
-                    {
-                        await _warcraftCachedData.UpdateCharacterOnLadders(server, characterName, region, flavor);
-                    }
-                    catch (Exception ex)
-                    {
-                        _logger.LogError(ex, "Error updating ladder entries after refreshing " + characterName);
-                    }
-                });
+                //refresh, which is limited to once every few minutes, and in a queue after the response has been sent.
+                _ladderRefreshes.Add(server, characterName, region, flavor);
                 return NoContent();
             }
             catch (Exception ex)

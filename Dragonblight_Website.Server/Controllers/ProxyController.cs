@@ -1,6 +1,7 @@
 using System.Threading.Tasks;
 using AspNetCore.Proxy;
 using AspNetCore.Proxy.Options;
+using Dragonblight_Website.Server.Helpers;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Configuration;
 
@@ -20,8 +21,8 @@ namespace CORSProxy
             _logger = logger;
         }
 
-        [Route("data/modelviewer/mists/background-classic-181818.png")]
-        [Route("data/modelviewer/live/background-classic-181818.png")]
+        [AcceptVerbs("GET", "HEAD", Route = "data/modelviewer/mists/background-classic-181818.png")]
+        [AcceptVerbs("GET", "HEAD", Route = "data/modelviewer/live/background-classic-181818.png")]
         public FileContentResult image()
         {
             try
@@ -35,13 +36,19 @@ namespace CORSProxy
             }
         }
 
-        //data forwarding to wowhead
-        [Route("data/{*args}")]
-        public Task Index()
+        //data forwarding to wowhead. ModelViewerProxy decides which files and headers
+        [AcceptVerbs("GET", "HEAD", Route = "data/{*args}")]
+        public Task Index(string? args)
         {
             try
             {
-                return this.ProxyAsync("https://wow.zamimg.com/" + Request.Path.Value?.Replace("/data", "", StringComparison.InvariantCultureIgnoreCase) + Request.QueryString, null, httpProxyOptions: proxyOptions);
+                var address = ModelViewerProxy.Address(args);
+                if (address == null)
+                {
+                    Response.StatusCode = StatusCodes.Status404NotFound;
+                    return Task.CompletedTask;
+                }
+                return this.ProxyAsync(address, null, httpProxyOptions: proxyOptions);
             }
             catch (Exception ex)
             {

@@ -21,6 +21,8 @@ namespace Dragonblight_Website.Server.Controllers
 
         private static string PatreonFailed(string? flavor) => AccountPage(flavor) + "?error=patreon";
 
+        private static string TwitchFailed(string? flavor) => AccountPage(flavor) + "?error=twitch";
+
         //signed out is not an error
         [HttpGet("Me")]
         public async Task<ActionResult<SupporterStatus>> Me()
@@ -53,7 +55,7 @@ namespace Dragonblight_Website.Server.Controllers
         [HttpGet("PatreonCallback")]
         public async Task<IActionResult> PatreonCallback(string? code, string? state)
         {
-            //the state starts with the version, see StartPatreon
+            //the state starts with the version, see StartState
             var flavor = state?.Split('-')[0];
             var userId = LfgAccountService.UserId(User);
             if (userId == null)
@@ -84,12 +86,61 @@ namespace Dragonblight_Website.Server.Controllers
             return Run(userId => supporters.DisconnectPatreon(userId));
         }
 
-        //supporters only: the Twitch channel to show on the home page while it is live
-        [Authorize]
-        [HttpPost("SetTwitch")]
-        public Task<ActionResult<SupporterStatus>> SetTwitch(SetTwitchRequest request)
+        //supporters only: the browser goes here to say which Twitch channel is theirs, which the home page shows while
+        //it is live. It is sent on to Twitch
+        [ApiExplorerSettings(IgnoreApi = true)]
+        [HttpGet("ConnectTwitch")]
+        public async Task<IActionResult> ConnectTwitch(string? flavor)
         {
-            return Run(userId => supporters.SetTwitch(userId, request.Login));
+            var userId = LfgAccountService.UserId(User);
+            if (userId == null)
+            {
+                return Redirect(TwitchFailed(flavor));
+            }
+            try
+            {
+                return Redirect(await supporters.StartTwitch(userId.Value, flavor, Response));
+            }
+            catch (SupporterException)
+            {
+                return Redirect(TwitchFailed(flavor));
+            }
+        }
+
+        //Twitch sends the player back here
+        [ApiExplorerSettings(IgnoreApi = true)]
+        [HttpGet("TwitchCallback")]
+        public async Task<IActionResult> TwitchCallback(string? code, string? state)
+        {
+            //the state starts with the version, see StartState
+            var flavor = state?.Split('-')[0];
+            var userId = LfgAccountService.UserId(User);
+            if (userId == null)
+            {
+                return Redirect(TwitchFailed(flavor));
+            }
+            try
+            {
+                await supporters.CompleteTwitch(userId.Value, HttpContext, state, code);
+                return Redirect(AccountPage(flavor));
+            }
+            catch (SupporterException ex)
+            {
+                logger.LogInformation("Twitch wasn't connected for user {UserId}: {Reason}", userId, ex.Message);
+                return Redirect(TwitchFailed(flavor));
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "Connecting Twitch failed for user {UserId}", userId);
+                return Redirect(TwitchFailed(flavor));
+            }
+        }
+
+        [Authorize]
+        [HttpPost("RemoveTwitch")]
+        public Task<ActionResult<SupporterStatus>> RemoveTwitch()
+        {
+            return Run(userId => supporters.RemoveTwitch(userId));
         }
 
         //Patreon calls this when someone starts, changes or stops their membership. It is signed with the webhook's

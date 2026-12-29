@@ -9,10 +9,10 @@ EXPOSE 7054
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS with-node
 RUN apt-get update
 RUN apt-get install -y curl
-RUN curl -sL https://deb.nodesource.com/setup_22.x | bash
+RUN curl -fsSL https://deb.nodesource.com/setup_22.x | bash
 RUN apt-get -y install nodejs
 # lets you debug vs code in vs
-RUN curl -sL https://aka.ms/getvsdbgsh | bash /dev/stdin -v latest -l /vsdbg
+RUN curl -fsSL https://aka.ms/getvsdbgsh | bash /dev/stdin -v latest -l /vsdbg
 
 FROM with-node AS publish
 

@@ -12,6 +12,6 @@ public partial class WarcraftClient
     public async Task<RequestResult<CharacterStatisticsSummary>> GetCharacterStatisticsSummaryAsync(string realmSlug, string characterName, string @namespace, Region region, Locale locale)
     {
         string host = GetHost(region);
-        return await GetAsync<CharacterStatisticsSummary>($"{host}/profile/wow/character/{realmSlug}/{characterName?.ToLowerInvariant()}/statistics?namespace={@namespace}&locale={locale}");
+        return await GetAsync<CharacterStatisticsSummary>($"{host}/profile/wow/character/{PathPart(realmSlug)}/{PathPart(characterName?.ToLowerInvariant())}/statistics?namespace={@namespace}&locale={locale}");
     }
 }

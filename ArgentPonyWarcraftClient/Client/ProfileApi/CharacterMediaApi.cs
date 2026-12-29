@@ -12,6 +12,6 @@ public partial class WarcraftClient
     public async Task<RequestResult<CharacterMediaSummary>> GetCharacterMediaSummaryAsync(string realmSlug, string characterName, string @namespace, Region region, Locale locale)
     {
         string host = GetHost(region);
-        return await GetAsync<CharacterMediaSummary>($"{host}/profile/wow/character/{realmSlug}/{characterName?.ToLowerInvariant()}/character-media?namespace={@namespace}&locale={locale}");
+        return await GetAsync<CharacterMediaSummary>($"{host}/profile/wow/character/{PathPart(realmSlug)}/{PathPart(characterName?.ToLowerInvariant())}/character-media?namespace={@namespace}&locale={locale}");
     }
 }
