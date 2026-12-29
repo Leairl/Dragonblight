@@ -149,10 +149,10 @@ function GuildRankings() {
       {isPhone && (
         <>
           <div className="guild-rankings-heads">
+            <SortHead label="Score" name="score" sort={sort} onSort={changeSort} />
             {shownBrackets.map((bracket) => (
               <SortHead key={bracket} label={bracketLabels[bracket]} name={bracket} sort={sort} onSort={changeSort} />
             ))}
-            <SortHead label="Score" name="score" sort={sort} onSort={changeSort} />
           </div>
           {loading && skeletonRows.map((row) => <Skeleton key={row} height="64px" my="3"></Skeleton>)}
           <ol className="guild-rankings-list">

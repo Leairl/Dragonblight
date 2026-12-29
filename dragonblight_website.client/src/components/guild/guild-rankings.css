@@ -73,21 +73,20 @@
   .guild-rankings-top { padding: 8px 0 14px; }
   .guild-rankings h1 { font-size: clamp(30px, 9.2vw, 36px); }
   .guild-rankings-heads,
-  .guild-rankings-list li { display: grid; grid-template-columns: repeat(var(--guild-brackets), minmax(0, 1fr)) 88px; text-align: right; }
+  .guild-rankings-list li { display: grid; grid-template-columns: repeat(calc(var(--guild-brackets) + 1), minmax(0, 1fr)); text-align: left; }
   .guild-rankings-heads { border-bottom: 1px solid rgba(255, 255, 255, 0.15); }
-  .guild-rankings-heads button { justify-self: end; }
+  .guild-rankings-heads button { justify-self: start; min-width: 0; text-align: left; }
   .guild-rankings-list li { padding: 8px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.063); }
-  .guild-row-top { display: flex; grid-column: 1 / -2; align-items: center; gap: 7px; min-width: 0; text-align: left; }
+  .guild-row-top { display: flex; grid-column: 1 / -1; align-items: center; gap: 7px; min-width: 0; text-align: left; }
   .guild-row-top .guild-position { flex: none; min-width: 22px; }
   .guild-row-link { min-width: 0; padding: 2px 8px 2px 0; }
-  .guild-rankings-list .guild-row-score { align-self: center; }
   .guild-rankings .guild-position,
   .guild-rankings .guild-average,
   .guild-rankings .guild-row-score { font-size: 16px; line-height: 24px; }
 }
 /* keeps a space between 3v3 and Shuffle */
 @media (max-width: 480px) {
-  .guild-rankings-heads .guild-rankings-sort { min-width: 0; font-size: 12px; }
+  .guild-rankings-heads .guild-rankings-sort { font-size: 12.5px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .guild-rankings-sort,

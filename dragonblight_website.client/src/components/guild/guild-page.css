@@ -245,6 +245,11 @@
   .guild-specs .guild-spec-name { grid-row: 2; grid-column: 1 / -1; justify-self: center; line-height: 18px; text-align: center; white-space: normal; }
   .guild-list-sort > div { display: flex; flex-wrap: wrap; gap: 0 24px; }
   .guild-list-sort .guild-sort { height: 38px; }
+  /* the ratings, laid out like the guild rankings' row */
+  .guild-list-sort .guild-list-ratings { justify-content: space-between; gap: 0; padding-right: 14px; border-bottom: 1px solid rgba(255, 255, 255, 0.15); }
+  .guild-list-ratings .guild-sort { height: 44px; margin-bottom: -1px; border-bottom: 2px solid transparent; }
+  .guild-list-ratings .guild-sort[aria-pressed="true"] { border-color: var(--db-aurora); }
+  .guild-list-ratings .guild-sort-arrow { position: absolute; left: 100%; }
   .guild-list li { padding: 10px 0; border-top: 1px solid rgba(255, 255, 255, 0.07); }
   .guild-list small { font-size: 12.5px; line-height: 18px; color: var(--db-text-secondary); }
   .guild-list .guild-member-name { display: block; }
