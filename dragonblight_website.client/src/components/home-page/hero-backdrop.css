@@ -48,8 +48,11 @@
   );
 }
 
-/* the whole picture, on character pages, tall enough for its snowfield to lie under the class platform */
+/* the whole picture, on character pages, tall enough for its snowfield to lie under the class platform.
+   Its top 268px are cut off, which puts the character on its spot in the artwork */
 .hero-backdrop-full {
+  top: calc(var(--db-hero-drop) - 268px);
+  clip-path: inset(268px 0 0);
   height: max(56.25vw, 1400px);
 }
 .hero-backdrop-full .hero-backdrop-img {
