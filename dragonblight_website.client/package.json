@@ -28,7 +28,7 @@
     "react-dom": "^19.3.0",
     "react-headless-pagination": "^1.1.6",
     "react-router": "^7.18.5",
-    "recharts": "^2.12.7"
+    "recharts": "^3.11.3"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
