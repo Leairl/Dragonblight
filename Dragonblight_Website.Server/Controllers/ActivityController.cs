@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using ArgentPonyWarcraftClient;
+using Dragonblight_Website.Server.Helpers;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Dragonblight_Website.Server.Controllers
@@ -10,92 +11,104 @@ namespace Dragonblight_Website.Server.Controllers
     {
         private readonly ILogger<ActivityController> _logger;
         private readonly IWarcraftRedisProxy _warcraftCachedData; //underscore is syntax to global variable
-        private static string SyncedSpec(PlayerActivity activity, string currentSpec)
-        {
-            if (string.IsNullOrEmpty(activity.Spec))
-            {
-                return currentSpec;
-            }
-            return activity.Spec;
-        }
-
         public ActivityController(ILogger<ActivityController> logger, IWarcraftRedisProxy warcraftCachedData)
         {
             _logger = logger;
             _warcraftCachedData = warcraftCachedData; //dependency injection to IWarcraftRedisProxy cs file
         }
-        /* 
-        "dynamic-classic-us" is static name for region in us, need to find other static region names in developer.battle.net
-        */
+        //view "day" (the default) adds up each player's last 24 hours, highest rating first; "recent" lists every
+        //change on its own, latest first
         [HttpGet("LadderHistory")]
-        public async Task<ActionResult<List<ActivityCharacterSummary>>> GetLadderHistory(string bracket, string region, int skip, int take)
+        public async Task<ActionResult<List<ActivityCharacterSummary>>> GetLadderHistory(string bracket, string region, int skip, int take, string view = "day")
         {
             try
             {
-                var fullLeaderboard = await _warcraftCachedData.GetBracketActivityPage(bracket, region, HttpContext.GetGameFlavor());
-                var firstHundredPlayers = fullLeaderboard.Where(l => l != null).Select(l => l!).OrderBy(d => DateTime.Now.Subtract(d.NewPlayer.Time).Hours).ThenBy(r => r.NewPlayer.Rank).Skip(skip).Take(take);
-                var LeaderboardEntry = firstHundredPlayers.Select(async p =>
-                {
-                    var ProfileSummaryEntry = await _warcraftCachedData.GetCharSummary(p.NewPlayer.Character.Realm.Slug, p.NewPlayer.Character.Name, region, HttpContext.GetGameFlavor());
-                    var specName = await _warcraftCachedData.GetCharacterSpecName(p.NewPlayer.Character.Realm.Slug, p.NewPlayer.Character.Name, region, HttpContext.GetGameFlavor());
-                    return new ActivityCharacterSummary
-                    {
-                        PrevPvpEntry = p.OldPlayer,
-                        CurrPvpEntry = p.NewPlayer,
-                        TimeDifference = p.NewPlayer.Time.TimeAgo(),
-                        CharSummary = ProfileSummaryEntry,
-                        spec = SyncedSpec(p, specName)
-                    };
-                });
-                var result = await Task.WhenAll(LeaderboardEntry);
-                return Ok(result);
+                var flavor = HttpContext.GetGameFlavor();
+                var changes = await _warcraftCachedData.GetBracketActivityPage(bracket, region, flavor);
+                var rows = await Rows(changes, bracket, region, view, flavor);
+                return Ok(await Summaries(rows.Skip(skip).Take(take), region, flavor));
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "An error occurred while fetching ladder history.");
                 return StatusCode(500, "An error occurred while processing your request.");
             }
-
         }
+
         [HttpPost("LadderHistoryFiltered")]
-        public async Task<ActionResult<List<ActivityCharacterSummary>>> GetLadderHistoryFiltered(string bracket, string region, List<string> classes, int skip, int take)
+        public async Task<ActionResult<List<ActivityCharacterSummary>>> GetLadderHistoryFiltered(string bracket, string region, List<string> classes, int skip, int take, string view = "day")
         {
             try
             {
-                List<ActivityCharacterSummary> result = [];
-                List<PlayerActivity?> filteredLadder = [];
-                foreach (var charClass in classes)
+                var flavor = HttpContext.GetGameFlavor();
+                var changes = new List<PlayerActivity?>();
+                foreach (var className in classes.Select(c => c.Split(':')[0]).Distinct())
                 {
-                    var fullLeaderboard = await _warcraftCachedData.GetBracketClassFilteredActivityPage(bracket, region, charClass, HttpContext.GetGameFlavor());
-                    filteredLadder.AddRange(fullLeaderboard);
-                }
-                filteredLadder = filteredLadder.Where(p => p?.NewPlayer != null).OrderBy(r => r?.NewPlayer?.Rank).Skip(skip).Take(take).ToList();
-                //going through the list of all selected filters, connects our leaderboardentries to our profilesummary, and combines the players
-                var LadderLeaderboardEntries = filteredLadder.Where(l => l != null).Select(l => l!).Select(async ladderEntry =>
-                {
-                    var ProfileSummaryEntry = await _warcraftCachedData.GetCharSummary(ladderEntry.NewPlayer.Character.Realm.Slug, ladderEntry.NewPlayer.Character.Name, region, HttpContext.GetGameFlavor());
-                    var specName = await _warcraftCachedData.GetCharacterSpecName(ladderEntry.NewPlayer.Character.Realm.Slug, ladderEntry.NewPlayer.Character.Name, region, HttpContext.GetGameFlavor());
-                    return new ActivityCharacterSummary
+                    //the whole class, and the specs are picked out below: a player's day adds up every spec they played
+                    var classChanges = await _warcraftCachedData.GetBracketClassFilteredActivityPage(bracket, region, className, flavor);
+                    var specs = classes.Where(c => c.StartsWith(className + ":")).Select(c => c.Split(':')[1]).ToList();
+                    if (specs.Count > 0 && !classes.Contains(className))
                     {
-                        // 2 properties pulled from class below (rbgEntry is pulling all leaderboad data & ProfileSummaryEntry is pulling CharacterSummary data)
-                        PrevPvpEntry = ladderEntry.OldPlayer,
-                        CurrPvpEntry = ladderEntry.NewPlayer,
-                        TimeDifference = ladderEntry.NewPlayer.Time.TimeAgo(),
-                        CharSummary = ProfileSummaryEntry,
-                        spec = SyncedSpec(ladderEntry, specName)
-                    };
-                });
-                result = result.Concat(await Task.WhenAll(LadderLeaderboardEntries)).ToList();
-                //displays correct ranking and returns all selected classes we want to filter
-                return Ok(result);
+                        classChanges = OfSpecs(classChanges, specs, bracket, view);
+                    }
+                    changes.AddRange(classChanges);
+                }
+                var rows = await Rows(changes, bracket, region, view, flavor);
+                return Ok(await Summaries(rows.Skip(skip).Take(take), region, flavor));
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "An error occurred while fetching filtered ladder history.");
                 return StatusCode(500, "An error occurred while processing your request.");
             }
-
         }
+
+        //In the day view a player counts as the spec they played last, and all of their changes are kept with it
+        private static IEnumerable<PlayerActivity?> OfSpecs(IEnumerable<PlayerActivity?> changes, List<string> specs, string bracket, string view)
+        {
+            if (view == "recent" || ActivityWindow.IsPerSpec(bracket))
+            {
+                return changes.Where(c => specs.Contains(c!.Spec));
+            }
+            return changes.GroupBy(c => c!.NewPlayer.Character.Id)
+                .Where(player => specs.Contains(player.MaxBy(c => c!.NewPlayer.Time)!.Spec))
+                .SelectMany(player => player);
+        }
+
+        private async Task<List<ActivityRow>> Rows(IEnumerable<PlayerActivity?> changes, string bracket, string region, string view, GameFlavor flavor)
+        {
+            var since = DateTime.Now - ActivityWindow.Length;
+            var known = changes.Where(c => c != null).Select(c => c!);
+            if (view == "recent")
+            {
+                return ActivityWindow.Recent(known, since);
+            }
+            var standings = await _warcraftCachedData.GetCurrentStandings(bracket, region, flavor);
+            return ActivityWindow.Day(known, standings, ActivityWindow.IsPerSpec(bracket), since);
+        }
+
+        private async Task<ActivityCharacterSummary[]> Summaries(IEnumerable<ActivityRow> rows, string region, GameFlavor flavor)
+        {
+            return await Task.WhenAll(rows.Select(async row =>
+            {
+                var character = row.Now.Character;
+                var profile = await _warcraftCachedData.GetCharSummary(character.Realm.Slug, character.Name, region, flavor);
+                var spec = row.Spec;
+                if (string.IsNullOrEmpty(spec))
+                {
+                    spec = await _warcraftCachedData.GetCharacterSpecName(character.Realm.Slug, character.Name, region, flavor);
+                }
+                return new ActivityCharacterSummary
+                {
+                    PrevPvpEntry = row.Before,
+                    CurrPvpEntry = row.Now,
+                    TimeDifference = row.Now.Time.TimeAgo(),
+                    CharSummary = profile,
+                    spec = spec
+                };
+            }));
+        }
+
         public class ActivityCharacterSummary
         {
             [JsonPropertyName("time")]

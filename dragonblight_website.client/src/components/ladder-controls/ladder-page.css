@@ -1,0 +1,286 @@
+.toolbar-right {
+  justify-self: end;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.toolbar {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 8px;
+}
+
+@media only screen and (max-width: 950px) {
+  .toolbar {
+    grid-template-columns: 1fr;
+    justify-items: center;
+  }
+
+  .toolbar-right {
+    justify-self: center;
+  }
+}
+
+/* the rankings, activity and cutoffs pages: one column, as wide as the home page's */
+.ladder-page {
+  width: 100%;
+  min-width: 0;
+}
+.ladder-page .desktopWidth {
+  width: 100%;
+  max-width: none;
+}
+
+/* the class filter as one frosted glass bar across the page */
+.ladder-page .class-filter,
+.ladder-page .ClassFilter {
+  width: 100%;
+  max-width: none;
+  gap: 14px;
+  padding: 4px 0 20px;
+}
+.ladder-page .class-filter-row,
+.ladder-page .ClassRow {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 0;
+  height: 76px;
+  padding: 0 10px;
+  background: color-mix(in srgb, var(--db-surface) 72%, transparent);
+  border: 1px solid var(--db-border-strong);
+  border-radius: var(--db-radius);
+  backdrop-filter: blur(14px);
+}
+.ladder-page .class-filter-row > *,
+.ladder-page .ClassSlot {
+  display: flex;
+  justify-content: center;
+  min-width: 0;
+}
+.ladder-page .class-filter-class,
+.ladder-page .ClassButton {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+  width: 78px;
+  max-width: 100%;
+  min-height: 74px;
+  padding: 11px 4px 9px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--db-radius);
+  opacity: 1;
+}
+.ladder-page .ClassButton {
+  border-color: transparent !important; /* its own border color is set inline */
+}
+.ladder-page .class-filter-class img,
+.ladder-page .ClassButton img {
+  width: 38px;
+  height: 38px;
+  border: 2px solid var(--class-color);
+  border-radius: var(--db-radius-sm);
+  box-sizing: content-box;
+  box-shadow: 0 0 9px color-mix(in srgb, var(--class-color) 60%, transparent);
+  transition: opacity 0.18s ease, box-shadow 0.18s ease;
+}
+.ladder-page .class-filter-dots {
+  gap: 4px;
+  height: 6px;
+  margin-top: 7px;
+}
+.ladder-page .class-filter-dot {
+  width: 6px;
+  height: 6px;
+  background: transparent;
+  border: 1px solid var(--class-color);
+  opacity: 0.75;
+}
+.ladder-page .class-filter-dot.on {
+  background: var(--class-color);
+  box-shadow: 0 0 5px var(--class-color);
+  opacity: 1;
+}
+
+/* classes left out by the filter */
+.ladder-page .class-filter-class.dimmed img,
+.ladder-page .ClassButton:not(.selected) img {
+  opacity: 0.4;
+  box-shadow: none;
+}
+.ladder-page .class-filter-class.dimmed .class-filter-dots,
+.ladder-page .ClassButton:not(.selected) .class-filter-dots {
+  opacity: 0.45;
+}
+.ladder-page .class-filter-class.on img {
+  box-shadow: 0 0 16px var(--class-color);
+}
+
+/* hovering only brightens the glow; a touch screen would keep it after a tap */
+.ladder-page .class-filter-class.open img {
+  opacity: 1;
+  box-shadow: 0 0 16px var(--class-color);
+}
+@media (hover: hover) {
+  .ladder-page .ClassButton:hover {
+    opacity: 1;
+  }
+  .ladder-page .class-filter-class:hover img,
+  .ladder-page .ClassButton:hover img {
+    opacity: 1;
+    box-shadow: 0 0 15px color-mix(in srgb, var(--class-color) 85%, transparent);
+  }
+}
+.ladder-page .class-filter-class:focus-visible,
+.ladder-page .ClassButton:focus-visible,
+.ladder-page .SpecRowButton:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: -2px;
+}
+.ladder-page .class-filter-tags {
+  justify-content: flex-start;
+  padding-top: 0;
+  border-top: 0;
+}
+
+/* a picked class's specs get a bar of their own under the classes, at every width */
+.ladder-page .SpecPopout {
+  display: none;
+}
+.ladder-page .SpecRow {
+  display: flex;
+  width: 100%;
+  max-width: none;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--db-surface) 72%, transparent);
+  border: 1px solid var(--db-border-strong);
+  border-radius: var(--db-radius);
+  backdrop-filter: blur(14px);
+}
+.ladder-page .SpecRowButton {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 8px 4px;
+  font-size: 13px;
+  line-height: 18px;
+  opacity: 0.6;
+  cursor: pointer;
+}
+.ladder-page .SpecRowButton + .SpecRowButton {
+  border-left: 1px solid var(--db-border);
+}
+.ladder-page .SpecRowButton:hover {
+  opacity: 1;
+}
+.ladder-page .SpecRowButton.selected {
+  opacity: 1;
+  background: rgba(255, 255, 255, 0.06);
+}
+.ladder-page .SpecRowButton img {
+  width: 26px;
+  height: 26px;
+  border-radius: 4px;
+}
+
+@media only screen and (max-width: 950px) {
+  /* the tabs and the flags share a row where they fit */
+  .ladder-page .ladder-toolbar.toolbar {
+    flex-flow: row wrap;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .ladder-page .ladder-toolbar .toolbar-right {
+    align-self: auto;
+    flex-direction: row;
+  }
+}
+
+/* phones: two rows of classes, big enough to tap */
+@media only screen and (max-width: 640px) {
+  /* set columns, or a long name pushes the Details button off the card */
+  .ladder-page .rt-TableRootTable {
+    table-layout: fixed;
+  }
+  .ladder-page .rt-TableCell {
+    padding-inline: 6px;
+  }
+  .ladder-page th:first-child {
+    width: 50px !important;
+  }
+  /* the rank and how far it moved */
+  .activity-page th:first-child {
+    width: 84px !important;
+  }
+  .ladder-page th:last-child {
+    width: 78px !important;
+  }
+  .ladder-page td:nth-child(2) span:last-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ladder-page .class-filter-row,
+  .ladder-page .ClassRow {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    height: auto;
+    padding: 4px;
+  }
+  .ladder-page .class-filter-class,
+  .ladder-page .ClassButton {
+    min-height: 58px;
+    padding: 8px 0 6px;
+  }
+  .ladder-page .class-filter-class img,
+  .ladder-page .ClassButton img {
+    width: 30px;
+    height: 30px;
+  }
+  .ladder-page .class-filter-dots {
+    gap: 3px;
+    margin-top: 5px;
+  }
+  .ladder-page .class-filter-dot {
+    width: 5px;
+    height: 5px;
+  }
+  .ladder-page .SpecRowButton {
+    flex-direction: column;
+    gap: 2px;
+    font-size: 12px;
+  }
+  .ladder-page .bracket-toggle {
+    width: 100%;
+  }
+  .activity-page .toolbar-right {
+    width: 100%;
+  }
+  .activity-page .activity-view {
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+  }
+  .activity-page .activity-view .rt-SegmentedControlItemLabel {
+    padding-inline: 4px;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ladder-page .class-filter-class img,
+  .ladder-page .ClassButton img {
+    transition: none;
+  }
+}

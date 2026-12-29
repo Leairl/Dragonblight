@@ -27,6 +27,7 @@ const ClassStage: FC<ClassStageProps> = ({ className, raceName, render }) => {
             "--surface": platform.surface,
             "--platform-scale": platform.scale,
             "--base": platform.base ?? "6%",
+            "--rise": platform.rise ?? "34%",
             "--class-light": ClassColor.get(className ?? ""),
           } as CSSProperties}
         >
@@ -37,7 +38,14 @@ const ClassStage: FC<ClassStageProps> = ({ className, raceName, render }) => {
           <div className="stage-feet" />
         </div>
       )}
-      {render && <img className={renderClass} src={render} alt="" />}
+      {render && (
+        <div className="stage-figure">
+          <div className={renderClass}>
+            <img className="stage-render-muted" src={render} alt="" />
+            <img className="stage-render-color" src={render} alt="" />
+          </div>
+        </div>
+      )}
     </div>
   );
 };

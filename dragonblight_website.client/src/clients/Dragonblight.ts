@@ -347,7 +347,7 @@ export class ActivityClient {
         this.baseUrl = baseUrl ?? "";
     }
 
-    getLadderHistory(bracket: string | undefined, region: string | undefined, skip: number | undefined, take: number | undefined): Promise<ActivityCharacterSummary[]> {
+    getLadderHistory(bracket: string | undefined, region: string | undefined, skip: number | undefined, take: number | undefined, view: string | undefined): Promise<ActivityCharacterSummary[]> {
         let url_ = this.baseUrl + "/api/Activity/LadderHistory?";
         if (bracket === null)
             throw new globalThis.Error("The parameter 'bracket' cannot be null.");
@@ -365,6 +365,10 @@ export class ActivityClient {
             throw new globalThis.Error("The parameter 'take' cannot be null.");
         else if (take !== undefined)
             url_ += "take=" + encodeURIComponent("" + take) + "&";
+        if (view === null)
+            throw new globalThis.Error("The parameter 'view' cannot be null.");
+        else if (view !== undefined)
+            url_ += "view=" + encodeURIComponent("" + view) + "&";
         url_ = url_.replace(/[?&]$/, "");
 
         let options_: RequestInit = {
@@ -396,7 +400,7 @@ export class ActivityClient {
         return Promise.resolve<ActivityCharacterSummary[]>(null as any);
     }
 
-    getLadderHistoryFiltered(bracket: string | undefined, region: string | undefined, classes: string[], skip: number | undefined, take: number | undefined): Promise<ActivityCharacterSummary[]> {
+    getLadderHistoryFiltered(bracket: string | undefined, region: string | undefined, classes: string[], skip: number | undefined, take: number | undefined, view: string | undefined): Promise<ActivityCharacterSummary[]> {
         let url_ = this.baseUrl + "/api/Activity/LadderHistoryFiltered?";
         if (bracket === null)
             throw new globalThis.Error("The parameter 'bracket' cannot be null.");
@@ -414,6 +418,10 @@ export class ActivityClient {
             throw new globalThis.Error("The parameter 'take' cannot be null.");
         else if (take !== undefined)
             url_ += "take=" + encodeURIComponent("" + take) + "&";
+        if (view === null)
+            throw new globalThis.Error("The parameter 'view' cannot be null.");
+        else if (view !== undefined)
+            url_ += "view=" + encodeURIComponent("" + view) + "&";
         url_ = url_.replace(/[?&]$/, "");
 
         const content_ = JSON.stringify(classes);
@@ -3552,6 +3560,39 @@ export class TwitchClient {
     }
 
     protected processGetWowTwitchStreams(response: Response): Promise<Stream[]> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as Stream[];
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<Stream[]>(null as any);
+    }
+
+    getSupporterStreams(): Promise<Stream[]> {
+        let url_ = this.baseUrl + "/api/Twitch/GetSupporterStreams";
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: RequestInit = {
+            method: "GET",
+            headers: {
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processGetSupporterStreams(_response);
+        });
+    }
+
+    protected processGetSupporterStreams(response: Response): Promise<Stream[]> {
         const status = response.status;
         let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
         if (status === 200) {

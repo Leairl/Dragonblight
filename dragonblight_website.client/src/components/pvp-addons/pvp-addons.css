@@ -1,0 +1,111 @@
+.addon-setup-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 14px;
+  border: 1px solid var(--db-border-strong);
+  border-radius: 999px;
+  background: var(--db-surface-2);
+  color: var(--db-text);
+  cursor: pointer;
+}
+
+.addon-setup-button:hover {
+  border-color: var(--db-text-muted);
+}
+
+/* the popup */
+.addon-setup {
+  color: var(--db-text);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.addon-setup-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+
+.addon-setup-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  margin-right: -8px;
+  border-radius: var(--db-radius-sm);
+  color: var(--db-text-secondary);
+  cursor: pointer;
+}
+
+.addon-setup-close:hover {
+  color: var(--db-text);
+}
+
+.addon-setup-steps {
+  display: grid;
+  gap: 8px;
+  padding-left: 20px;
+  list-style: decimal;
+}
+
+.addon-setup-steps li::marker {
+  color: var(--db-text-muted);
+}
+
+.addon-setup-steps a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.addon-setup-commands {
+  margin-top: 18px;
+  border-top: 1px solid var(--db-border);
+}
+
+.addon-setup-commands li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--db-border);
+}
+
+.addon-setup-commands li:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.addon-setup-commands img {
+  width: 28px;
+  height: 28px;
+  border-radius: 4px;
+}
+
+.addon-setup-commands a {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.addon-setup-commands a:hover {
+  text-decoration: underline;
+}
+
+.addon-setup-commands code {
+  flex: none;
+  padding: 2px 8px;
+  border: 1px solid var(--db-border-strong);
+  border-radius: var(--db-radius-sm);
+  background: var(--db-bg);
+  font-size: 13px;
+}
+
+.addon-setup a:focus-visible,
+.addon-setup button:focus-visible {
+  outline: 2px solid var(--db-accent-hover);
+  outline-offset: 2px;
+}

@@ -14,6 +14,7 @@ import { InfoCircledIcon, ReloadIcon, ColumnsIcon } from "@radix-ui/react-icons"
 import { getPvpItemLevels } from '../../helpers/pvpItemLevel';
 import ItemLevelToggle from '../item-level-toggle/item-level-toggle';
 import { useMediaQuery } from '../../helpers/useMediaQuery';
+import { announceCharacterRefresh } from '../../helpers/ladder-refresh';
 
 
 const Profile: FC = () => {
@@ -49,6 +50,7 @@ const Profile: FC = () => {
     setRefreshMessage("");
     try {
       await new Dragonblight.ProfileClient().refreshCharacter(server?.replace(" ", "-"), characterName, region);
+      announceCharacterRefresh(region ?? "us");
       window.location.reload();
     } catch (e) {
       //429: the server allows one refresh per character every few minutes
