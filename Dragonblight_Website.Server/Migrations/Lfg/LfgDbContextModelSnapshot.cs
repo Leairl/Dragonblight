@@ -461,6 +461,52 @@ namespace Dragonblight_Website.Server.Migrations.Lfg
                     b.ToTable("LfgUsers", (string)null);
                 });
 
+            modelBuilder.Entity("SupporterLink", b =>
+                {
+                    b.Property<long>("UserId")
+                        .HasColumnType("bigint");
+
+                    b.Property<bool>("IsPatron")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTimeOffset?>("PatreonCheckedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("PatreonNextChargeAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("PatreonNextCheckAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("PatreonToken")
+                        .HasColumnType("text");
+
+                    b.Property<string>("PatreonUserId")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<string>("TwitchLogin")
+                        .HasMaxLength(25)
+                        .HasColumnType("character varying(25)");
+
+                    b.Property<bool>("TwitchTyped")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("TwitchUserId")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.HasKey("UserId");
+
+                    b.HasIndex("PatreonUserId")
+                        .IsUnique();
+
+                    b.HasIndex("TwitchUserId")
+                        .IsUnique();
+
+                    b.ToTable("SupporterLinks", (string)null);
+                });
+
             modelBuilder.Entity("LfgCharacter", b =>
                 {
                     b.HasOne("LfgUser", null)
@@ -521,6 +567,15 @@ namespace Dragonblight_Website.Server.Migrations.Lfg
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("SupporterLink", b =>
+                {
+                    b.HasOne("LfgUser", null)
+                        .WithOne()
+                        .HasForeignKey("SupporterLink", "UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 #pragma warning restore 612, 618

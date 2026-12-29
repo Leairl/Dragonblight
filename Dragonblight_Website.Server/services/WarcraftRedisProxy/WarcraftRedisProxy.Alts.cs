@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using ArgentPonyWarcraftClient;
+using Microsoft.Extensions.Caching.Memory;
 
 partial class WarcraftRedisProxy
 {
@@ -91,16 +92,94 @@ partial class WarcraftRedisProxy
 
     public async Task<bool> IsDeveloper(string server, string characterName, string region, GameFlavor flavor)
     {
+        return await CurrentAltListKey(server, characterName, region, flavor) == DeveloperAltListKey;
+    }
+
+    //true for every character that shares an alt list key with one of the SupporterCharacters. They are
+    //named by character rather than by alt list key, so the badge survives the account earning another
+    //of the AltAchievements.
+    public async Task<bool> IsSupporter(string server, string characterName, string region, GameFlavor flavor)
+    {
+        if (flavor != GameFlavor.Retail)
+        {
+            return false;
+        }
+        server = server.ToLowerInvariant();
+        characterName = characterName.ToLowerInvariant();
+        region = region.ToLowerInvariant();
+        //an account's characters are all in one region, so the other regions need no lookups
+        var supporters = SupporterCharacters.All.Where(s => s.Region == region).ToList();
+        if (supporters.Count == 0)
+        {
+            return false;
+        }
+        //the named character needs no key, so its badge shows even when the key can't be read
+        if (supporters.Any(s => s.Server == server && s.Name == characterName))
+        {
+            return true;
+        }
+        var key = await CurrentAltListKey(server, characterName, region, flavor);
+        if (key == null)
+        {
+            return false;
+        }
+        foreach (var supporter in supporters)
+        {
+            try
+            {
+                var supporterKey = await CurrentAltListKey(supporter.Server, supporter.Name, supporter.Region, flavor);
+                if (supporterKey == key)
+                {
+                    return true;
+                }
+            }
+            catch (Exception ex)
+            {
+                //one supporter that can't be read must not hide the badge of the others
+                logger.LogWarning(ex, "Could not read the alt list key of supporter {CharacterName} on {Server}", supporter.Name, supporter.Server);
+            }
+        }
+        return false;
+    }
+
+    //blizzard's ids of the characters filed on this character's account, itself included
+    public async Task<List<long>> GetAltIds(string server, string characterName, string region, GameFlavor flavor)
+    {
+        var key = await CurrentAltListKey(server, characterName, region, flavor);
+        if (key == null)
+        {
+            return [];
+        }
+        var ids = new List<long>();
+        foreach (var member in await redis.GetDatabase().SetMembersAsync(key))
+        {
+            if (long.TryParse(member.ToString(), out var id))
+            {
+                ids.Add(id);
+            }
+        }
+        return ids;
+    }
+
+    //a character's alt list key: the copy InsertAltList saved, or worked out from the multi-MB
+    //achievements payload when that has expired. Null when the character has no key.
+    private async Task<string?> CurrentAltListKey(string server, string characterName, string region, GameFlavor flavor)
+    {
         server = server.ToLowerInvariant();
         characterName = characterName.ToLowerInvariant();
         var db = redis.GetDatabase();
         var altKey = await db.StringGetAsync(VersionedKey("AltKey" + server + characterName + region + flavor.KeyPrefix()));
         if (altKey.HasValue)
         {
-            return altKey.ToString() == DeveloperAltListKey;
+            return altKey.ToString();
         }
-        var achievements = await GetCharacterAchievements(server, characterName, region, flavor);
-        return AltListKey(achievements, region, flavor) == DeveloperAltListKey;
+        //unpacking the payload is the slow part, and a profile view can ask for the same keys a few times
+        return await memoryCache.GetOrCreateAsync("AltKey" + server + characterName + region + flavor.KeyPrefix(), async entry =>
+        {
+            entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(10);
+            var achievements = await GetCharacterAchievements(server, characterName, region, flavor);
+            return AltListKey(achievements, region, flavor);
+        });
     }
 
 //the account's other characters - the alt key comes from the copy InsertAltList saved, and only

@@ -11,12 +11,14 @@ namespace Dragonblight_Website.Server.Controllers
         private readonly ILogger<AltController> _logger;
         private readonly IWarcraftRedisProxy _warcraftCachedData; //underscore is syntax to global variable
         private readonly LfgCharacterService _lfgCharacters;
+        private readonly SupporterService _supporters;
 
-        public AltController(ILogger<AltController> logger, IWarcraftRedisProxy warcraftCachedData, LfgCharacterService lfgCharacters)
+        public AltController(ILogger<AltController> logger, IWarcraftRedisProxy warcraftCachedData, LfgCharacterService lfgCharacters, SupporterService supporters)
         {
             _logger = logger;
             _warcraftCachedData = warcraftCachedData;
             _lfgCharacters = lfgCharacters;
+            _supporters = supporters;
         }
 
         //the alt list without the characters their owners hid (signed in on the Account page); a hidden character's own
@@ -133,6 +135,21 @@ namespace Dragonblight_Website.Server.Controllers
             catch (Exception ex)
             {
                 _logger.LogError(ex, "An error occurred while checking the developer badge for {CharacterName} in {Region}", characterName, region);
+                return Ok(false);
+            }
+        }
+
+        //true for every character on a supporter's battle.net account, which shows the supporter badge
+        [HttpGet("IsSupporter")]
+        public async Task<ActionResult<bool>> IsSupporter(string server, string characterName, string region)
+        {
+            try
+            {
+                return Ok(await _supporters.HasBadge(server, characterName, region, HttpContext.GetGameFlavor()));
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "An error occurred while checking the supporter badge for {CharacterName} in {Region}", characterName, region);
                 return Ok(false);
             }
         }

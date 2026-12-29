@@ -70,6 +70,29 @@ jobs:
           echo "LFG_CLIENT_ID / LFG_CLIENT_SECRET not set: LFG sign-in uses the BattlenetApi client"
         fi
 
+    # Patreon supporters (Patreon section, see deploy/README.md). Each secret is optional: what isn't set here can come
+    # from the server's environment file, and the site leaves Patreon off without it
+    - name: Fill in the Patreon client
+      env:
+        PATREON_CLIENT_ID: ${{ secrets.PATREON_CLIENT_ID }}
+        PATREON_CLIENT_SECRET: ${{ secrets.PATREON_CLIENT_SECRET }}
+        PATREON_CAMPAIGN_ID: ${{ secrets.PATREON_CAMPAIGN_ID }}
+        PATREON_WEBHOOK_SECRET: ${{ secrets.PATREON_WEBHOOK_SECRET }}
+      run: |
+        file=Dragonblight_Website.Server/appsettings.json
+        fill() {
+          if [ -n "$2" ]; then
+            jq --arg key "$1" --arg value "$2" '.Patreon[$key] = $value' "$file" > "$file.tmp"
+            mv "$file.tmp" "$file"
+          else
+            echo "Patreon $1 not set"
+          fi
+        }
+        fill ClientId "$PATREON_CLIENT_ID"
+        fill ClientSecret "$PATREON_CLIENT_SECRET"
+        fill CampaignId "$PATREON_CAMPAIGN_ID"
+        fill WebhookSecret "$PATREON_WEBHOOK_SECRET"
+
     - name: Publish
       run: >
         dotnet publish Dragonblight_Website.Server/Dragonblight_Website.Server.csproj

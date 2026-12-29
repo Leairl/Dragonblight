@@ -1,12 +1,13 @@
-import { CSSProperties, FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router";
-import { Badge, Button, Callout, Flex, Text, TextArea, TextField, Tooltip } from "@radix-ui/themes";
+import { Callout, Text } from "@radix-ui/themes";
 import { Dragonblight } from "../../clients/Dragonblight";
-import { classIcon, specIcon } from "../../helpers/classIconHelper";
-import { bracketLabel, classColor, errorMessage, lfgClient, regionLabel, timeAgo, useLfgCatalog } from "./lfg-helpers";
+import { bracketLabel, classColor, errorMessage, lfgClient, timeAgo, useLfgCatalog } from "./lfg-helpers";
+import { Character } from "./posting-table";
+import { CopyBattleTag } from "./posting-parts";
 import "./lfg.css";
 
-//one group the queue found: who's in it and accepting it, then the members' BattleTags, chat and Discord invite
+//one group the queue found: who's in it and accepting it, then the members' BattleTags and chat
 export default function LfgGroupPage() {
   const { id } = useParams();
   const groupId = Number(id);
@@ -69,7 +70,7 @@ export default function LfgGroupPage() {
     return (
       <div className="lfg-page">
         <Callout.Root color="red"><Callout.Text>{error}</Callout.Text></Callout.Root>
-        <Link to="/lfg" className="underline text-sm mt-3 inline-block">Back to LFG</Link>
+        <Link to="/lfg" className="lfg-text-link mt-3 inline-block">Back to LFG</Link>
       </div>
     );
   }
@@ -78,78 +79,49 @@ export default function LfgGroupPage() {
   }
 
   const me = group.members.find((m) => m.isMe);
-  const formed = group.status === Dragonblight.LfgGroupStatus.Formed;
+  const proposed = group.status === Dragonblight.LfgGroupStatus.Proposed;
+  const closed = group.status === Dragonblight.LfgGroupStatus.Disbanded;
+  //the chat opens once everyone has accepted, and a closed group keeps it readable
+  const hasChat = group.status === Dragonblight.LfgGroupStatus.Formed || !!group.formedAt;
+  let layoutClass = "";
+  if (hasChat) {
+    layoutClass = "grid gap-4 items-start lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]";
+  }
 
   return (
-    <div className="lfg-page">
-      <Link to="/lfg" className="text-sm text-white/50 hover:text-white">← LFG</Link>
-      <header className="lfg-header mt-2">
+    <div className="lfg-page" data-accent-color="jade">
+      <Link to="/lfg" className="lfg-text-link">← LFG</Link>
+      <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 mt-1 mb-3.5">
         <div>
-          <h1 className="lfg-title flex items-center gap-3">
-            <span className="lfg-bracket">{bracketLabel(group.bracket)}</span>
-            {groupTitle(group.status)}
-          </h1>
-          <p className="lfg-subtitle">{regionLabel(group.region)} · matched {timeAgo(group.createdAt)}</p>
+          <h1 className="lfg-title">{groupTitle(group)}</h1>
+          {closed && group.closedReason && <p className="lfg-muted">{group.closedReason}</p>}
         </div>
-        <Flex align="center" gap="3">
-          <StatusBadge group={group} />
-          {group.status !== Dragonblight.LfgGroupStatus.Disbanded && (
-            <Button variant="soft" color="gray" disabled={busy} onClick={close}>Close group</Button>
+        <div className="flex gap-2">
+          {proposed && me && !me.accepted && (
+            <>
+              <button type="button" className="lfg-button" disabled={busy} onClick={() => respond(false)}>Decline</button>
+              <button type="button" className="lfg-button primary" disabled={busy} onClick={() => respond(true)}>Accept</button>
+            </>
           )}
-        </Flex>
+          {/* before accepting, Decline is the same thing */}
+          {!closed && (!proposed || !me || me.accepted) && (
+            <button type="button" className="lfg-button" disabled={busy} onClick={close}>Close group</button>
+          )}
+        </div>
       </header>
 
       {error && <Callout.Root color="red" mb="4"><Callout.Text>{error}</Callout.Text></Callout.Root>}
 
-      {group.status === Dragonblight.LfgGroupStatus.Proposed && me && (
-        <Callout.Root color="blue" mb="4">
-          <Callout.Text>
-            {me.accepted && "You accepted. Waiting for the others; this page updates on its own."}
-            {!me.accepted && "The queue matched you with these players. The group waits until everyone accepts; if anyone declines, the others go back into the queue."}
-          </Callout.Text>
-          {!me.accepted && (
-            <Flex gap="2" mt="2">
-              <Button disabled={busy} onClick={() => respond(true)}>Accept</Button>
-              <Button disabled={busy} variant="soft" color="gray" onClick={() => respond(false)}>Decline</Button>
-            </Flex>
-          )}
-        </Callout.Root>
-      )}
-      {group.status === Dragonblight.LfgGroupStatus.Disbanded && (
-        <Callout.Root color="gray" mb="4">
-          <Callout.Text>
-            This group is closed{group.closedReason && <> ({group.closedReason})</>}. <Link className="underline" to="/lfg">Back to LFG</Link>
-          </Callout.Text>
-        </Callout.Root>
-      )}
-
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] items-start">
-        <Flex direction="column" gap="4" className="min-w-0">
-          <section className="lfg-section">
-            <h2 className="lfg-section-title mb-3">Players</h2>
-            <div className="lfg-list">
-              {group.members.map((m, i) => <Member key={i} member={m} group={group} catalog={catalog} />)}
-            </div>
-            {!formed && group.status === Dragonblight.LfgGroupStatus.Proposed && (
-              <Text as="p" size="1" color="gray" mt="2">BattleTags show here once everyone has accepted.</Text>
-            )}
-          </section>
-          {formed && <DiscordSection group={group} onChange={setGroup} />}
-        </Flex>
-        <Chat group={group} />
+      <div className={layoutClass}>
+        <div className="lfg-table-box">
+          <div className="lfg-members">
+            {group.members.map((m, i) => <Member key={i} member={m} group={group} catalog={catalog} />)}
+          </div>
+        </div>
+        {hasChat && <Chat group={group} />}
       </div>
     </div>
   );
-}
-
-function StatusBadge({ group }: { group: Dragonblight.LfgGroupDto }) {
-  if (group.status === Dragonblight.LfgGroupStatus.Proposed) {
-    return <Badge size="2" color="blue" variant="soft">Waiting for everyone to accept</Badge>;
-  }
-  if (group.status === Dragonblight.LfgGroupStatus.Formed) {
-    return <Badge size="2" color="green" variant="soft">Formed</Badge>;
-  }
-  return <Badge size="2" color="gray" variant="soft">Closed</Badge>;
 }
 
 function Member({ member: m, group, catalog }: {
@@ -157,96 +129,41 @@ function Member({ member: m, group, catalog }: {
   group: Dragonblight.LfgGroupDto;
   catalog: Dragonblight.LfgCatalogDto | null;
 }) {
-  const color = classColor(catalog, m.className);
-  const style = { "--class-color": color } as CSSProperties;
-  let rating = "Unrated";
+  let rating = "–";
   if (m.rating) {
     rating = String(m.rating);
   }
   return (
-    <div className="lfg-row flex items-center gap-3 px-4 py-3" style={style}>
-      <img className="lfg-spec-icon" src={specIcon(m.className, m.spec)} alt="" loading="lazy"
-        onError={(e) => { e.currentTarget.src = classIcon(m.className); }} />
-      <div className="min-w-0 flex-1">
-        <Flex align="center" gap="2">
-          <Link to={`/profile/${group.region}/${m.realmSlug}/${m.characterName}`} className="font-semibold truncate hover:underline" style={{ color }}>
+    <div className="lfg-row">
+      <Character className={m.className} spec={m.spec} realm={m.realmName} region={group.region}
+        name={(
+          <Link to={`/profile/${group.region}/${m.realmSlug}/${m.characterName}`} className="lfg-name"
+            style={{ color: classColor(catalog, m.className) }}>
             {m.characterName}
           </Link>
-          {m.isMe && <Text size="1" color="gray">(you)</Text>}
-        </Flex>
-        <div className="text-[13px] text-white/60">{m.spec} {m.className} <span className="text-white/40">{m.realmName}</span></div>
-        {m.battleTag && <BattleTag tag={m.battleTag} />}
-      </div>
-      <div className="text-right">
-        <div className="text-lg font-bold tabular-nums leading-tight">{rating}</div>
-        {group.status === Dragonblight.LfgGroupStatus.Proposed && m.accepted && <Badge color="green" variant="soft">Accepted</Badge>}
-        {group.status === Dragonblight.LfgGroupStatus.Proposed && !m.accepted && <Badge color="gray" variant="soft">Waiting</Badge>}
+        )} />
+      <div className="lfg-cell-3v3"><b className="lfg-number">{rating}</b></div>
+      <div className="lfg-cell-end">
+        {m.battleTag && <CopyBattleTag battleTag={m.battleTag} />}
+        {!m.battleTag && <MemberStatus member={m} group={group} />}
       </div>
     </div>
   );
 }
 
-function BattleTag({ tag }: { tag: string }) {
-  const [copied, setCopied] = useState(false);
-  let tip = "Copy BattleTag";
-  if (copied) {
-    tip = "Copied";
-  }
-  return (
-    <Tooltip content={tip}>
-      <button type="button" className="lfg-battletag mt-1" onClick={() => {
-        navigator.clipboard?.writeText(tag).then(() => setCopied(true)).catch(() => setCopied(false));
-      }}>
-        {tag}
-      </button>
-    </Tooltip>
-  );
-}
-
-//any member shares the group's Discord invite
-function DiscordSection({ group, onChange }: { group: Dragonblight.LfgGroupDto; onChange: (g: Dragonblight.LfgGroupDto) => void }) {
-  const [invite, setInvite] = useState(group.discordInviteUrl ?? "");
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  async function save(e: FormEvent) {
-    e.preventDefault();
-    setError(null);
-    setSaving(true);
-    try {
-      onChange(await lfgClient.setGroupDiscord({ groupId: group.id, inviteUrl: invite || undefined }));
-    } catch (err) {
-      setError(errorMessage(err));
-    } finally {
-      setSaving(false);
+function MemberStatus({ member, group }: { member: Dragonblight.LfgGroupMemberDto; group: Dragonblight.LfgGroupDto }) {
+  if (group.status === Dragonblight.LfgGroupStatus.Proposed) {
+    if (member.accepted) {
+      return <span className="lfg-status on">Accepted</span>;
+    }
+    if (!member.isMe) {
+      return <span className="lfg-status">Waiting</span>;
     }
   }
-
-  let saveLabel = "Save";
-  if (saving) {
-    saveLabel = "Saving…";
+  if (member.isMe) {
+    return <span className="lfg-status you">You</span>;
   }
-  return (
-    <section className="lfg-section">
-      <h2 className="lfg-section-title mb-3">Discord</h2>
-      <Flex direction="column" gap="3">
-        {group.discordInviteUrl && (
-          <a href={group.discordInviteUrl} target="_blank" rel="noopener noreferrer" className="text-sm text-[#8fb7ff] hover:underline break-all">
-            {group.discordInviteUrl} ↗
-          </a>
-        )}
-        {!group.discordInviteUrl && <Text size="2" color="gray">No invite yet.</Text>}
-        <form onSubmit={save}>
-          <Flex gap="2" wrap="wrap">
-            <TextField.Root className="flex-1 min-w-48" placeholder="https://discord.gg/…" maxLength={200} value={invite}
-              onChange={(e) => setInvite(e.target.value)} aria-label="Discord invite" />
-            <Button type="submit" variant="soft" disabled={saving}>{saveLabel}</Button>
-          </Flex>
-        </form>
-        {error && <Callout.Root color="red" size="1"><Callout.Text>{error}</Callout.Text></Callout.Root>}
-      </Flex>
-    </section>
-  );
+  return null;
 }
 
 //the members' chat, once everyone accepted; new messages are fetched every few seconds while the group is open
@@ -256,8 +173,6 @@ function Chat({ group }: { group: Dragonblight.LfgGroupDto }) {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
-  //a closed group keeps its chat readable if it ever formed
-  const readable = group.status === Dragonblight.LfgGroupStatus.Formed || !!group.formedAt;
   const open = group.status === Dragonblight.LfgGroupStatus.Formed;
 
   const load = useCallback(() => {
@@ -265,9 +180,6 @@ function Chat({ group }: { group: Dragonblight.LfgGroupDto }) {
   }, [group.id]);
 
   useEffect(() => {
-    if (!readable) {
-      return;
-    }
     load();
     if (!open) {
       return;
@@ -278,7 +190,7 @@ function Chat({ group }: { group: Dragonblight.LfgGroupDto }) {
       }
     }, 8000);
     return () => clearInterval(timer);
-  }, [readable, open, load]);
+  }, [open, load]);
 
   //the newest message in view
   useEffect(() => {
@@ -305,20 +217,10 @@ function Chat({ group }: { group: Dragonblight.LfgGroupDto }) {
     }
   }
 
-  if (!readable) {
-    return (
-      <section className="lfg-section">
-        <h2 className="lfg-section-title mb-3">Chat</h2>
-        <Text size="2" color="gray">The group chat opens once everyone has accepted.</Text>
-      </section>
-    );
-  }
-
   return (
-    <section className="lfg-section lg:sticky lg:top-24">
-      <h2 className="lfg-section-title mb-3">Chat</h2>
+    <section className="lfg-card" aria-label="Chat">
       <div ref={listRef} className="lfg-chat">
-        {messages.length === 0 && <Text size="2" color="gray">No messages yet.</Text>}
+        {messages.length === 0 && <span className="lfg-muted">No messages yet</span>}
         {messages.map((m) => {
           let className = "lfg-chat-message";
           if (m.mine) {
@@ -326,38 +228,37 @@ function Chat({ group }: { group: Dragonblight.LfgGroupDto }) {
           }
           return (
             <div key={m.id} className={className}>
-              <div className="text-[11px] text-white/45">{m.authorName} · {timeAgo(m.createdAt)}</div>
-              <div className="text-sm whitespace-pre-wrap break-words">{m.body}</div>
+              <div className="lfg-muted">{m.authorName} · {timeAgo(m.createdAt)}</div>
+              <p>{m.body}</p>
             </div>
           );
         })}
       </div>
       {open && (
-        <form onSubmit={send} className="mt-3">
-          <Flex direction="column" gap="2">
-            <TextArea rows={2} maxLength={2000} placeholder="Message your group…" value={body}
-              onChange={(e) => setBody(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey) {
-                  e.preventDefault();
-                  e.currentTarget.form?.requestSubmit();
-                }
-              }} />
-            {error && <Text size="1" color="red">{error}</Text>}
-            <Button type="submit" className="self-end" disabled={sending || !body.trim()}>Send</Button>
-          </Flex>
+        <form onSubmit={send} className="lfg-chat-form">
+          <textarea className="lfg-input" rows={1} maxLength={2000} placeholder="Message your group" aria-label="Message your group" value={body}
+            onChange={(e) => setBody(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
+                e.currentTarget.form?.requestSubmit();
+              }
+            }} />
+          <button type="submit" className="lfg-button primary" disabled={sending || !body.trim()}>Send</button>
         </form>
       )}
+      {error && <Text as="p" size="2" color="red" mt="2">{error}</Text>}
     </section>
   );
 }
 
-function groupTitle(status: Dragonblight.LfgGroupStatus): string {
-  if (status === Dragonblight.LfgGroupStatus.Proposed) {
-    return "Match found";
+function groupTitle(group: Dragonblight.LfgGroupDto): string {
+  const bracket = bracketLabel(group.bracket);
+  if (group.status === Dragonblight.LfgGroupStatus.Proposed) {
+    return `${bracket} match found`;
   }
-  if (status === Dragonblight.LfgGroupStatus.Formed) {
-    return "Your team";
+  if (group.status === Dragonblight.LfgGroupStatus.Formed) {
+    return `Your ${bracket} team`;
   }
-  return "Closed group";
+  return `${bracket} group closed`;
 }

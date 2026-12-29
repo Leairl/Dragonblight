@@ -1,9 +1,6 @@
-using System.Net.Http.Headers;
-using System.Text.Json;
-using System.Text.RegularExpressions;
-using ArgentPonyWarcraftClient;
 using Microsoft.AspNetCore.Mvc;
 using TwitchLib.Api;
+using Stream = TwitchLib.Api.Helix.Models.Streams.GetStreams.Stream;
 
 namespace Dragonblight_Website.Server.Controllers
 {
@@ -13,67 +10,45 @@ namespace Dragonblight_Website.Server.Controllers
     {
         private readonly ILogger<TwitchController> _logger;
         private readonly IConfiguration _config;
+        private readonly TwitchService _twitch;
+        private readonly SupporterService _supporters;
         //Twitch's id for the World of Warcraft category
         private const string WowGameId = "18122";
 
-        public TwitchController(ILogger<TwitchController> logger, IConfiguration config)
+        public TwitchController(ILogger<TwitchController> logger, IConfiguration config, TwitchService twitch, SupporterService supporters)
         {
             _logger = logger;
             _config = config;
-        }
-
-        private async Task<OAuthAccessToken> GetOAuthTokenAsync(string ClientId, string ClientSecret)
-        {
-            using HttpClient Client = new HttpClient();
-            string credentials = $"{ClientId}:{ClientSecret}";
-            string host = "https://id.twitch.tv";
-
-            //use httpclient from ratelimitedhttpclient
-            Client.DefaultRequestHeaders.Accept.Clear(); 
-            Client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
-
-            var requestBody = new FormUrlEncodedContent(new[]
-            {                    
-                new KeyValuePair<string, string>("client_id", ClientId),
-                new KeyValuePair<string, string>("client_secret", ClientSecret),
-                new KeyValuePair<string, string>("grant_type", "client_credentials")
-            });
-
-            HttpResponseMessage responseMessage = await Client.PostAsync($"{host}/oauth2/token", requestBody);
-            responseMessage.EnsureSuccessStatusCode();
-            string response = await responseMessage.Content.ReadAsStringAsync();
-            return JsonSerializer.Deserialize<OAuthAccessToken>(response) ?? throw new Exception("Failed to get OAuth token from Twitch API.");
+            _twitch = twitch;
+            _supporters = supporters;
         }
 
         //a signed-in Twitch client, or null when the credentials aren't configured
         private async Task<TwitchAPI?> CreateApiAsync()
         {
-            var clientId = _config["TwitchApi:clientId"];
-            var clientSecret = _config["TwitchApi:clientSecret"];
-            if (clientId == null || clientSecret == null)
+            if (!_twitch.Available)
             {
                 return null;
             }
             var api = new TwitchAPI();
-            api.Settings.ClientId = clientId;
-            api.Settings.AccessToken = (await GetOAuthTokenAsync(clientId, clientSecret))?.AccessToken;
+            api.Settings.ClientId = _twitch.ClientId;
+            api.Settings.AccessToken = await _twitch.AppToken();
             return api;
         }
 
-        //the supporters' Twitch logins from the config; 100 is the most Twitch takes per call
+        //the supporters' Twitch logins from the config
         private List<string> GetSupporterLogins()
         {
             var names = _config.GetSection("TwitchApi:supporters").Get<string?[]>() ?? [];
             return names
-                .Select(name => (name ?? "").Trim().ToLowerInvariant())
-                .Where(name => Regex.IsMatch(name, @"\A[a-z0-9_]{1,25}\z"))
+                .Select(TwitchService.NormalizeLogin)
+                .OfType<string>()
                 .Distinct()
-                .Take(100)
                 .ToList();
         }
 
         [HttpGet("GetWowTwitchStreams")]
-        public async Task<ActionResult<IEnumerable<TwitchLib.Api.Helix.Models.Streams.GetStreams.Stream>>> GetWowTwitchStreams()
+        public async Task<ActionResult<IEnumerable<Stream>>> GetWowTwitchStreams()
         {
             try
             {
@@ -101,34 +76,80 @@ namespace Dragonblight_Website.Server.Controllers
             }
             catch (Exception ex)
             {
+                //the token may be what Twitch refused
+                _twitch.ForgetToken();
                 _logger.LogError(ex, "An error occurred while fetching Twitch streams.");
                 return StatusCode(500, "An error occurred while processing your request.");
             }
 
         }
 
+        //the live WoW streams of the supporters, most viewers first: the logins in the config, and the channels
+        //supporters added on the Account page
         [HttpGet("GetSupporterStreams")]
-        public async Task<ActionResult<IEnumerable<TwitchLib.Api.Helix.Models.Streams.GetStreams.Stream>>> GetSupporterStreams()
+        public async Task<ActionResult<IEnumerable<Stream>>> GetSupporterStreams()
         {
             try
             {
                 var logins = GetSupporterLogins();
-                if (logins.Count == 0)
+                var ids = await GetSupporterIds();
+                if (logins.Count == 0 && ids.Count == 0)
                 {
-                    return Ok(Array.Empty<TwitchLib.Api.Helix.Models.Streams.GetStreams.Stream>());
+                    return Ok(Array.Empty<Stream>());
                 }
                 var api = await CreateApiAsync();
                 if (api == null)
                 {
                     return BadRequest("Twitch API credentials not found.");
                 }
-                var result = await api.Helix.Streams.GetStreamsAsync(userLogins: logins, first: 100);
-                return Ok(result.Streams.Where(stream => stream.GameId == WowGameId).OrderByDescending(stream => stream.ViewerCount));
+                //100 is the most Twitch takes per call
+                var batches = logins.Chunk(100).Select(batch => GetBatch(api, null, batch.ToList()))
+                    .Concat(ids.Chunk(100).Select(batch => GetBatch(api, batch.ToList(), null)));
+                var results = await Task.WhenAll(batches);
+                if (results.All(streams => streams == null))
+                {
+                    _twitch.ForgetToken();
+                    return StatusCode(500, "An error occurred while processing your request.");
+                }
+                //a channel can be in both lists
+                return Ok(results.OfType<Stream[]>()
+                    .SelectMany(streams => streams)
+                    .Where(stream => stream.GameId == WowGameId)
+                    .DistinctBy(stream => stream.UserId)
+                    .OrderByDescending(stream => stream.ViewerCount));
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "An error occurred while fetching supporter streams.");
                 return StatusCode(500, "An error occurred while processing your request.");
+            }
+        }
+
+        //empty when the database can't be read, so the config's supporters still show
+        private async Task<List<string>> GetSupporterIds()
+        {
+            try
+            {
+                return await _supporters.TwitchIds();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Could not read the supporters' Twitch channels.");
+                return [];
+            }
+        }
+
+        //null when Twitch refused, so one bad batch doesn't hide the others
+        private async Task<Stream[]?> GetBatch(TwitchAPI api, List<string>? ids, List<string>? logins)
+        {
+            try
+            {
+                return (await api.Helix.Streams.GetStreamsAsync(userIds: ids, userLogins: logins, first: 100)).Streams;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "An error occurred while fetching a batch of supporter streams.");
+                return null;
             }
         }
     }

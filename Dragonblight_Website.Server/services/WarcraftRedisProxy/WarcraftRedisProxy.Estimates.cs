@@ -3,8 +3,8 @@ using ArgentPonyWarcraftClient;
 using Dragonblight_Website.Server.Helpers;
 using StackExchange.Redis;
 
-//Estimated cutoffs for the percentage titles: rank one on retail 3v3, Shuffle and Blitz, and rank one
-//and Gladiator on classic 2v2, 3v3 and 5v5. Recounted after every ladder sync, one spot per battle.net account.
+//Estimated cutoffs for the percentage titles: rank one on retail 3v3, Shuffle and Blitz, retail RBG's
+//Hero of the Alliance and Horde, and rank one and Gladiator on classic 2v2, 3v3 and 5v5. Recounted after every ladder sync, one spot per battle.net account.
 partial class WarcraftRedisProxy
 {
     private static string EstimateKey(string ladder, int achievementId, string region, GameFlavor flavor)
@@ -19,6 +19,10 @@ partial class WarcraftRedisProxy
     //rule 1-3: only the titles that are a share of the ladder
     private static bool IsEstimatedTitle(PvpSeasonReward reward, GameFlavor flavor)
     {
+        if (IsRetailHeroTitle(reward, flavor))
+        {
+            return true;
+        }
         var seasonal = PvpTitles.SeasonalTitles(reward.Achievement?.Name);
         if (seasonal == null)
         {
@@ -48,6 +52,12 @@ partial class WarcraftRedisProxy
         }
         return false;
     }
+
+    //retail RBG's titles, "Hero of the Alliance: Venomous" and "Hero of the Horde: Venomous", which share one ladder and cutoff
+    private static bool IsRetailHeroTitle(PvpSeasonReward reward, GameFlavor flavor)
+        => flavor == GameFlavor.Retail
+            && reward.Bracket?.Type == "BATTLEGROUNDS"
+            && (reward.Achievement?.Name ?? "").StartsWith("Hero of the ");
 
     //classic RBG's title, "[DNT] Hero of the Faction - Season 14". It isn't estimated, only its published cutoff is kept
     private static bool IsClassicHeroTitle(PvpSeasonReward reward, GameFlavor flavor)
@@ -226,12 +236,12 @@ partial class WarcraftRedisProxy
             return null;
         }
         var recorded = reward;
-        if (reward.Bracket.Type == "BLITZ")
+        if (reward.Bracket.Type == "BLITZ" || IsRetailHeroTitle(reward, flavor))
         {
             //only the first faction's title is recorded, so the other one reads that history
             var rewards = await GetPvPRewards(region, flavor);
             recorded = rewards?.Rewards?.FirstOrDefault(r => IsEstimatedTitle(r, flavor)
-                && r.Bracket.Type == "BLITZ"
+                && r.Bracket.Type == reward.Bracket.Type
                 && r.Specialization?.Id == reward.Specialization?.Id
                 && r.RatingCutoff == reward.RatingCutoff) ?? reward;
         }
@@ -334,7 +344,7 @@ partial class WarcraftRedisProxy
                     new EstimateHistoryPoint { Time = DateTimeOffset.UtcNow, RatingCutoff = reward.RatingCutoff });
                 continue;
             }
-            //blitz has two cutoffs for each faction, so we only do one estimate
+            //blitz and retail RBG list their cutoff once per faction, so we only do one estimate
             if (!cutoffsDone.Add(reward.RatingCutoff))
             {
                 continue;
@@ -377,7 +387,7 @@ partial class WarcraftRedisProxy
                 continue;
             }
             var ladder = await RewardLadder(reward.Bracket.Type, region, reward.Specialization?.Id, flavor);
-            //the other Blitz faction was never saved, so it comes back null here
+            //the other faction's Blitz or RBG title was never saved, so it comes back null here
             var estimate = await GetRedisData<EstimatedCutoff>(EstimateKey(ladder, reward.Achievement?.Id ?? 0, region, flavor));
             if (estimate == null)
             {

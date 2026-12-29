@@ -8,7 +8,6 @@ import {
   Flex,
   Container,
   SegmentedControl,
-  Callout,
 } from "@radix-ui/themes";
 import { Dragonblight } from "../../clients/Dragonblight";
 import "./activity.css";
@@ -16,15 +15,25 @@ import "../ladder-controls/ladder-page.css";
 import { ClassColor } from "../../helpers/classColorHelper";
 import { useParams } from "react-router";
 import ClassFilter, { ladderFilter } from "../class-filter/class-filter";
-import { InfoCircledIcon } from "@radix-ui/react-icons";
-import { LadderPagination, LadderSkeletonRows, MobileDetailRow, MobileDetailsDialog, RegionToggle } from "../ladder-controls/ladder-controls";
+import { LockClosedIcon } from "@radix-ui/react-icons";
+import { LadderNotice, LadderPagination, LadderSkeletonRows, MobileDetailRow, MobileDetailsDialog, RegionToggle } from "../ladder-controls/ladder-controls";
 import { brackets } from "../../helpers/game-flavor";
 import { realmName } from "../../helpers/realmNameHelper";
 import { rankOneRatingClass } from "../../helpers/ratingTierHelper";
 import { useCharacterRefreshes } from "../../helpers/ladder-refresh";
-import { bracketLabels, bracketSlug, isBlitzBracket, isShuffleBracket } from "../../helpers/solo-bracket-specs";
+import { bracketLabels, bracketSlug, isBlitzBracket, isShuffleBracket, specDisplayName } from "../../helpers/solo-bracket-specs";
 
-type ActivityView = "day" | "recent";
+type ActivityView = "day" | "3days" | "7days" | "14days" | "recent";
+
+//what each view is called, and its shorter name for a phone
+const viewLabels: { view: ActivityView | "month"; label: string; short: string }[] = [
+  { view: "day", label: "24 Hours", short: "24h" },
+  { view: "3days", label: "3 Days", short: "3d" },
+  { view: "7days", label: "7 Days", short: "7d" },
+  { view: "14days", label: "14 Days", short: "14d" },
+  { view: "month", label: "1 Month", short: "1m" },
+  { view: "recent", label: "Most Recent", short: "Recent" },
+];
 
 function Activity() {
   //const [count, setCount] = useState(0); //store dynamic data, focus on arena ladder component
@@ -33,10 +42,17 @@ function Activity() {
   >();
 
   const { URLregion, URLbracket } = useParams();
-  const [region, setRegion] = useState<string>(URLregion ?? "us");
+  const urlRegion = URLregion ?? "us";
+  const urlBracket = URLbracket ?? "3v3";
+  const [region, setRegion] = useState<string>(urlRegion);
   const [page, setPage] = useState<number>(0);
-  const [bracket, setBracket] = useState<string>(URLbracket ?? "3v3");
-  //each player's last 24 hours added up, best rating first, or every change on its own, latest first
+  const [bracket, setBracket] = useState<string>(urlBracket);
+  //the ladder the address last named, to notice when it names another
+  const [addressed, setAddressed] = useState({ region: urlRegion, bracket: urlBracket });
+  //how many rows the ladder has at most, once a page that isn't full has shown where it ends
+  const [ladderEnd, setLadderEnd] = useState<number | undefined>(undefined);
+  const [failed, setFailed] = useState<boolean>(false);
+  //each player's games over a period added up, best rating first, or every change of the last day on its own, latest first
   const [view, setView] = useState<ActivityView>("day");
   const navigate = useNavigate();
   const [loading, setLoading] = useState<boolean>(true);
@@ -158,6 +174,21 @@ function Activity() {
     }
   }, [refreshes]);
 
+  //another ladder or filter starts on its first page, with its length not known yet
+  function backToFirstPage() {
+    setPage(0);
+    setLadderEnd(undefined);
+  }
+  //back, forward and links change the address without a click on this page's controls. Set while rendering, so
+  //the new ladder is never asked for with the old one's page
+  if (addressed.region !== urlRegion || addressed.bracket !== urlBracket) {
+    setAddressed({ region: urlRegion, bracket: urlBracket });
+    if (region !== urlRegion || bracket !== urlBracket) {
+      setRegion(urlRegion);
+      setBracket(urlBracket);
+      backToFirstPage();
+    }
+  }
   //when page changes, call useeffect and update the skip amount
   const handlePageChange = (page: number) => {
     setPage(page);
@@ -168,69 +199,105 @@ function Activity() {
     if (bracket != bracketName) {
       navigate(`/activity/${region}/${bracketName}`, { replace: true });
       setBracket(bracketName);
+      backToFirstPage();
     }
   }
   function RegionClick(regionName: string) {
     if (region != regionName) {
       navigate(`/activity/${regionName}/${bracket}`, { replace: true });
       setRegion(regionName);
+      backToFirstPage();
     }
   }
 
-  function ViewClick(newView: ActivityView) {
-    if (view != newView) {
-      setPage(0);
-      setView(newView);
+  function ViewClick(newView: ActivityView | "month") {
+    //the month is locked
+    if (newView == "month") {
+      return;
     }
+    if (view != newView) {
+      setView(newView);
+      backToFirstPage();
+    }
+  }
+
+  //none while the rows load
+  let shownItems = 0;
+  if (!loading && ladderData) {
+    shownItems = ladderData.length;
+  }
+  //a page past the end stays in the pager, to page back from
+  let totalPages: number | undefined = undefined;
+  if (ladderEnd !== undefined) {
+    totalPages = Math.max(Math.ceil(ladderEnd / 50), page + 1);
   }
 
   return (
     <div className="ladder-page activity-page">
-      <div className="ladder-toolbar toolbar desktopWidth px-0 py-3">
-        <div className={loading ? "div-disabled" : ""}>
+      <div className="ladder-bar desktopWidth">
+        <div className="activity-views">
           <SegmentedControl.Root
-            className="bracket-toggle slider-border w-[300px] grow-0"
-            defaultValue={URLbracket ?? "3v3"}
+            className="activity-view slider-border"
+            value={view}
+            onValueChange={(value) => ViewClick(value as ActivityView | "month")}
           >
-            {brackets().map((name) => (
-              <SegmentedControl.Item
-                key={name}
-                onClick={() => {
-                  BracketClick(bracketSlug(name));
-                }}
-                value={bracketSlug(name)}
-              >
-                {bracketLabels[name]}
-              </SegmentedControl.Item>
-            ))}
+            {viewLabels.map((option) => {
+              const locked = option.view == "month";
+              let className = "";
+              if (locked) {
+                className = "locked";
+              }
+              return (
+                <SegmentedControl.Item key={option.view} value={option.view} aria-disabled={locked} className={className}>
+                  {locked && <LockClosedIcon aria-label="Locked" />}
+                  <span className="activity-view-full">{option.label}</span>
+                  <span className="activity-view-short">{option.short}</span>
+                </SegmentedControl.Item>
+              );
+            })}
           </SegmentedControl.Root>
         </div>
-        <div className="toolbar-right">
-          <SegmentedControl.Root
-            className="activity-view slider-border w-[220px] grow-0"
-            value={view}
-            onValueChange={(value) => ViewClick(value as ActivityView)}
-          >
-            <SegmentedControl.Item value="day">24 Hours</SegmentedControl.Item>
-            <SegmentedControl.Item value="recent">Most Recent</SegmentedControl.Item>
-          </SegmentedControl.Root>
-          <RegionToggle defaultValue={URLregion ?? "us"} disabled={loading} onSelect={RegionClick} />
+        <div className="ladder-toolbar toolbar">
+          <div className={loading ? "div-disabled" : ""}>
+            <SegmentedControl.Root
+              className="bracket-toggle slider-border w-[300px] grow-0"
+              value={bracket}
+            >
+              {brackets().map((name) => (
+                <SegmentedControl.Item
+                  key={name}
+                  onClick={() => {
+                    BracketClick(bracketSlug(name));
+                  }}
+                  value={bracketSlug(name)}
+                >
+                  {bracketLabels[name]}
+                </SegmentedControl.Item>
+              ))}
+            </SegmentedControl.Root>
+          </div>
+          <div className="toolbar-right">
+            <RegionToggle value={region} disabled={loading} onSelect={RegionClick} />
+          </div>
         </div>
       </div>
       <div className="ladder-classes">
         <ClassFilter region={region} onChange={(classes, specs) => {
           setSelectedClasses(classes);
           setSelectedSpecs(specs);
+          backToFirstPage();
         }} />
       </div>
       <div className="desktopWidth">
         <LadderPagination
           page={page}
           onPageChange={handlePageChange}
+          totalPages={totalPages}
           size="compact"
           className=" pb-3"
           navClassName="flex justify-end grow-0"
           showCount
+          shownItems={shownItems}
         />
       </div>
       <Container className="desktopWidth justify-center">
@@ -411,9 +478,14 @@ function Activity() {
                     </Table.Cell>
                     <Table.Cell className="mobileOnly">
                       <MobileDetailsDialog
-                        region={region}
-                        realm={characterEntry.charSummary?.realm?.slug ?? characterEntry.currPvpEntry.character?.realm?.slug}
                         characterName={characterEntry.charSummary?.name ?? characterEntry.currPvpEntry.character?.name}
+                        className={characterEntry.charSummary?.character_class?.name}
+                        specName={specDisplayName(
+                          ladders,
+                          bracket,
+                          characterEntry.charSummary?.character_class?.name,
+                          characterEntry.spec || characterEntry.charSummary?.active_spec?.name
+                        )}
                       >
                         <MobileDetailRow label="Rank">
                           {characterEntry.currPvpEntry.rank}
@@ -423,16 +495,10 @@ function Activity() {
                           <span className={ratingClass(characterEntry)}>{characterEntry.currPvpEntry.rating}</span>
                           {ratingChange(characterEntry)}
                         </MobileDetailRow>
-                        <MobileDetailRow label="Player">{characterEntry.currPvpEntry.character?.name}</MobileDetailRow>
-                        <MobileDetailRow label="Class">
-                          <span style={{ color: `${ClassColor.get(characterEntry.charSummary?.character_class?.name ?? "")}` }}>
-                            {characterEntry.charSummary?.character_class?.name}
-                          </span>
-                        </MobileDetailRow>
-                        <MobileDetailRow label="Faction">{characterEntry.charSummary?.faction?.name}</MobileDetailRow>
                         <MobileDetailRow label="Server">
                           {realmName(characterEntry.charSummary?.realm ?? characterEntry.currPvpEntry.character?.realm)}
                         </MobileDetailRow>
+                        <MobileDetailRow label="Faction">{characterEntry.charSummary?.faction?.name}</MobileDetailRow>
                         <MobileDetailRow label="Wins" valueClassName="text-green-300">
                           {increasedGames(characterEntry).won}
                         </MobileDetailRow>
@@ -447,18 +513,13 @@ function Activity() {
               })}
             </Table.Body>
           </Table.Root>
-          {ladderData?.length == 0 && !loading && (
-            <Callout.Root color="red">
-              <Callout.Icon>
-                <InfoCircledIcon />
-              </Callout.Icon>
-              <Callout.Text>No Ladder Activity</Callout.Text>
-            </Callout.Root>
-          )}
+          {!loading && failed && <LadderNotice text="Could Not Load" />}
+          {!loading && !failed && ladderData?.length === 0 && <LadderNotice text="No Ladder Activity" />}
         </Card>
         <LadderPagination
           page={page}
           onPageChange={handlePageChange}
+          totalPages={totalPages}
           size="compact"
           className="pt-1 pb-10"
           navClassName="flex justify-end"
@@ -480,26 +541,53 @@ function Activity() {
       view
     );
   }
+  //a page that isn't full is where the ladder ends
+  function showRows(rows: Dragonblight.ActivityCharacterSummary[]) {
+    setLadderData(rows);
+    setFailed(false);
+    const end = page * 50 + rows.length;
+    if (rows.length < 50) {
+      setLadderEnd(end);
+      return;
+    }
+    setLadderEnd((known) => {
+      //the ladder has grown since
+      if (known !== undefined && known < end) {
+        return undefined;
+      }
+      return known;
+    });
+  }
   async function LadderData() {
     request.current++;
     const current = request.current;
     setLoading(true);
     setLadderData([]);
-    const rows = await fetchActivity();
-    //another view or bracket was picked before this one arrived
-    if (current !== request.current) {
-      return;
+    try {
+      const rows = (await fetchActivity()) ?? [];
+      //another view or bracket was picked before this one arrived
+      if (current !== request.current) {
+        return;
+      }
+      showRows(rows);
+    } catch (error) {
+      console.error(error);
+      if (current !== request.current) {
+        return;
+      }
+      //no rows, and the controls work again. It says nothing about where the ladder ends
+      setLadderData([]);
+      setFailed(true);
     }
-    setLadderData(rows);
     setLoading(false);
   }
   //new rows take the old ones' place without the page going blank, unless another list was picked meanwhile
   async function UpdateLadderData() {
     const current = request.current;
     try {
-      const rows = await fetchActivity();
+      const rows = (await fetchActivity()) ?? [];
       if (current === request.current) {
-        setLadderData(rows);
+        showRows(rows);
       }
     } catch {
       //the rows on screen stay

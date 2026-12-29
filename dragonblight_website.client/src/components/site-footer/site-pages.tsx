@@ -1,6 +1,7 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { Card } from "@radix-ui/themes";
 import { Link } from "react-router";
+import { Dragonblight } from "../../clients/Dragonblight";
 
 const discordUrl = "https://discord.gg/3P9em5bKQb";
 const patreonUrl = "https://www.patreon.com/cw/dragonblight/membership";
@@ -391,7 +392,7 @@ export function CookiePage() {
 
 export function PrivacyPage() {
   return (
-    <SitePage title="Privacy Policy" showUpdated>
+    <SitePage title="Privacy Policy" showUpdated updated="December 29, 2026">
       <p className="mt-4">
         This page explains what information Dragonblight handles, where it comes from, what it's used for, how long it's
         kept and what you can do about it.
@@ -399,7 +400,10 @@ export function PrivacyPage() {
 
       <Section title="The short version">
         <BulletList>
-          <li>There are no accounts. The site never asks for your name, email address, password or payment details.</li>
+          <li>
+            You don't need an account to use the site. Signing in with Battle.net and connecting Patreon are up to you, and
+            neither of them gives the site your password or payment details.
+          </li>
           <li>
             Most of what the site stores is public World of Warcraft character information that Blizzard already shows on
             its own armory.
@@ -452,6 +456,30 @@ export function PrivacyPage() {
             not as anything that names the account or the person. These guesses can be wrong.
           </li>
         </BulletList>
+      </Section>
+
+      <Section title="If you connect Patreon or add your Twitch">
+        <p className="mb-2">
+          Supporters can connect Patreon and add their Twitch name on the <PageLink to="/account">Account page</PageLink>.
+          If you do, the site keeps this alongside your Battle.net sign-in:
+        </p>
+        <BulletList>
+          <li>
+            <strong>Patreon:</strong> your Patreon account's ID number, whether your pledge to Dragonblight is active, when
+            it was last checked and when the next payment is due. It's used to show the supporter badge on your characters.
+            The site also keeps an encrypted access token from Patreon, which it uses to check again whether your pledge is
+            still active.
+          </li>
+          <li>
+            <strong>Twitch:</strong> your Twitch channel's name and ID number, either for the channel you typed or the one
+            Patreon shares. It's used to feature your stream on the home page while you're live and a supporter.
+          </li>
+        </BulletList>
+        <p className="mt-2">
+          The badge and your stream are public, so visitors can see that those characters and that channel belong to a
+          supporter. Characters you hide from alt lists don't show the badge. Disconnecting Patreon or removing your Twitch
+          name on the Account page removes what was kept for it, and so does having your account deleted.
+        </p>
       </Section>
 
       <Section title="When you visit the site">
@@ -535,6 +563,7 @@ export function PrivacyPage() {
             Rating history and the guesses about which characters belong to the same player are kept longer, because they're
             part of what profiles show.
           </li>
+          <li>Your Patreon connection and Twitch name are kept until you remove them or your account is deleted.</li>
           <li>Advertising partners and the statistics service keep what they collect for as long as their own policies say.</li>
         </BulletList>
       </Section>
@@ -565,6 +594,21 @@ export function PrivacyPage() {
 }
 
 export function SupportPage() {
+  const [patreonAvailable, setPatreonAvailable] = useState(false);
+  useEffect(() => {
+    let ignore = false;
+    new Dragonblight.SupporterClient().me()
+      .then((status) => {
+        if (!ignore) {
+          setPatreonAvailable(status?.patreonAvailable === true);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      ignore = true;
+    };
+  }, []);
+
   return (
     <SitePage title="Support Me">
       <p className="mt-4">
@@ -584,6 +628,7 @@ export function SupportPage() {
         >
           Support Dragonblight on Patreon
         </a>
+        {patreonAvailable && <p className="mt-3"><PageLink to="/account">Link your Patreon</PageLink></p>}
       </Section>
       <Section title="Other ways to help">
         <BulletList>

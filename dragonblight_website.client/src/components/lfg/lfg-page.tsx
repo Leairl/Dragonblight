@@ -1,10 +1,11 @@
-import { FormEvent, ReactNode, useCallback, useEffect, useState } from "react";
-import { Button, Callout, Flex, Tabs, Text, TextField } from "@radix-ui/themes";
+import { FormEvent, KeyboardEvent, useCallback, useEffect, useState } from "react";
+import { Button, Callout, Flex, Text, TextField } from "@radix-ui/themes";
+import { ExitIcon } from "@radix-ui/react-icons";
 import { useSearchParams } from "react-router";
-import { DashboardIcon, ListBulletIcon, PersonIcon } from "@radix-ui/react-icons";
 import { Dragonblight } from "../../clients/Dragonblight";
-import { bracketLabel, errorMessage, lfgClient, publishMe, signInHref, useLfgCatalog } from "./lfg-helpers";
+import { battleName, bracketLabel, errorMessage, lfgClient, publishMe, signInHref, useLfgCatalog } from "./lfg-helpers";
 import { GroupLink } from "./lfg-queue";
+import BattleNetMark from "./battle-net-mark";
 import LfgBoard from "./lfg-board";
 import MyLfg, { MyQueue } from "./my-lfg";
 import "./lfg.css";
@@ -68,21 +69,18 @@ export default function LfgPage() {
     setMe(await lfgClient.signOutOfLfg());
   }
 
-
   if (catalog && !catalog.available) {
     return (
       <div className="lfg-page">
         <h1 className="lfg-title">Find arena partners</h1>
-        <p className="lfg-subtitle">LFG is on retail and MoP Classic.</p>
+        <p className="lfg-muted">LFG is on retail and MoP Classic.</p>
       </div>
     );
   }
 
   return (
-    <div className="lfg-page lfg-page-tabs">
-      <header className="lfg-header">
-        <h1 className="lfg-title">Find arena partners</h1>
-      </header>
+    <div className="lfg-page" data-accent-color="jade">
+      <h1 className="sr-only">Find arena partners</h1>
 
       {signInError && (
         <Callout.Root color="red" mb="4">
@@ -100,91 +98,103 @@ export default function LfgPage() {
       )}
       {error && <Callout.Root color="red" mb="4"><Callout.Text>{error}</Callout.Text></Callout.Root>}
       {found && found.groupId && (
-        <Callout.Root color="blue" mb="4" variant="surface">
-          <Flex align="center" justify="between" gap="3" wrap="wrap">
-            <Callout.Text>
-              <strong>Group found.</strong> The queue matched you for {bracketLabel(found.bracket)}. The others are waiting
-              for you to accept or decline.
-            </Callout.Text>
-            <Button asChild size="2">
-              <GroupLink flavor={found.flavor} groupId={found.groupId}>See the group</GroupLink>
-            </Button>
-          </Flex>
-        </Callout.Root>
+        <div className="lfg-card flex items-center justify-between gap-3 mb-3">
+          <span className="lfg-heading">{bracketLabel(found.bracket)} match found</span>
+          <GroupLink flavor={found.flavor} groupId={found.groupId} className="lfg-button primary">See the group</GroupLink>
+        </div>
       )}
 
-      <Tabs.Root value={tab} onValueChange={setTab}>
-        {/* the tabs, with who's signed in at the row's right end */}
-        <div className="lfg-tabs-row">
-          <Tabs.List>
-            <Tabs.Trigger value="board">Board</Tabs.Trigger>
-            <Tabs.Trigger value="mine">My LFG</Tabs.Trigger>
-            <Tabs.Trigger value="queue">Queue</Tabs.Trigger>
-          </Tabs.List>
-          <SignInBox me={me} onSignOut={signOut} />
-        </div>
-        <Tabs.Content value="board" className="pt-4">
-          <LfgBoard catalog={catalog} me={me} onChange={setMe} />
-        </Tabs.Content>
-        <Tabs.Content value="mine" className="pt-4">
-          {me && !me.signedIn && <SignedOut onSignedIn={setMe} />}
-          {me?.signedIn && <MyLfg me={me} catalog={catalog} onChange={setMe} />}
-          {!me && !error && <Text color="gray">Loading…</Text>}
-        </Tabs.Content>
-        <Tabs.Content value="queue" className="pt-4">
-          {me && !me.signedIn && <SignedOut onSignedIn={setMe} />}
-          {me?.signedIn && <MyQueue me={me} catalog={catalog} onChange={setMe} />}
-          {!me && !error && <Text color="gray">Loading…</Text>}
-        </Tabs.Content>
-      </Tabs.Root>
-
-      {/* on phones the tabs are also at the bottom of the screen, in reach of a thumb */}
-      <nav className="lfg-bottom-tabs" aria-label="LFG sections">
-        <BottomTab label="Board" icon={<DashboardIcon />} on={tab === "board"} onClick={() => setTab("board")} />
-        <BottomTab label="My LFG" icon={<PersonIcon />} on={tab === "mine"} onClick={() => setTab("mine")} />
-        <BottomTab label="Queue" icon={<ListBulletIcon />} on={tab === "queue"} onClick={() => setTab("queue")} />
-      </nav>
+      <div className="lfg-views">
+        <Views tab={tab} queued={me?.queue?.length ?? 0} onPick={setTab} />
+        <SignInBox me={me} onSignOut={signOut} />
+      </div>
+      <div role="tabpanel" id="lfg-panel" aria-labelledby={`lfg-tab-${tab}`}>
+        {tab === "board" && <LfgBoard catalog={catalog} me={me} onChange={setMe} onMine={() => setTab("mine")} />}
+        {tab !== "board" && !me && !error && <Text color="gray">Loading…</Text>}
+        {tab !== "board" && me && !me.signedIn && <SignedOut onSignedIn={setMe} />}
+        {tab === "mine" && me?.signedIn && <MyLfg me={me} catalog={catalog} onChange={setMe} />}
+        {tab === "queue" && me?.signedIn && <MyQueue me={me} catalog={catalog} onChange={setMe} />}
+      </div>
     </div>
   );
 }
 
-function BottomTab({ label, icon, on, onClick }: { label: string; icon: ReactNode; on: boolean; onClick: () => void }) {
-  let className = "lfg-bottom-tab";
-  if (on) {
-    className += " on";
+const views = [
+  { value: "board", label: "Board" },
+  { value: "mine", label: "My LFG" },
+  { value: "queue", label: "Queue" },
+];
+
+//the page's three tabs as plain text; the left and right arrow keys move between them
+function Views({ tab, queued, onPick }: { tab: string; queued: number; onPick: (tab: string) => void }) {
+  function move(e: KeyboardEvent) {
+    let step = 0;
+    if (e.key === "ArrowRight") {
+      step = 1;
+    }
+    if (e.key === "ArrowLeft") {
+      step = views.length - 1;
+    }
+    if (step === 0) {
+      return;
+    }
+    e.preventDefault();
+    const next = views[(views.findIndex((v) => v.value === tab) + step) % views.length].value;
+    onPick(next);
+    document.getElementById(`lfg-tab-${next}`)?.focus();
   }
   return (
-    <button type="button" className={className} aria-current={on} onClick={onClick}>
-      {icon}
-      <span>{label}</span>
-    </button>
+    <div className="lfg-tabs" role="tablist" aria-label="LFG" onKeyDown={move}>
+      {views.map((v) => {
+        const on = v.value === tab;
+        let tabIndex = -1;
+        if (on) {
+          tabIndex = 0;
+        }
+        return (
+          <button key={v.value} id={`lfg-tab-${v.value}`} type="button" role="tab" aria-selected={on} aria-controls="lfg-panel"
+            tabIndex={tabIndex} onClick={() => onPick(v.value)}>
+            {v.label}
+            {v.value === "queue" && queued > 0 && <span className="lfg-count">{queued}</span>}
+          </button>
+        );
+      })}
+    </div>
   );
 }
-
-//the Battle.net sign-in page, coming back to this flavor's LFG page
 
 function SignInBox({ me, onSignOut }: { me: Dragonblight.LfgMeDto | null; onSignOut: () => void }) {
   if (!me) {
     return null;
   }
   if (!me.signedIn) {
-    return <Button asChild><a href={signInHref()}>Sign in with Battle.net</a></Button>;
+    return (
+      <div className="lfg-who">
+        <a href={signInHref()} className="lfg-sign-in" aria-label="Sign in with Battle.net">
+          <BattleNetMark />
+          <span>Sign in<span className="lfg-wide"> with Battle.net</span></span>
+        </a>
+      </div>
+    );
   }
+  const name = battleName(me.battleTag);
   return (
-    <Flex align="center" gap="3">
-      <span className="lfg-online-dot" aria-hidden />
-      <Text size="2" color="gray">Signed in as <Text weight="bold" color="gray" highContrast>{me.battleTag}</Text></Text>
-      <Button variant="soft" color="gray" size="1" onClick={onSignOut}>Sign out</Button>
-    </Flex>
+    <div className="lfg-who">
+      <b>{name}<span className="lfg-wide">{me.battleTag.slice(name.length)}</span></b>
+      <button type="button" className="lfg-text-link" onClick={onSignOut} aria-label="Sign out" title="Sign out">
+        <span className="lfg-wide">Sign out</span>
+        <ExitIcon className="lfg-narrow" width={17} height={17} aria-hidden />
+      </button>
+    </div>
   );
 }
 
 function SignedOut({ onSignedIn }: { onSignedIn: (me: Dragonblight.LfgMeDto) => void }) {
   return (
-    <Flex direction="column" gap="3" align="start">
-      <Button asChild><a href={signInHref()}>Sign in with Battle.net</a></Button>
+    <div className="lfg-card mt-3 flex flex-col items-start gap-4">
+      <a href={signInHref()} className="lfg-button primary">Sign in with Battle.net</a>
       {import.meta.env.DEV && <DevSignIn onSignedIn={onSignedIn} />}
-    </Flex>
+    </div>
   );
 }
 
@@ -205,7 +215,7 @@ export function DevSignIn({ onSignedIn }: { onSignedIn: (me: Dragonblight.LfgMeD
   }
   return (
     <form onSubmit={submit} className="lfg-dev-signin">
-      <Text size="1" color="amber">Development only: sign in without Battle.net, with one real character read from Blizzard</Text>
+      <Text size="1" color="amber">Development only</Text>
       <Flex gap="2" mt="2" wrap="wrap">
         <TextField.Root size="1" value={battleTag} onChange={(e) => setBattleTag(e.target.value)} aria-label="Test BattleTag" />
         <TextField.Root size="1" value={characterName} onChange={(e) => setCharacterName(e.target.value)} placeholder="Character" aria-label="Character name" />

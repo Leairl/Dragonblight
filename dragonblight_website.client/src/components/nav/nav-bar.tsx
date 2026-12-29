@@ -1,3 +1,4 @@
+import DragonLogo from "../dragon-logo/dragon-logo";
 import { ReactNode } from "react";
 import * as NavigationMenu from "@radix-ui/react-navigation-menu";
 import { Theme } from "@radix-ui/themes";
@@ -107,7 +108,7 @@ function NavBar() {
         <div className="site-nav-row">
           <div className="flex flex-none items-center">
             <Link to="/" className="flex-none" aria-label="Dragonblight home">
-              <img className="block h-11 w-11" src="/Nav/dragon.png" alt="" />
+              <DragonLogo />
             </Link>
             {/* on a phone the logo, this and the menu button all have to fit on one row */}
             <div className="flex flex-none items-center ml-4 max-[500px]:ml-2">

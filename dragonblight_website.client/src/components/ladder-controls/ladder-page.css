@@ -33,6 +33,120 @@
   max-width: none;
 }
 
+/* the period, bracket and region buttons: plain text over the artwork, the regions at the right end.
+   Each button's padding is half the gap to the next one, and the rows give the outer half back */
+.ladder-page .ladder-bar {
+  padding: 10px 0;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8), 0 0 14px rgba(0, 0, 0, 0.6);
+}
+.ladder-page .activity-views {
+  display: flex;
+  margin-left: -12px;
+}
+.ladder-page .ladder-bar .ladder-toolbar,
+.ladder-page .ladder-bar.ladder-toolbar {
+  display: flex;
+  flex-flow: row nowrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 9px;
+}
+.ladder-bar .bracket-toggle {
+  margin-left: -13px;
+}
+.ladder-page .ladder-bar .toolbar-right {
+  margin-right: -7px;
+}
+.ladder-bar .rt-SegmentedControlRoot {
+  grid-auto-columns: auto;
+  width: auto;
+  min-width: 0;
+  height: 34px;
+  background: none;
+  border: 0;
+}
+.ladder-bar .rt-SegmentedControlIndicator,
+.ladder-bar .rt-SegmentedControlItemSeparator {
+  display: none;
+}
+.ladder-bar .rt-SegmentedControlItem {
+  position: relative;
+  min-width: 0;
+  color: #c6ccd6;
+  text-shadow: inherit;
+  transition: color 0.15s ease;
+}
+.ladder-bar .rt-SegmentedControlItemLabel {
+  padding-inline: 12px;
+  background: none;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.ladder-bar .rt-SegmentedControlItem[data-state="on"] {
+  color: #ffffff;
+}
+/* Radix sets the weight on the two copies of the name it swaps between */
+.ladder-bar .rt-SegmentedControlItemLabel > span {
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.ladder-bar .rt-SegmentedControlItemLabel > .rt-SegmentedControlItemLabelActive,
+.ladder-bar .bracket-toggle .rt-SegmentedControlItemLabel > span {
+  font-weight: 600;
+}
+.ladder-bar .rt-SegmentedControlItem.locked {
+  color: #a0a8b5;
+}
+.ladder-bar .bracket-toggle {
+  height: 38px;
+}
+.ladder-bar .bracket-toggle .rt-SegmentedControlItemLabel {
+  padding-inline: 13px;
+  font-family: var(--font-display);
+  font-size: 16px;
+}
+/* the aurora's green under the open bracket */
+.ladder-bar .bracket-toggle .rt-SegmentedControlItem::after {
+  content: "";
+  position: absolute;
+  inset: auto 13px 2px;
+  height: 2px;
+  background: var(--db-aurora);
+  border-radius: 2px;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+.ladder-bar .bracket-toggle .rt-SegmentedControlItem[data-state="on"]::after {
+  opacity: 1;
+  box-shadow: 0 0 10px color-mix(in srgb, var(--db-aurora) 60%, transparent);
+}
+.ladder-bar .toolbar-right .rt-SegmentedControlItemLabel {
+  padding-inline: 7px;
+}
+.ladder-bar .region-flag {
+  width: 24px;
+  height: 16px;
+  object-fit: cover;
+  border-radius: 2px;
+  opacity: 0.7;
+  transition: opacity 0.15s ease;
+}
+.ladder-bar .rt-SegmentedControlItem[data-state="on"] .region-flag {
+  opacity: 1;
+  box-shadow: 0 0 0 2px var(--db-bg), 0 0 0 3px #ffffff;
+}
+@media (hover: hover) {
+  .ladder-bar .rt-SegmentedControlItem:not(.locked):hover {
+    color: #ffffff;
+  }
+  .ladder-bar .rt-SegmentedControlItem:hover .region-flag {
+    opacity: 1;
+  }
+  .ladder-bar .bracket-toggle .rt-SegmentedControlItem[data-state="off"]:hover::after {
+    opacity: 0.4;
+  }
+}
+
 /* the class filter as one frosted glass bar across the page */
 .ladder-page .class-filter,
 .ladder-page .ClassFilter {
@@ -193,19 +307,6 @@
   border-radius: 4px;
 }
 
-@media only screen and (max-width: 950px) {
-  /* the tabs and the flags share a row where they fit */
-  .ladder-page .ladder-toolbar.toolbar {
-    flex-flow: row wrap;
-    align-items: center;
-    justify-content: space-between;
-  }
-  .ladder-page .ladder-toolbar .toolbar-right {
-    align-self: auto;
-    flex-direction: row;
-  }
-}
-
 /* phones: two rows of classes, big enough to tap */
 @media only screen and (max-width: 640px) {
   /* set columns, or a long name pushes the Details button off the card */
@@ -260,27 +361,55 @@
     gap: 2px;
     font-size: 12px;
   }
-  .ladder-page .bracket-toggle {
-    width: 100%;
+  /* both rows fill the phone's width */
+  .ladder-page .activity-views {
+    margin-inline: -4px;
   }
-  .activity-page .toolbar-right {
-    width: 100%;
+  .ladder-page .ladder-bar .ladder-toolbar,
+  .ladder-page .ladder-bar.ladder-toolbar {
+    gap: 4px;
+  }
+  .ladder-bar .bracket-toggle {
+    margin-left: calc(-1 * clamp(3px, 1.6vw, 10px));
+  }
+  .ladder-page .ladder-bar .toolbar-right {
+    margin-right: -5px;
+  }
+  .ladder-bar .rt-SegmentedControlItemLabel {
+    padding-inline: 4px;
+  }
+  .ladder-bar .bracket-toggle .rt-SegmentedControlItemLabel {
+    padding-inline: clamp(3px, 1.6vw, 10px);
+    font-size: clamp(14px, 4.2vw, 16px);
+  }
+  .ladder-bar .bracket-toggle .rt-SegmentedControlItem::after {
+    inset-inline: clamp(3px, 1.6vw, 10px);
+  }
+  .ladder-bar .toolbar-right .rt-SegmentedControlItemLabel {
+    padding-inline: 5px;
   }
   .activity-page .activity-view {
-    flex: 1 1 0;
-    width: auto;
-    min-width: 0;
+    display: flex;
+    justify-content: space-between;
+    width: 100%;
   }
-  .activity-page .activity-view .rt-SegmentedControlItemLabel {
-    padding-inline: 4px;
-    font-size: 13px;
-    white-space: nowrap;
+  .activity-page .activity-view .rt-SegmentedControlItem {
+    flex: none;
+  }
+  .activity-page .activity-view-full {
+    display: none;
+  }
+  .activity-page .activity-view-short {
+    display: inline;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .ladder-page .class-filter-class img,
-  .ladder-page .ClassButton img {
+  .ladder-page .ClassButton img,
+  .ladder-bar .rt-SegmentedControlItem,
+  .ladder-bar .rt-SegmentedControlItem::after,
+  .ladder-bar .region-flag {
     transition: none;
   }
 }

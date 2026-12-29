@@ -1,13 +1,13 @@
-import { CSSProperties, ReactNode, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
-import { CalendarIcon, ChatBubbleIcon, CheckCircledIcon, Cross2Icon, ExternalLinkIcon, SpeakerLoudIcon } from "@radix-ui/react-icons";
+import { Cross2Icon, ExternalLinkIcon } from "@radix-ui/react-icons";
 import { Link } from "react-router";
 import { Dragonblight } from "../../clients/Dragonblight";
 import { classIcon, specIcon } from "../../helpers/classIconHelper";
 import { getFlavor } from "../../helpers/game-flavor";
 import { retailTier, TitleColors } from "../../helpers/ratingTierHelper";
-import { bracketLabel, classColor, compLabel, errorMessage, lfgClient, regionLabel, sortComps, timeAgo, voiceLabels } from "./lfg-helpers";
-import { CompChip, CopyBattleTag } from "./lfg-posting-card";
+import { bracketLabel, classColor, compLabel, errorMessage, lfgClient, signInHref, sortComps, timeAgo, voiceLabels } from "./lfg-helpers";
+import { ActiveLabel, CompChip, CopyBattleTag, RegionMark } from "./posting-parts";
 import { RatingHistoryChart } from "../profile/profile-rating/rating-history-dialog";
 
 //the board's player card, sliding in from the right: who they are, this season's record per bracket from Blizzard,
@@ -21,7 +21,7 @@ export default function LfgPlayerCard({ posting, catalog, onClose }: {
     <Dialog.Root open={!!posting} onOpenChange={(open) => { if (!open) { onClose(); } }}>
       <Dialog.Portal>
         <Dialog.Overlay className="lfg-sheet-overlay" />
-        <Dialog.Content className="lfg-sheet" aria-describedby={undefined}>
+        <Dialog.Content className="lfg-sheet dark" aria-describedby={undefined}>
           {posting && <Card key={posting.id} posting={posting} catalog={catalog} />}
         </Dialog.Content>
       </Dialog.Portal>
@@ -57,10 +57,6 @@ function Card({ posting, catalog }: { posting: Dragonblight.LfgPostingDto; catal
   const c = shown.character;
   const color = classColor(catalog, c.className);
   const comps = sortComps(shown.comps);
-  let kind = "Battle.net verified";
-  if (shown.example) {
-    kind = "Example";
-  }
   function toggleHistory(bracket: string) {
     if (history === bracket) {
       setHistory(null);
@@ -79,41 +75,37 @@ function Card({ posting, catalog }: { posting: Dragonblight.LfgPostingDto; catal
   const historyRecord = records.find((r) => r.bracket === history);
 
   return (
-    <div className="flex flex-col" style={{ "--class-color": color } as CSSProperties}>
-      <div className="lfg-sheet-top">
-        <span className="flex items-center gap-1.5">
-          Player profile · {kind}
-          {!shown.example && <CheckCircledIcon className="text-sky-400" aria-hidden />}
-        </span>
-        <Dialog.Close className="lfg-icon-button" aria-label="Close"><Cross2Icon width={18} height={18} /></Dialog.Close>
-      </div>
-
+    <div className="flex flex-col" data-accent-color="jade">
       <header className="lfg-sheet-header">
-        <img className="lfg-sheet-icon" src={specIcon(c.className, shown.spec)} alt="" loading="lazy"
+        <img src={specIcon(c.className, shown.spec)} alt="" loading="lazy"
           onError={(e) => { e.currentTarget.src = classIcon(c.className); }} />
-        <div className="min-w-0">
-          <Dialog.Title className="lfg-sheet-name">{c.name}</Dialog.Title>
-          <div className="text-[15px] text-white/60">
-            {c.level} <span style={{ color }}>{shown.spec} {c.className}</span> · {c.realmName} ({regionLabel(c.region)})
+        <div>
+          <div className="flex items-center gap-2.5">
+            <Dialog.Title className="lfg-sheet-name" style={{ color }}>{c.name}</Dialog.Title>
+            <RegionMark region={c.region} />
           </div>
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            {shown.example && <span className="lfg-example-tag">Example</span>}
-            {!shown.example && <span className="lfg-badge"><CheckCircledIcon className="text-sky-400" aria-hidden />Battle.net Verified</span>}
+          <div className="text-[15px] text-white/65">{c.level} {shown.spec} {c.className} · {c.realmName}</div>
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 lfg-muted">
+            {shown.example && <span>Example</span>}
+            {!shown.example && <span>Battle.net verified</span>}
             <Faction faction={player?.faction} />
-            {shown.lastActiveAt && <span className="lfg-badge">Last active: {timeAgo(shown.lastActiveAt)}</span>}
+            {!shown.example && <span>Posted {timeAgo(shown.createdAt)}</span>}
+            {shown.lastActiveAt && <span className="whitespace-nowrap">Active <ActiveLabel at={shown.lastActiveAt} /></span>}
           </div>
         </div>
+        <Dialog.Close className="lfg-icon-button" aria-label="Close"><Cross2Icon width={18} height={18} /></Dialog.Close>
       </header>
 
-      <div className="flex flex-wrap items-center gap-2 pb-6">
-        {!shown.example && <CopyBattleTag battleTag={shown.battleTag} full />}
-        <Link to={`/profile/${c.region}/${c.realmSlug}/${c.name}`} className="lfg-ghost-button">
+      <div className="flex flex-wrap items-center gap-2">
+        {!shown.example && shown.battleTag && <CopyBattleTag battleTag={shown.battleTag} primary />}
+        {!shown.example && !shown.battleTag && <a href={signInHref()} className="lfg-button primary">Sign in with Battle.net</a>}
+        <Link to={`/profile/${c.region}/${c.realmSlug}/${c.name}`} className="lfg-button">
           Armory profile <ExternalLinkIcon aria-hidden />
         </Link>
       </div>
 
       <section className="lfg-sheet-section">
-        <h3 className="lfg-sheet-heading">Key ratings</h3>
+        <h3 className="lfg-heading">Key ratings</h3>
         {error && <p className="text-sm text-red-300">{error}</p>}
         <div className={`grid gap-3 sm:grid-cols-2 ${teamColumns}`}>
           {!player && !error && [0, 1].map((i) => <div key={i} className="lfg-record lfg-record-loading" />)}
@@ -145,7 +137,7 @@ function Card({ posting, catalog }: { posting: Dragonblight.LfgPostingDto; catal
       </section>
 
       <section className="lfg-sheet-section">
-        <h3 className="lfg-sheet-heading">Looking for · {bracketLabel(shown.bracket)}</h3>
+        <h3 className="lfg-heading">Looking for · {bracketLabel(shown.bracket)}</h3>
         <ul className="lfg-sheet-list">
           {comps.map((comp) => (
             <li key={comp.join("+")}>
@@ -162,28 +154,28 @@ function Card({ posting, catalog }: { posting: Dragonblight.LfgPostingDto; catal
   );
 }
 
-//voice, schedule and the note, one row each with its icon; only the ones the poster filled in
+//voice, schedule and the note, one row each; only the ones the poster filled in
 function Availability({ posting }: { posting: Dragonblight.LfgPostingDto }) {
-  const items: { label: string; value: string; icon: ReactNode }[] = [];
+  const items: { label: string; value: string }[] = [];
   if (posting.voice && voiceLabels[posting.voice]) {
-    items.push({ label: "Voice", value: voiceLabels[posting.voice], icon: <SpeakerLoudIcon /> });
+    items.push({ label: "Voice", value: voiceLabels[posting.voice] });
   }
   if (posting.schedule) {
-    items.push({ label: "Schedule", value: posting.schedule, icon: <CalendarIcon /> });
+    items.push({ label: "Schedule", value: posting.schedule });
   }
   if (posting.note) {
-    items.push({ label: "Notes", value: posting.note, icon: <ChatBubbleIcon /> });
+    items.push({ label: "Note", value: posting.note });
   }
   if (items.length === 0) {
     return null;
   }
   return (
     <section className="lfg-sheet-section">
-      <h3 className="lfg-sheet-heading">Availability, voice & preferences</h3>
-      <dl className="lfg-facts">
+      <h3 className="lfg-heading">Details</h3>
+      <dl className="lfg-sheet-list">
         {items.map((item) => (
           <div key={item.label} className="lfg-fact">
-            <dt><span className="lfg-fact-icon" aria-hidden>{item.icon}</span>{item.label}</dt>
+            <dt>{item.label}</dt>
             <dd>{item.value}</dd>
           </div>
         ))}
@@ -203,16 +195,16 @@ function Equipment({ gear }: { gear: Dragonblight.LfgGearDto | undefined }) {
   const shown = stats.filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
   return (
     <section className="lfg-sheet-section">
-      <h3 className="lfg-sheet-heading">Equipment & stats</h3>
+      <h3 className="lfg-heading">Equipment & stats</h3>
       <div className="lfg-gear">
-        <div className="lfg-stat lfg-stat-ilvl">
+        <div className="lfg-stat">
           <span>Item level</span>
-          <b>{gear.itemLevel}</b>
+          <b className="lfg-number">{gear.itemLevel}</b>
         </div>
         {shown.map(([name, value]) => (
           <div key={name} className="lfg-stat">
             <span>{name}</span>
-            <b>{value.toFixed(1)}%</b>
+            <b className="lfg-number">{value.toFixed(1)}%</b>
           </div>
         ))}
       </div>
@@ -232,7 +224,7 @@ function Faction({ faction }: { faction: string | undefined }) {
     return null;
   }
   return (
-    <span className="lfg-badge">
+    <span className="inline-flex items-center gap-1.5">
       <img src={`/Factions/${name}.png`} alt="" className="w-3.5 h-3.5 object-contain" />{name}
     </span>
   );
@@ -297,7 +289,7 @@ function Record({ record, spec, icons, historyOpen, onHistory }: {
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <div className="lfg-record-name">{bracketName(record)}</div>
-          {spec && <div className="text-xs text-white/45 truncate">{spec}</div>}
+          {spec && <div className="text-[13px] text-white/60 truncate">{spec}</div>}
         </div>
         {title && (
           <span className={`lfg-record-title ${TitleColors(title)}`}>
@@ -308,24 +300,24 @@ function Record({ record, spec, icons, historyOpen, onHistory }: {
         )}
       </div>
       <div className="mt-3 flex items-baseline gap-1.5 whitespace-nowrap">
-        <span className="font-display text-[28px] leading-none font-bold">{ratingText}</span>
-        <span className="text-xs font-semibold text-white/50">CR</span>
+        <span className="lfg-number text-[30px]!">{ratingText}</span>
+        <span className="text-[13px] font-semibold text-white/60">CR</span>
         {record.best > 0 && (
-          <span className="ml-auto text-xs text-white/45 tabular-nums">XP <b className="text-white/75 font-semibold">{record.best.toLocaleString()}</b></span>
+          <span className="ml-auto text-[13px] text-white/60 tabular-nums">XP <b className="text-white/75 font-semibold">{record.best.toLocaleString()}</b></span>
         )}
       </div>
       <div className="mt-3 flex items-center gap-3">
         <div className="min-w-0 flex-1">
           {games > 0 && (
             <>
-              <div className="flex justify-between text-xs tabular-nums">
+              <div className="flex justify-between text-[13px] tabular-nums">
                 <span className="text-white/60">{record.won}W – {record.lost}L</span>
                 <span className="text-white/75 font-semibold">{rate.toFixed(1)}%</span>
               </div>
               <div className="lfg-winrate" aria-hidden><span style={{ width: `${rate}%` }} /></div>
             </>
           )}
-          {games === 0 && <span className="text-xs text-white/40">No games this season</span>}
+          {games === 0 && <span className="text-[13px] text-white/60">No games this season</span>}
         </div>
         {record.rating > 0 && (
           <button type="button" className={historyButtonClass(historyOpen)} onClick={onHistory} aria-pressed={historyOpen}
@@ -340,9 +332,9 @@ function Record({ record, spec, icons, historyOpen, onHistory }: {
 
 function historyButtonClass(open: boolean): string {
   if (open) {
-    return "lfg-trend-button on";
+    return "lfg-icon-button on";
   }
-  return "lfg-trend-button";
+  return "lfg-icon-button";
 }
 
 //a line going up, for the rating history button

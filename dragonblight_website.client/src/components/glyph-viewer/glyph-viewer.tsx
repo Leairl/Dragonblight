@@ -1,5 +1,5 @@
 import React from 'react';
-import {  Heading, Skeleton } from "@radix-ui/themes";
+import { Heading } from "@radix-ui/themes";
 import '../talent-viewer/talent-viewer.css';
 import LoadingSpinner from '../loading-spinner/loading-spinner';
 import { useCharacterTalents } from '../talent-viewer/use-character-talents';
@@ -45,10 +45,10 @@ const GlyphViewer: React.FC<GlyphViewerProps> = (props) => {
         if (g == 'Minor Glyphs') {
           glyphType = 1;
         }
-        glyphs.push(loading ? GetSkeletonGlyph() : GetGlyph(i, glyphType))
+        glyphs.push(GetGlyph(i, glyphType))
       })
     return(
-      <div className='grid'>
+      <div className='grid' key={g}>
         <Heading size="3" className={'mt-3 mb-3 ml-2'}>{g}</Heading>
         <div className = 'flex-wrap justify-between max-[800px]:justify-center m-2 flex flex-row'>
         {glyphs}
@@ -56,21 +56,10 @@ const GlyphViewer: React.FC<GlyphViewerProps> = (props) => {
       </div>
     )
     }
-    function GetSkeletonGlyph(): React.JSX.Element {
-
-      return(
-          <div className='min-w-[200px] grow py-1 flex flex-row items-center'>
-            <Skeleton width="40px" height="40px">
-            </Skeleton>
-            <Skeleton className='ml-1'width="1px" height="10px">
-            </Skeleton>
-          </div>
-      )
-    }
     function GetGlyph(i: number, glyphType: number): React.JSX.Element {
 
       return(
-          <Card className='min-w-[300px] my-2 p-2 flex flex-row items-center'>
+          <Card key={i} className='min-w-[300px] my-2 p-2 flex flex-row items-center'>
             <div className='w-[44px] h-[44px] mr-3'>
             <a className="block w-[40px] h-[40px] talentIcon"
                                                         href={getActiveGlyphIcon(i, glyphType) == 0 

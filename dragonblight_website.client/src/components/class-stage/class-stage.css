@@ -1,21 +1,25 @@
 /* The character's feet and the middle of the platform meet on one line, --stage-ground above the card's bottom.
    helpers/plant-model.ts reads it too */
 .stage-card {
-  --stage-ground: 165px;
-  --platform-width: min(560px, 34vw);
+  --stage-ground: 185px;
+  --platform-width: min(490px, 29.75vw);
   --render-height: min(790px, 56vw);
   /* Radix cards cut off whatever runs past their edge, which would end the snow in a straight line */
   contain: none;
 }
 /* room under the feet for the front of the platform */
 .stage-card .paperdoll {
-  min-height: 680px;
+  min-height: 700px;
 }
 .class-stage {
   position: absolute;
-  inset: 0;
-  /* the snow and light may run past the card's sides and bottom, but not over the name card above */
-  clip-path: inset(0 -120px -90px);
+  inset: 0 -120px;
+  /* the snow, light and platform thin out to nothing before every edge of this box. Cut off by a clip instead, they
+     end in a straight line, across the expansion cards or beside the gear, at any camera distance */
+  mask-image: linear-gradient(to bottom, transparent, #000 110px, #000 calc(100% - 100px), rgba(0, 0, 0, 0.45) calc(100% - 45px), transparent calc(100% - 4px)), linear-gradient(to right, transparent, #000 190px, #000 calc(100% - 190px), transparent);
+  mask-composite: intersect;
+  /* zoomed in, the platform is wider than the page, which would let it scroll sideways */
+  overflow: clip;
   pointer-events: none;
   user-select: none;
 }
@@ -67,13 +71,13 @@
 /* drifting snow over the platform's base, in the artwork's own blue-grey. Every bank ends inside the box */
 .stage-mist {
   --ground-w: calc(var(--w) * 1.9);
-  --ground-h: calc(var(--w) * 0.5);
-  top: calc(var(--w) * -0.02);
+  --ground-h: calc(var(--w) * 0.44);
+  top: calc(var(--w) * -0.05);
   background:
-    radial-gradient(24% 26% at 25% 42%, rgba(126, 154, 174, 0.42), transparent),
-    radial-gradient(23% 24% at 76% 46%, rgba(126, 154, 174, 0.4), transparent),
-    radial-gradient(20% 18% at 39% 68%, rgba(120, 148, 168, 0.4), transparent),
-    radial-gradient(21% 17% at 62% 71%, rgba(120, 148, 168, 0.42), transparent),
+    radial-gradient(24% 26% at 25% 42%, rgba(126, 154, 174, 0.5), transparent),
+    radial-gradient(23% 24% at 76% 46%, rgba(126, 154, 174, 0.48), transparent),
+    radial-gradient(20% 18% at 39% 68%, rgba(120, 148, 168, 0.48), transparent),
+    radial-gradient(21% 17% at 62% 71%, rgba(120, 148, 168, 0.5), transparent),
     radial-gradient(48% 32% at 50% 64%, rgba(92, 118, 138, 0.42), transparent);
 }
 /* under the character */
@@ -83,22 +87,25 @@
   top: calc(var(--ground-h) / -2);
   background: radial-gradient(closest-side, rgba(0, 0, 0, 0.6), transparent);
 }
-/* the pictures carry a dark haze up to their top edge, so they fade in under the name rather than end in a line */
+/* the pictures carry a dark haze up to their top edge: the stage's mask fades them in under the name */
 .stage-figure {
   position: absolute;
-  inset: 0 -120px -90px;
-  mask-image: linear-gradient(to bottom, transparent, #000 110px);
+  inset: 0;
+}
+/* a zoomed-in character is cut by the bottom of the viewer's canvas */
+.stage-card #model3d {
+  mask-image: linear-gradient(to top, transparent, #000 70px);
 }
 /* Blizzard draws every race standing 20% above the bottom of a 4:3 picture */
 .stage-render {
   position: absolute;
   left: 50%;
-  bottom: calc(90px + var(--stage-ground) - var(--render-height) * 0.195);
+  bottom: calc(var(--stage-ground) - var(--render-height) * 0.195);
   height: var(--render-height);
   aspect-ratio: 4 / 3;
   transform: translateX(-50%);
   /* weapon glows reach the picture's edge, which would show as a straight cut */
-  mask-image: linear-gradient(to top, transparent, #000 9%), linear-gradient(to right, transparent 8%, #000 30%, #000 70%, transparent 92%);
+  mask-image: linear-gradient(to top, transparent, #000 9%), linear-gradient(to right, transparent, #000 12%, #000 88%, transparent);
   mask-composite: intersect;
 }
 .stage-render img {
@@ -109,17 +116,6 @@
   max-width: none;
   object-fit: contain;
 }
-/* enchant glows are painted into the picture. At the hands and beyond, where they spill over the gear, a muted copy
-   takes over from the colored one. The two masks are each other's opposite */
-.stage-render-color {
-  mask-image: linear-gradient(to bottom, #000 42%, transparent 52%), linear-gradient(to right, transparent 33%, #000 42%, #000 58%, transparent 67%);
-  mask-composite: add;
-}
-.stage-render-muted {
-  filter: saturate(0.3) brightness(0.6);
-  mask-image: linear-gradient(to bottom, transparent 42%, #000 52%), linear-gradient(to right, #000 33%, transparent 42%, transparent 58%, #000 67%);
-  mask-composite: intersect;
-}
 .stage-render-tauren {
   --render-height: min(690px, 48vw);
 }
@@ -129,9 +125,9 @@
     --stage-ground: 100px;
     --render-height: 700px;
   }
-  /* the picture is wider than the screen, which would let the page scroll sideways */
   .class-stage {
-    overflow: hidden;
+    inset: 0;
+    mask-image: linear-gradient(to bottom, transparent, #000 110px, #000 calc(100% - 60px), transparent);
   }
   .stage-platform-layer {
     display: none;

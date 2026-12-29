@@ -1,17 +1,17 @@
 import { CSSProperties, FormEvent, ReactNode, useState } from "react";
-import { Button, Callout, Flex, IconButton, SegmentedControl, Select, Table, Text, TextArea, TextField, Tooltip } from "@radix-ui/themes";
+import { Button, Callout, Select } from "@radix-ui/themes";
 import { ReloadIcon } from "@radix-ui/react-icons";
 import { useNavigate } from "react-router";
 import { Dragonblight } from "../../clients/Dragonblight";
 import { classIcon, specIcon } from "../../helpers/classIconHelper";
 import { getFlavor } from "../../helpers/game-flavor";
-import { classColor, errorMessage, fitsShape, lfgClient, postable, regionLabel, timeAgo, voiceLabels } from "./lfg-helpers";
+import { classColor, errorMessage, fitsShape, lfgClient, postable, timeAgo, voiceLabels } from "./lfg-helpers";
 import CompositionPicker from "./composition-picker";
-import LfgPostingCard from "./lfg-posting-card";
+import PostingTable, { Character, Ratings } from "./posting-table";
+import { BracketTabs } from "./posting-parts";
 import { QueueButton, QueuePanel } from "./lfg-queue";
 
-//the signed-in player's own LFG in this flavor: their characters in one column; posting one, and their postings,
-//in the other
+//the signed-in player's own LFG in this flavor: their postings, then their characters beside the posting form
 export default function MyLfg({ me, catalog, onChange }: {
   me: Dragonblight.LfgMeDto;
   catalog: Dragonblight.LfgCatalogDto | null;
@@ -19,30 +19,22 @@ export default function MyLfg({ me, catalog, onChange }: {
 }) {
   const postCharacters = postable(me.characters, catalog);
   return (
-    <div className="grid gap-4 lg:grid-cols-2 items-start">
-      <Characters characters={me.characters} catalog={catalog} onChange={onChange} />
-      <Flex direction="column" gap="4">
-        {postCharacters.length > 0 && <NewPosting characters={postCharacters} catalog={catalog} onChange={onChange} />}
-        {me.characters.length > 0 && postCharacters.length === 0 && (
-          <Section title="Post a character">
-            <Text size="2" color="gray">Only level {catalog?.postingLevel ?? 90} characters can post.</Text>
-          </Section>
+    <div className="flex flex-col gap-6 pt-3">
+      <Section title={`Your postings (${me.postings.length})`}>
+        {me.postings.length === 0 && <div className="lfg-card lfg-muted">Nothing posted yet</div>}
+        {me.postings.length > 0 && (
+          <PostingTable postings={me.postings} catalog={catalog} action={(p) => <ClosePosting id={p.id} onChange={onChange} />} />
         )}
-        <Section title={`Your postings (${me.postings.length})`}>
-          {me.postings.length === 0 && (
-            <Text size="2" color="gray">Nothing posted yet.</Text>
-          )}
-          {me.postings.length > 0 && (
-            <>
-              <div className="@container"><div className="grid gap-3 @2xl:grid-cols-2">
-                {me.postings.map((p) => (
-                  <LfgPostingCard key={p.id} posting={p} catalog={catalog} actions={<ClosePosting id={p.id} onChange={onChange} />} />
-                ))}
-              </div></div>
-            </>
-          )}
+      </Section>
+      <div className="grid gap-6 lg:grid-cols-2 items-start">
+        <Section title="Post a character">
+          <div className="lfg-card">
+            {postCharacters.length > 0 && <NewPosting characters={postCharacters} catalog={catalog} onChange={onChange} />}
+            {postCharacters.length === 0 && <span className="lfg-muted">No level {catalog?.postingLevel ?? 90} characters</span>}
+          </div>
         </Section>
-      </Flex>
+        <Characters characters={me.characters} catalog={catalog} onChange={onChange} />
+      </div>
     </div>
   );
 }
@@ -53,59 +45,28 @@ export function MyQueue({ me, catalog, onChange }: {
   catalog: Dragonblight.LfgCatalogDto | null;
   onChange: (me: Dragonblight.LfgMeDto) => void;
 }) {
-  //two columns of about 560px each, however wide the screen
   return (
-    <div className="grid gap-4 lg:grid-cols-2 items-start max-w-[1132px]">
-      <Section title="Queue" action={import.meta.env.DEV && <DevTestMatch hasPosting={me.postings.length > 0} />}>
-        <QueuePanel me={me} catalog={catalog} onChange={onChange} />
-      </Section>
-      <Section title="Queue a posting">
-        {me.postings.length === 0 && (
-          <Text size="2" color="gray">No postings yet.</Text>
-        )}
-        {me.postings.length > 0 && (
-          <div className="@container"><div className="grid gap-3 @2xl:grid-cols-2">
-            {me.postings.map((p) => (
-              <LfgPostingCard key={p.id} posting={p} catalog={catalog} actions={<QueueButton posting={p} me={me} onChange={onChange} />} />
-            ))}
-          </div></div>
-        )}
-      </Section>
+    <div className="flex flex-col gap-4 pt-3">
+      <QueuePanel me={me} catalog={catalog} onChange={onChange} />
+      {me.postings.length === 0 && <div className="lfg-card lfg-muted">Nothing posted yet</div>}
+      {me.postings.length > 0 && (
+        <PostingTable postings={me.postings} catalog={catalog} action={(p) => <QueueButton posting={p} me={me} onChange={onChange} />} />
+      )}
+      {import.meta.env.DEV && <DevTestMatch hasPosting={me.postings.length > 0} />}
     </div>
   );
 }
 
 function Section({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
   return (
-    <section className="lfg-section">
-      <Flex justify="between" align="center" mb="3" gap="3">
-        <h2 className="lfg-section-title">{title}</h2>
+    <section className="min-w-0">
+      <div className="flex items-center justify-between gap-3 min-h-9 mb-1">
+        <h2 className="lfg-heading whitespace-nowrap">{title}</h2>
         {action}
-      </Flex>
+      </div>
       {children}
     </section>
   );
-}
-
-//a rating, or a dash when there isn't one
-function Rating({ value }: { value: number }) {
-  if (!value) {
-    return <Text color="gray">–</Text>;
-  }
-  return <>{value}</>;
-}
-
-//"CR / XP", with a dash for a rating that isn't there
-function RatingPair({ current, best }: { current: number; best: number }) {
-  let currentText: ReactNode = <Text color="gray">–</Text>;
-  if (current) {
-    currentText = current;
-  }
-  let bestText: ReactNode = <Text color="gray">–</Text>;
-  if (best) {
-    bestText = best;
-  }
-  return <>{currentText} <Text color="gray">/</Text> {bestText}</>;
 }
 
 //characters shown before "Show all"
@@ -152,56 +113,55 @@ function Characters({ characters, catalog, onChange }: {
       iconClass = "animate-spin";
     }
     action = (
-      <Tooltip content="Refresh ratings from Blizzard">
-        <IconButton size="2" variant="ghost" color="gray" disabled={refreshing} onClick={refresh} aria-label="Refresh ratings">
+      <span className="flex items-center gap-1 lfg-muted whitespace-nowrap">
+        {updated}
+        <button type="button" className="lfg-icon-button" disabled={refreshing} onClick={refresh}
+          aria-label="Refresh ratings" title="Refresh ratings">
           <ReloadIcon className={iconClass} />
-        </IconButton>
-      </Tooltip>
+        </button>
+      </span>
     );
   }
 
-  //MoP Classic has 5v5; only its XP is shown, since there's no 5v5 to post in
+  //MoP Classic has 5v5; only its best rating is shown, since there's no 5v5 to post in
   const fives = getFlavor() === "classic";
+  let tableClass = "lfg-characters";
+  if (fives) {
+    tableClass += " fives";
+  }
 
   return (
     <Section title={`Your characters (${characters.length})`} action={action}>
       {error && <Callout.Root color="red" mb="3"><Callout.Text>{error}</Callout.Text></Callout.Root>}
-      {characters.length === 0 && (
-        <Text size="2" color="gray">No characters found.</Text>
-      )}
+      {characters.length === 0 && <div className="lfg-card lfg-muted">No characters found</div>}
       {characters.length > 0 && (
-        <>
-          {updated && <Text as="p" size="1" color="gray" mb="3">Updated {updated}</Text>}
-          <Table.Root size="1">
-            <Table.Header>
-              <Table.Row>
-                <Table.ColumnHeaderCell>Character</Table.ColumnHeaderCell>
-                <Table.ColumnHeaderCell justify="end">2v2 CR / XP</Table.ColumnHeaderCell>
-                <Table.ColumnHeaderCell justify="end">3v3 CR / XP</Table.ColumnHeaderCell>
-                {fives && <Table.ColumnHeaderCell justify="end">5v5 XP</Table.ColumnHeaderCell>}
-              </Table.Row>
-            </Table.Header>
-            <Table.Body>
-              {shown.map((c) => (
-                <Table.Row key={c.id} align="center">
-                  <Table.Cell>
-                    <Text weight="bold" style={{ color: classColor(catalog, c.className) }}>{c.name}</Text>
-                    <Text as="div" size="1" color="gray">{c.level} {c.className} · {c.realmName} ({regionLabel(c.region)})</Text>
-                  </Table.Cell>
-                  <Table.Cell justify="end" className="tabular-nums whitespace-nowrap"><RatingPair current={c.rating2v2} best={c.best2v2} /></Table.Cell>
-                  <Table.Cell justify="end" className="tabular-nums whitespace-nowrap"><RatingPair current={c.rating3v3} best={c.best3v3} /></Table.Cell>
-                  {fives && <Table.Cell justify="end" className="tabular-nums whitespace-nowrap"><Rating value={c.best5v5} /></Table.Cell>}
-                </Table.Row>
-              ))}
-            </Table.Body>
-          </Table.Root>
-          {characters.length > FIRST_CHARACTERS && (
-            <Button size="1" variant="ghost" mt="3" onClick={() => setShowAll(!showAll)}>
-              {showAll && "Show fewer"}
-              {!showAll && `Show all ${characters.length}`}
-            </Button>
-          )}
-        </>
+        <div className="lfg-table-box">
+          <div className={tableClass} role="table">
+            <div className="lfg-row lfg-row-head" role="row">
+              <span role="columnheader">Character</span>
+              <span className="lfg-cell-3v3" role="columnheader">3v3</span>
+              <span className="lfg-cell-2v2" role="columnheader">2v2</span>
+              {fives && <span className="lfg-cell-5v5" role="columnheader">5v5</span>}
+            </div>
+            {shown.map((c) => (
+              <div key={c.id} className="lfg-row" role="row">
+                <div role="cell">
+                  <Character className={c.className} level={c.level} realm={c.realmName} region={c.region}
+                    name={<span className="lfg-name" style={{ color: classColor(catalog, c.className) }}>{c.name}</span>} />
+                </div>
+                <div className="lfg-cell-3v3" role="cell"><Ratings current={c.rating3v3} best={c.best3v3} /></div>
+                <div className="lfg-cell-2v2" role="cell"><Ratings current={c.rating2v2} best={c.best2v2} /></div>
+                {fives && <div className="lfg-cell-5v5" role="cell"><Ratings current={0} best={c.best5v5} /></div>}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+      {characters.length > FIRST_CHARACTERS && (
+        <button type="button" className="lfg-text-link mt-3" onClick={() => setShowAll(!showAll)}>
+          {showAll && "Show fewer"}
+          {!showAll && `Show all ${characters.length}`}
+        </button>
       )}
     </Section>
   );
@@ -222,7 +182,7 @@ function DevTestMatch({ hasPosting }: { hasPosting: boolean }) {
     }
   }
   return (
-    <Button size="1" variant="soft" color="amber" disabled={busy || !hasPosting} onClick={run}
+    <Button size="1" variant="soft" color="amber" className="self-start" disabled={busy || !hasPosting} onClick={run}
       title="Development only: a found group with a test Resto Druid and Frost Mage">
       Test match
     </Button>
@@ -232,12 +192,11 @@ function DevTestMatch({ hasPosting }: { hasPosting: boolean }) {
 //the voice dropdown's "not set" (Radix selects can't hold an empty value)
 const NO_VOICE = "unset";
 
-//compact: the narrow version beside the board, with every field on its own row
-export function NewPosting({ characters, catalog, onChange, compact }: {
+//the form that puts a character on the board, on My LFG and over the board
+export function NewPosting({ characters, catalog, onChange }: {
   characters: Dragonblight.LfgCharacterDto[];
   catalog: Dragonblight.LfgCatalogDto | null;
   onChange: (me: Dragonblight.LfgMeDto) => void;
-  compact?: boolean;
 }) {
   const [characterChoice, setCharacterId] = useState("");
   const [bracket, setBracket] = useState<Dragonblight.LfgBracket>(Dragonblight.LfgBracket.ThreeVsThree);
@@ -291,95 +250,84 @@ export function NewPosting({ characters, catalog, onChange, compact }: {
   if (saving) {
     postLabel = "Posting…";
   }
-  let fieldsClass = "flex flex-wrap gap-x-5 gap-y-3";
-  let postClass = "self-start";
-  if (compact) {
-    fieldsClass = "flex flex-col gap-3";
-    postClass = "w-full";
-  }
-
   return (
-    <Section title="Post a character">
-      <form onSubmit={submit}>
-        <Flex direction="column" gap="3">
-          <div className={fieldsClass}>
-            <label className="flex flex-col gap-1 min-w-0">
-              <Text size="2" weight="medium">Character</Text>
-              <Select.Root value={String(character?.id ?? "")} onValueChange={setCharacterId}>
-                <Select.Trigger className="min-w-56" />
-                <Select.Content position="popper">
-                  {characters.map((c) => (
-                    <Select.Item key={c.id} value={String(c.id)}>
-                      <span style={{ color: classColor(catalog, c.className) }} className="font-medium">{c.name}</span>
-                      <span className="text-white/50"> - {c.realmName}</span>
-                    </Select.Item>
-                  ))}
-                </Select.Content>
-              </Select.Root>
-            </label>
-            <div className="flex flex-col gap-1">
-              <Text size="2" weight="medium" id="lfg-spec-label">Spec</Text>
-              <div className="flex gap-1.5" role="radiogroup" aria-labelledby="lfg-spec-label"
-                style={{ "--slot-color": classColor(catalog, character?.className) } as CSSProperties}>
-                {specs.map((s) => {
-                  const on = s.name === spec;
-                  let className = "lfg-spec-pick";
-                  if (on) {
-                    className += " on";
-                  }
-                  return (
-                    <button key={s.name} type="button" role="radio" aria-checked={on} className={className}
-                      title={s.name} aria-label={s.name} onClick={() => setSpec(s.name)}>
-                      <img src={specIcon(character?.className, s.name)} alt="" loading="lazy"
-                        onError={(e) => { e.currentTarget.src = classIcon(character?.className); }} />
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-            <div className="flex flex-col gap-1">
-              <Text size="2" weight="medium">Bracket</Text>
-              <SegmentedControl.Root value={bracket} onValueChange={(v) => setBracket(v as Dragonblight.LfgBracket)}>
-                <SegmentedControl.Item value={Dragonblight.LfgBracket.TwoVsTwo}>2v2</SegmentedControl.Item>
-                <SegmentedControl.Item value={Dragonblight.LfgBracket.ThreeVsThree}>3v3</SegmentedControl.Item>
-              </SegmentedControl.Root>
-            </div>
+    <form onSubmit={submit} className="lfg-form">
+      <div className="lfg-fields">
+        <label className="lfg-field">
+          <span>Character</span>
+          <Select.Root value={String(character?.id ?? "")} onValueChange={setCharacterId}>
+            <Select.Trigger variant="ghost" />
+            <Select.Content position="popper" className="lfg-form-list">
+              {characters.map((c) => (
+                <Select.Item key={c.id} value={String(c.id)}>
+                  <span style={{ color: classColor(catalog, c.className) }} className="font-medium">{c.name}</span>
+                  <span className="text-white/60"> · {c.realmName}</span>
+                </Select.Item>
+              ))}
+            </Select.Content>
+          </Select.Root>
+        </label>
+        <div className="lfg-field">
+          <span id="lfg-spec-label">Spec</span>
+          <div className="flex gap-1.5" role="radiogroup" aria-labelledby="lfg-spec-label"
+            style={{ "--slot-color": classColor(catalog, character?.className) } as CSSProperties}>
+            {specs.map((s) => {
+              const on = s.name === spec;
+              let className = "lfg-spec-pick";
+              if (on) {
+                className += " on";
+              }
+              return (
+                <button key={s.name} type="button" role="radio" aria-checked={on} className={className}
+                  title={s.name} aria-label={s.name} onClick={() => setSpec(s.name)}>
+                  <img src={specIcon(character?.className, s.name)} alt="" loading="lazy"
+                    onError={(e) => { e.currentTarget.src = classIcon(character?.className); }} />
+                </button>
+              );
+            })}
           </div>
+        </div>
+        <div className="lfg-field">
+          <span>Bracket</span>
+          <BracketTabs value={bracket} onChange={(v) => setBracket(v as Dragonblight.LfgBracket)} options={[
+            { value: Dragonblight.LfgBracket.TwoVsTwo, label: "2v2" },
+            { value: Dragonblight.LfgBracket.ThreeVsThree, label: "3v3" },
+          ]} />
+        </div>
+      </div>
 
-          <div className="flex flex-col gap-2">
-            <Text size="2" weight="medium">Compositions you'd play</Text>
-            <CompositionPicker catalog={catalog} bracket={bracket} role={role} comps={comps} onChange={setPicked}
-              you={{ className: character?.className ?? "", spec }} />
-          </div>
+      <div className="lfg-field">
+        <span>Looking for</span>
+        <CompositionPicker catalog={catalog} bracket={bracket} role={role} comps={comps} onChange={setPicked}
+          you={{ className: character?.className ?? "", spec }} />
+      </div>
 
-          <div className={fieldsClass}>
-            <label className="flex flex-col gap-1 min-w-0">
-              <Text size="2" weight="medium">Voice</Text>
-              <Select.Root value={voice} onValueChange={setVoice}>
-                <Select.Trigger className="min-w-48" />
-                <Select.Content position="popper">
-                  <Select.Item value={NO_VOICE}>Not set</Select.Item>
-                  {Object.entries(voiceLabels).map(([value, label]) => <Select.Item key={value} value={value}>{label}</Select.Item>)}
-                </Select.Content>
-              </Select.Root>
-            </label>
-            <label className="flex flex-col gap-1 min-w-0 flex-1">
-              <Text size="2" weight="medium">Schedule</Text>
-              <TextField.Root maxLength={80} value={schedule} onChange={(e) => setSchedule(e.target.value)}
-                placeholder="Mon–Thu 7–11 PM EST" />
-            </label>
-          </div>
+      <div className="lfg-fields">
+        <label className="lfg-field">
+          <span>Voice</span>
+          <Select.Root value={voice} onValueChange={setVoice}>
+            <Select.Trigger variant="ghost" />
+            <Select.Content position="popper" className="lfg-form-list">
+              <Select.Item value={NO_VOICE}>Not set</Select.Item>
+              {Object.entries(voiceLabels).map(([value, label]) => <Select.Item key={value} value={value}>{label}</Select.Item>)}
+            </Select.Content>
+          </Select.Root>
+        </label>
+        <label className="lfg-field flex-1">
+          <span>Schedule</span>
+          <input className="lfg-input" maxLength={80} value={schedule} onChange={(e) => setSchedule(e.target.value)}
+            placeholder="Mon–Thu 7–11 PM EST" />
+        </label>
+      </div>
 
-          <label className="flex flex-col gap-1">
-            <Text size="2" weight="medium">Note <Text color="gray" weight="regular">(optional)</Text></Text>
-            <TextArea maxLength={500} rows={3} value={note} onChange={(e) => setNote(e.target.value)} />
-          </label>
+      <label className="lfg-field">
+        <span>Note</span>
+        <textarea className="lfg-input" maxLength={500} rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
+      </label>
 
-          {error && <Callout.Root color="red"><Callout.Text>{error}</Callout.Text></Callout.Root>}
-          <Button type="submit" size="3" className={postClass} disabled={saving || !spec || comps.length === 0}>{postLabel}</Button>
-        </Flex>
-      </form>
-    </Section>
+      {error && <Callout.Root color="red"><Callout.Text>{error}</Callout.Text></Callout.Root>}
+      <button type="submit" className="lfg-button primary self-start" disabled={saving || !spec || comps.length === 0}>{postLabel}</button>
+    </form>
   );
 }
 
@@ -397,5 +345,5 @@ function ClosePosting({ id, onChange }: { id: number; onChange: (me: Dragonbligh
       setBusy(false);
     }
   }
-  return <Button size="1" variant="soft" color="gray" disabled={busy} onClick={close}>Close</Button>;
+  return <button type="button" className="lfg-button" disabled={busy} onClick={close}>Close</button>;
 }

@@ -261,8 +261,18 @@ namespace Dragonblight_Website.Server.Controllers
                 //going through the list of all selected filters, connects our leaderboardentries to our profilesummary, and combines the players
                 var LadderLeaderboardEntries = filteredLadder.Where(p => p != null).Select(p => p!).Select(async ladderEntry =>
                 {
-                    var ProfileSummaryEntries = await _warcraftCachedData.GetCharSummary(ladderEntry.Character.Realm.Slug, ladderEntry.Character.Name, region, HttpContext.GetGameFlavor());
-                    var spec = await _warcraftCachedData.GetCharacterSpecName(ladderEntry.Character.Realm.Slug, ladderEntry.Character.Name, region, HttpContext.GetGameFlavor());
+                    CharacterProfileSummary? ProfileSummaryEntries = null;
+                    var spec = "";
+                    try
+                    {
+                        ProfileSummaryEntries = await _warcraftCachedData.GetCharSummary(ladderEntry.Character.Realm.Slug, ladderEntry.Character.Name, region, HttpContext.GetGameFlavor());
+                        spec = await _warcraftCachedData.GetCharacterSpecName(ladderEntry.Character.Realm.Slug, ladderEntry.Character.Name, region, HttpContext.GetGameFlavor());
+                    }
+                    catch (Exception ex)
+                    {
+                        //one player Blizzard failed on keeps their row, without the profile, and the rest of the page still loads
+                        _logger.LogError(ex, "An error occurred while fetching the profile of " + ladderEntry.Character.Name + " for the filtered ladder.");
+                    }
                     var savedSpec = (ladderEntry as ClassLadderEntry)?.Spec;
                     if (!string.IsNullOrEmpty(savedSpec))
                     {
@@ -272,11 +282,11 @@ namespace Dragonblight_Website.Server.Controllers
                     {
                         // 3 properties pulled from class below (rbgEntry is pulling all leaderboad data & ProfileSummaryEntry is pulling CharacterSummary data)
                         PvpEntry = ladderEntry,
-                        charSummary = ProfileSummaryEntries,
+                        charSummary = ProfileSummaryEntries!,
                         spec = spec
                     };
                 });
-                List<PvpCharacterSummary> result = await Task.WhenAll(LadderLeaderboardEntries).ContinueWith(t => t.Result.Where(r => r != null).ToList());
+                List<PvpCharacterSummary> result = (await Task.WhenAll(LadderLeaderboardEntries)).ToList();
                 //displays correct ranking and returns all selected classes we want to filter
                 return Ok(result);
             }

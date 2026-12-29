@@ -1,15 +1,18 @@
-import { FC, ReactNode, useState } from "react";
+import { FC, ReactNode } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
-import { Button, SegmentedControl, Skeleton, Table } from "@radix-ui/themes";
+import { Button, Callout, SegmentedControl, Skeleton, Table } from "@radix-ui/themes";
+import { Cross2Icon, InfoCircledIcon } from "@radix-ui/react-icons";
 import { Pagination } from "react-headless-pagination";
-import { Dragonblight } from "../../clients/Dragonblight";
-import DialogCloseButton from "../dialog-close-button/dialog-close-button";
+import { ClassColor } from "../../helpers/classColorHelper";
+import { specIcon } from "../../helpers/classIconHelper";
 import "./ladder-controls.css";
 
 //The controls the rankings and activity tables have in common.
 
 interface RegionToggleProps {
-  defaultValue: string;
+  defaultValue?: string;
+  //the region showing, for a page whose region can change without a click here
+  value?: string;
   disabled: boolean;
   onSelect: (region: string) => void;
 }
@@ -26,7 +29,7 @@ export const RegionToggle: FC<RegionToggleProps> = (props) => {
   }
   return (
     <div className={wrapperClass}>
-      <SegmentedControl.Root className="slider-border w-[100px] grow-0" defaultValue={props.defaultValue}>
+      <SegmentedControl.Root className="slider-border w-[100px] grow-0" defaultValue={props.defaultValue} value={props.value}>
         <SegmentedControl.Item onClick={() => props.onSelect("us")} value="us">
           <RegionFlag region="us" />
         </SegmentedControl.Item>
@@ -83,8 +86,12 @@ interface LadderPaginationProps {
   showCount?: boolean;
   //how many pages there are. Ladders always offer 100; a guild roster has as many as it fills
   totalPages?: number;
+  //how many entries a page has, 50 unless given
+  perPage?: number;
   //how many entries there are in all, which caps the count on the last page and is shown after it
   totalItems?: number;
+  //how many entries are on this page, for a list whose length isn't known. With none there is no count
+  shownItems?: number;
   //what the count calls the entries, "Characters" unless given
   itemLabel?: string;
 }
@@ -99,13 +106,21 @@ export const LadderPagination: FC<LadderPaginationProps> = (props) => {
   if (props.itemLabel !== undefined) {
     itemLabel = props.itemLabel;
   }
-  const firstShown = props.page * 50 + 1;
-  let lastShown = (props.page + 1) * 50;
+  let perPage = 50;
+  if (props.perPage !== undefined) {
+    perPage = props.perPage;
+  }
+  const firstShown = props.page * perPage + 1;
+  let lastShown = (props.page + 1) * perPage;
   let ofTotal = "";
   if (props.totalItems !== undefined) {
     lastShown = Math.min(lastShown, props.totalItems);
     ofTotal = ` of ${props.totalItems.toLocaleString()}`;
   }
+  if (props.shownItems !== undefined) {
+    lastShown = props.page * perPage + props.shownItems;
+  }
+  const showCount = props.showCount && props.shownItems !== 0;
   return (
     <Pagination
       currentPage={props.page}
@@ -118,13 +133,13 @@ export const LadderPagination: FC<LadderPaginationProps> = (props) => {
       truncableClassName=""
     >
       <nav className={props.navClassName}>
-        {props.showCount && (
+        {showCount && (
           <span className="font-bold flex flex-1 text-sm items-center">
             Showing {firstShown} - {lastShown}{ofTotal} {itemLabel}
           </span>
         )}
         <ul className="flex items-center">
-          <Pagination.PrevButton className={styles.arrowButton}>
+          <Pagination.PrevButton className={styles.arrowButton} aria-label="Previous page">
             <PageArrow path="m15 18-6-6 6-6" />
           </Pagination.PrevButton>
           <Pagination.PageButton
@@ -132,7 +147,7 @@ export const LadderPagination: FC<LadderPaginationProps> = (props) => {
             activeClassName={styles.activePage}
             className={styles.page}
           />
-          <Pagination.NextButton className={styles.arrowButton}>
+          <Pagination.NextButton className={styles.arrowButton} aria-label="Next page">
             <PageArrow path="m9 18 6-6-6-6" />
           </Pagination.NextButton>
         </ul>
@@ -140,6 +155,16 @@ export const LadderPagination: FC<LadderPaginationProps> = (props) => {
     </Pagination>
   );
 };
+
+//takes the rows' place under a ladder's header when there are none
+export const LadderNotice: FC<{ text: string }> = (props) => (
+  <Callout.Root color="red">
+    <Callout.Icon>
+      <InfoCircledIcon />
+    </Callout.Icon>
+    <Callout.Text>{props.text}</Callout.Text>
+  </Callout.Root>
+);
 
 //placeholder rows while a ladder page loads. desktopColumns: how many of the table's columns phones don't show, past the first three
 export const LadderSkeletonRows: FC<{ desktopColumns?: number }> = ({ desktopColumns = 3 }) => (
@@ -167,47 +192,46 @@ export const LadderSkeletonRows: FC<{ desktopColumns?: number }> = ({ desktopCol
 );
 
 interface MobileDetailsDialogProps {
-  region: string;
-  realm: string | undefined;
   characterName: string | undefined;
-  children: ReactNode;
+  className: string | undefined;
+  specName: string | undefined;
+  children: ReactNode; // a MobileDetailRow for each of the row's hidden columns
 }
 
 //the "View" button and popup a ladder row uses on mobile, where its columns are hidden
-export const MobileDetailsDialog: FC<MobileDetailsDialogProps> = (props) => {
-  const [image, setImage] = useState<string>();
-
-  //a ladder page has 50 rows, so a character's image is only fetched once its popup opens
-  function loadImage(open: boolean) {
-    if (!open || image || !props.realm || !props.characterName) {
-      return;
-    }
-    new Dragonblight.ProfileClient()
-      .getCharacterImage(props.realm, props.characterName, props.region)
-      .then((url) => setImage(url || undefined))
-      .catch(() => setImage(undefined));
-  }
-
-  return (
-    <Dialog.Root onOpenChange={loadImage}>
-      <Dialog.Trigger asChild>
-        <Button className="z-10 mobile-view-button" variant="outline">
-          View
-        </Button>
-      </Dialog.Trigger>
-      <Dialog.Portal>
-        <Dialog.Overlay className="backdrop-blur-sm data-[state=open]:animate-overlayShow fixed inset-0" />
-        <Dialog.Content className="mobile-details-dialog data-[state=open]:animate-contentShow fixed top-[50%] left-[50%] w-[90vw] max-h-[85vh] overflow-x-hidden overflow-y-auto translate-x-[-50%] translate-y-[-50%] focus:outline-hidden">
-          {image && <img src={image} alt="" className="mobile-details-image" onError={() => setImage(undefined)} />}
-          <div className="mobile-details-body">
-            <DialogCloseButton />
-            <div className="mobile-details-rows">{props.children}</div>
+export const MobileDetailsDialog: FC<MobileDetailsDialogProps> = (props) => (
+  <Dialog.Root>
+    <Dialog.Trigger asChild>
+      <Button className="z-10 mobile-view-button" variant="outline">
+        View
+      </Button>
+    </Dialog.Trigger>
+    <Dialog.Portal>
+      <Dialog.Overlay className="backdrop-blur-sm data-[state=open]:animate-overlayShow fixed inset-0" />
+      <Dialog.Content className="mobile-details-dialog data-[state=open]:animate-contentShow fixed top-[50%] left-[50%] w-[90vw] max-w-[420px] max-h-[85vh] overflow-x-hidden overflow-y-auto translate-x-[-50%] translate-y-[-50%] focus:outline-hidden">
+        <header className="mobile-details-head">
+          <img
+            src={specIcon(props.className, props.specName)}
+            alt=""
+            onError={(e) => {
+              if (!e.currentTarget.src.endsWith("/unknown.png")) {
+                e.currentTarget.src = "/unknown.png";
+              }
+            }}
+          />
+          <div>
+            <Dialog.Title style={{ color: ClassColor.get(props.className ?? "") }}>{props.characterName}</Dialog.Title>
+            <Dialog.Description>{props.specName} {props.className}</Dialog.Description>
           </div>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
-  );
-};
+          <Dialog.Close asChild>
+            <button type="button" className="mobile-details-close" aria-label="Close"><Cross2Icon width={18} height={18} /></button>
+          </Dialog.Close>
+        </header>
+        {props.children}
+      </Dialog.Content>
+    </Dialog.Portal>
+  </Dialog.Root>
+);
 
 interface MobileDetailRowProps {
   label: string;

@@ -1,51 +1,201 @@
 /* Retail talent trees: nodes are placed absolutely from the grid positions Blizzard gives them,
    with the connector lines drawn behind them in the same coordinate space. */
 
-.retailTalentToolbar {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.5rem;
-    padding: 0.5rem 0.75rem;
-    border-bottom: 1px solid var(--gray-a5);
+/* fills the profile card from edge to edge */
+.retailTalentViewer {
+    container-type: inline-size;
+    margin: calc(-1 * var(--card-padding, 12px));
 }
 
-/* Panels stretch to the tallest tree, so every heading sits on the same line; the tree inside
-   is centred in what is left, which keeps the short hero tree level with the others' middle,
-   where the in-game screen puts it. */
+.retailTalentToolbar {
+    display: flex;
+    align-items: center;
+    padding: 0 20px;
+    border-bottom: 1px solid var(--db-border-strong);
+}
+
+.retailTalentSpecs {
+    display: flex;
+    gap: 24px;
+    margin-right: auto;
+}
+
+.retailTalentSpec {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 52px;
+    margin-bottom: -1px;
+    border-bottom: 2px solid transparent;
+    color: var(--db-text-secondary);
+    font: 500 15px var(--font-display);
+    white-space: nowrap;
+}
+button.retailTalentSpec {
+    cursor: pointer;
+}
+.retailTalentSpec img {
+    width: 20px;
+    height: 20px;
+    border-radius: 3px;
+}
+.retailTalentSpec:hover,
+.retailTalentSpec.selected {
+    color: #fff;
+}
+button.retailTalentSpec.selected {
+    border-bottom-color: var(--db-aurora);
+}
+
+.retailTalentActions {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+}
+.retailTalentActions .retailTalentAction {
+    height: 40px;
+    margin: 0;
+    padding: 0;
+    background: none;
+    box-shadow: none;
+    color: var(--db-text-secondary);
+    font: 500 14px/20px var(--font-display);
+    letter-spacing: normal;
+    white-space: nowrap;
+    cursor: pointer;
+}
+.retailTalentActions .retailTalentAction:hover {
+    color: #fff;
+}
+.retailTalentSpec:focus-visible,
+.retailTalentActions .retailTalentAction:focus-visible,
+.retailTalentViewer .retailTalentIcon:focus-visible {
+    outline: 2px solid var(--db-aurora);
+    outline-offset: 2px;
+}
+/* both labels share the cell, so the button keeps its width when it says Copied */
+.retailTalentCopy {
+    display: grid;
+    align-items: center;
+    justify-items: end;
+}
+.retailTalentCopy > span {
+    grid-area: 1 / 1;
+}
+
+/* The three trees share a row, each with an equal part of the space that is left. Panels stretch to
+   the tallest tree, so the short hero tree can sit level with the others' middle. */
 .retailTalentTrees {
     display: flex;
-    flex-wrap: wrap;
-    gap: 1.5rem;
-    justify-content: center;
-    align-items: stretch;
-    padding: 0.75rem;
+    padding: 20px 0 28px;
 }
 
 .retailTalentPanel {
+    flex: 1 0 auto;
     display: flex;
     flex-direction: column;
 }
 
+/* takes no part in the panel's width: a long hero name runs over its narrow tree on both sides */
 .retailTalentPanelHead {
     display: flex;
     align-items: baseline;
     justify-content: center;
-    gap: 0.5rem;
-    padding-bottom: 0.35rem;
-    margin-bottom: 0.75rem;
-    border-bottom: 1px solid var(--gray-a5);
+    gap: 8px;
+    width: 0;
+    min-width: 100%;
+    margin-bottom: 12px;
+    color: #fff;
+    font: 600 16px/28px var(--font-display);
+    white-space: nowrap;
+}
+.retailTalentPoints {
+    color: var(--db-text-secondary);
+    font-size: 12px;
+    font-weight: 500;
+}
+.retailTalentPoints b {
+    margin-right: 2px;
+    color: #fff;
+    font: 700 20px/28px var(--font-rating);
 }
 
 .retailTalentPanelBody {
     flex: 1;
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     justify-content: center;
+    padding-top: 8px;
+}
+/* the hero tree, much shorter than the others */
+.retailTalentPanel:nth-child(2) .retailTalentPanelBody {
+    align-items: center;
+}
+.retailTalentPanel + .retailTalentPanel .retailTalentPanelBody {
+    border-left: 1px solid var(--db-border-strong);
 }
 
 .retailTalentGrid {
     position: relative;
+}
+
+/* too narrow for a row: one tree under the other */
+.retailTalentTrees.stacked {
+    display: block;
+    padding: 0 14px;
+}
+.stacked .retailTalentPanel {
+    padding: 18px 0 28px;
+}
+.stacked .retailTalentPanel + .retailTalentPanel {
+    border-top: 1px solid var(--db-border-strong);
+}
+.stacked .retailTalentPanel + .retailTalentPanel .retailTalentPanelBody {
+    border-left: 0;
+}
+.stacked .retailTalentPanelHead {
+    font-size: 18px;
+}
+.stacked .retailTalentPoints {
+    font-size: 13px;
+}
+.stacked .retailTalentPoints b {
+    font-size: 22px;
+}
+
+@container (max-width: 800px) {
+    .retailTalentToolbar {
+        display: block;
+        padding: 0;
+    }
+    .retailTalentSpecs {
+        padding: 0 14px;
+        border-bottom: 1px solid var(--db-border-strong);
+    }
+    .retailTalentSpec {
+        height: 48px;
+    }
+    .retailTalentActions {
+        justify-content: space-between;
+        padding: 2px 14px;
+    }
+    .retailTalentActions .retailTalentAction {
+        height: 44px;
+    }
+}
+@container (max-width: 480px) {
+    .retailTalentSpecs {
+        justify-content: space-between;
+        gap: 0;
+    }
+    .retailTalentSpec {
+        gap: 5px;
+        font-size: 13px;
+    }
+    .retailTalentSpec img {
+        width: 18px;
+        height: 18px;
+    }
 }
 
 /* Connections between talents: arrows from a talent to the one it unlocks, gold once both are
@@ -168,11 +318,56 @@
     color: rgba(177, 218, 241, 0.9);
 }
 
+/* the profile draws the trees quieter than the compare page: thin lines, thin frames, no glow */
+.retailTalentViewer .talentArrow.untaken {
+    stroke: #4d5863;
+    stroke-width: 1;
+}
+.retailTalentViewer .talentArrow.taken {
+    stroke: #b8954a;
+    stroke-width: 1.5;
+    filter: none;
+}
+.retailTalentViewer .retailTalentNode {
+    width: var(--talent-icon);
+    height: var(--talent-icon);
+    border-radius: 5px;
+    background-color: #0e141a;
+    box-shadow: 0 0 0 1px #46515b;
+}
+.retailTalentViewer .retailTalentNode[data-taken="true"] {
+    box-shadow: 0 0 0 1.5px #e3b64c;
+}
+.retailTalentViewer .retailTalentIcon,
+.retailTalentViewer .retailTalentIcon > .iconlarge,
+.retailTalentViewer .retailTalentIcon > .iconlarge > ins {
+    width: var(--talent-icon);
+    height: var(--talent-icon);
+    border-radius: 5px;
+}
+.retailTalentViewer .retailTalentNode .retailTalentIcon > .iconlarge > ins {
+    box-shadow: none;
+}
+.retailTalentViewer .retailTalentIcon > .iconlarge > del {
+    display: none;
+}
+.retailTalentViewer .retailTalentNode[data-taken="false"] .retailTalentIcon {
+    filter: grayscale(100%) brightness(0.5);
+}
+.retailTalentViewer .retailTalentRank {
+    right: -7px;
+    bottom: -8px;
+    background-color: #0b1015;
+    font: 700 12px/14px var(--font-rating);
+}
+.retailTalentViewer .retailTalentNode[data-taken="true"] .retailTalentRank {
+    color: #fff;
+}
+
 /* marks the spec the character logged out as, in the spec picker */
 .retailTalentCurrentDot {
-    width: 6px;
-    height: 6px;
+    width: 5px;
+    height: 5px;
     border-radius: 50%;
-    background: #f8c43a;
-    margin-left: 2px;
+    background: var(--db-aurora);
 }

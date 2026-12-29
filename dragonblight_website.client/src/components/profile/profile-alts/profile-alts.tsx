@@ -1,4 +1,4 @@
-import { FC, use, useEffect, useState } from "react";
+import { CSSProperties, FC, useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
 import { Card, ChevronDownIcon, Skeleton } from "@radix-ui/themes";
 import { Dragonblight } from "../../../clients/Dragonblight";
@@ -70,9 +70,10 @@ const ProfileAlts: FC<profileAltProps> = (props) => {
   }
 
   const gridStyle = {
-    gridTemplateColumns: `minmax(220px, 2fr) repeat(${flavorBrackets().length}, minmax(70px, 1fr))`,
-
-  };
+    "--alt-wide": `minmax(220px, 2fr) repeat(${flavorBrackets().length}, minmax(70px, 1fr))`,
+    //the ratings alone. Shuffle and Blitz also hold a spec icon, so they get more room
+    "--alt-narrow": [...brackets.map(() => "minmax(0, 1fr)"), ...soloLadders.map(() => "minmax(0, 1.6fr)")].join(" "),
+  } as CSSProperties;
   return (
     <div className="alt-pane">
       <p className="alt-intro">
@@ -88,7 +89,7 @@ const ProfileAlts: FC<profileAltProps> = (props) => {
         <div className="alt-cards">
           {alts && alts.length > 0 && (
             <div className="alt-grid alt-grid-header" style={gridStyle}>
-              <span>Character</span>
+              <span className="alt-character">Character</span>
               {/* loops through each bracket and if we click a bracket itll set
               that bracket to sortBracket which will compare each alts rating until it is
               ordered by descending.
@@ -155,7 +156,7 @@ const ProfileAlts: FC<profileAltProps> = (props) => {
     return (
       <Card className="alt-card border-card" key={"Alt" + index}>
         <div className="alt-grid" style={gridStyle}>
-          <div className="alt-cell">
+          <div className="alt-cell alt-character">
             <Link to={`/profile/${region}/${alt.realm}/${alt.name}`}>
               <div className="alt-head">
                 <img

@@ -2,6 +2,8 @@
   <PropertyGroup><TargetFramework>net10.0</TargetFramework><Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings></PropertyGroup>
   <ItemGroup>
     <Compile Include="../../Dragonblight_Website.Server/Helpers/ActivityWindow.cs" Link="ActivityWindow.cs" />
+    <Compile Include="../../Dragonblight_Website.Server/Helpers/ActivityHistory.cs" Link="ActivityHistory.cs" />
+    <Compile Include="../../Dragonblight_Website.Server/Models/LadderBracket.cs" Link="LadderBracket.cs" />
     <Compile Include="../../Dragonblight_Website.Server/Helpers/LadderNames.cs" Link="LadderNames.cs" />
     <ProjectReference Include="../../ArgentPonyWarcraftClient/ArgentPonyWarcraftClient.csproj" />
   </ItemGroup>

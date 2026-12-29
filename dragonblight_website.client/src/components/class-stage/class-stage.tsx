@@ -41,8 +41,7 @@ const ClassStage: FC<ClassStageProps> = ({ className, raceName, render }) => {
       {render && (
         <div className="stage-figure">
           <div className={renderClass}>
-            <img className="stage-render-muted" src={render} alt="" />
-            <img className="stage-render-color" src={render} alt="" />
+            <img src={render} alt="" />
           </div>
         </div>
       )}

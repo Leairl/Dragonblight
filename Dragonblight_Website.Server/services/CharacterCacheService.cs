@@ -151,7 +151,7 @@ partial class CharacterCacheService(IWarcraftRedisProxy warcraftRedisProxy, ILog
                     // if the character wasn't in the old ladder, or if the character's games played has changed, record a snapshot of their rating
                     if (oldPlayer == null || oldPlayer.SeasonMatchStatistics.Played != player.SeasonMatchStatistics.Played)
                     {
-                        snapshots.Add(CharacterRatingSnapshot.FromEntry(player, bracket, region, flavor, season));
+                        snapshots.Add(CharacterRatingSnapshot.FromEntry(player, oldPlayer, bracket, region, flavor, season));
                     }
 
                     await warcraftRedisProxy.InsertCacheClassCharacter(bracket, player, summary, activitySpec, region, flavor);

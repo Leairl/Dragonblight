@@ -342,3 +342,105 @@
   pointer-events: none;
   user-select: none;
 }
+
+/* narrow pages: names and enchants wrap instead of being cut off. A plate grows with its text and runs
+   behind its icon, and the two plates across from each other are equally tall */
+@media only screen and (max-width: 1100px) {
+  .gear-wrap.stage-card .paperdoll {
+    display: grid;
+    grid-template-columns: repeat(2, 45%);
+    grid-template-rows: repeat(9, auto);
+    grid-auto-flow: column;
+    align-content: start;
+    gap: 8px 0;
+  }
+  .gear-wrap .paperdoll > :not(.paperdoll-column) {
+    display: none;
+  }
+  .gear-wrap .paperdoll > .paperdoll-column {
+    display: contents;
+  }
+  .gear-wrap.stage-card .itemSlotRow {
+    z-index: 1;
+    height: auto;
+    min-height: 50px;
+    min-width: 0;
+    pointer-events: auto;
+  }
+  .gear-wrap.stage-card .item-details {
+    align-self: stretch;
+    height: auto;
+    margin-left: -50px;
+    padding: 2px 8px 2px 52px;
+    border-radius: var(--db-radius);
+    /* the text reaches the plate's end here, so the plate stays dark until right before it */
+    background: linear-gradient(var(--plate-direction), rgba(17, 22, 27, 0.88), rgba(17, 22, 27, 0.72) 88%, rgba(17, 22, 27, 0));
+  }
+  .gear-wrap.stage-card .right-itemslot-row .item-details {
+    margin-left: 0;
+    margin-right: -50px;
+    padding: 2px 52px 2px 8px;
+  }
+  .gear-wrap .item-details :is(.item-name, .item-enchant, .green_text, .item-embellish) {
+    white-space: normal;
+    overflow: visible;
+    overflow-wrap: break-word;
+  }
+  .gear-wrap.stage-card .item-details .item-name {
+    line-height: 14px;
+  }
+  .gear-wrap.stage-card .item-details .item-enchant,
+  .gear-wrap .item-details .item-embellish {
+    line-height: 12px;
+  }
+  .gear-wrap.stage-card .item-details .item-gems {
+    height: auto;
+    min-height: 16px;
+  }
+  .gear-wrap .item-details .gem-icon,
+  .gear-wrap .item-details .gem-empty {
+    flex: none;
+  }
+}
+/* a phone: smaller icons leave the text more room */
+@media only screen and (max-width: 800px) {
+  .gear-wrap.stage-card .paperdoll {
+    grid-template-columns: repeat(2, calc(50% - 3px));
+    gap: 6px 0;
+  }
+  .gear-wrap.stage-card .itemSlotRow {
+    min-height: 42px;
+  }
+  .gear-wrap.stage-card .slot-icon-background,
+  .gear-wrap.stage-card .slot-icon-background .iconlarge {
+    width: 42px;
+    min-width: 42px;
+    height: 42px;
+    min-height: 42px;
+    background-size: 42px 42px;
+  }
+  .gear-wrap.stage-card .slot-icon-background .iconlarge ins {
+    width: 38px;
+    height: 38px;
+    background-size: 100% 100%;
+  }
+  .gear-wrap.stage-card .slot-icon-background .iconlarge del {
+    width: 46px;
+    height: 46px;
+  }
+  .gear-wrap.stage-card .item-details {
+    margin-left: -42px;
+    padding: 2px 0 2px 42px;
+  }
+  .gear-wrap.stage-card .right-itemslot-row .item-details {
+    margin-right: -42px;
+    padding: 2px 42px 2px 0;
+  }
+  .gear-wrap .item-details :is(.item-name, .item-enchant, .item-gems) {
+    padding-left: 7px;
+  }
+  .gear-wrap .item-details :is(.align-right-name, .align-right-gems) {
+    padding-left: 0;
+    padding-right: 7px;
+  }
+}

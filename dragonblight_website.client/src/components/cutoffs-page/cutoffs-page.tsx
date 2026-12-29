@@ -1,4 +1,4 @@
-import { CSSProperties, FC, Fragment, useEffect, useState } from "react";
+import { CSSProperties, FC, useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { SegmentedControl, Skeleton } from "@radix-ui/themes";
 import { Dragonblight } from "../../clients/Dragonblight";
@@ -10,7 +10,7 @@ import { ClassColor } from "../../helpers/classColorHelper";
 import ClassFilter, { all_classes, ladderFilter } from "../class-filter/class-filter";
 import { RegionFlag } from "../ladder-controls/ladder-controls";
 import EstimateDialog from "../cutoffs/estimate-dialog";
-import { brackets } from "../../helpers/game-flavor";
+import { brackets, getFlavor } from "../../helpers/game-flavor";
 
 //Blizzard's bracket types as the headings read them; a type not listed shows as Blizzard sends it
 const bracketNames: Record<string, string> = {
@@ -53,19 +53,96 @@ function rowTitle(row: CutoffRow): string {
   return row.titles.join(" / ");
 }
 
-//the season's title icon, red for 3v3 and purple for RBG. "" for a bracket that has none
-function titleIcon(type: string, season: string | undefined): string {
+//MoP's titles from the top one down. Their cutoffs can tie early in a season, so those can't give the order
+const titleOrder = [" Gladiator", "Hero of the", "Gladiator", "Duelist", "Rival", "Challenger"];
+function titlePosition(row: CutoffRow): number {
+  const position = titleOrder.findIndex((title) => row.titles[0].includes(title));
+  if (position == -1) {
+    return titleOrder.length;
+  }
+  return position;
+}
+
+//"Gladiator (3v3)" without the bracket, which stands beside the list
+function listTitle(row: CutoffRow): string {
+  return rowTitle(row).replace(/ \(\dv\d\)/g, "");
+}
+
+//the season's title icon: red for a rank 1 arena title, blue for Gladiator, purple for RBG and Shuffle, green for Blitz.
+//"" for a bracket that has none
+function titleIcon(type: string, season: string | undefined, title: string): string {
   if (season == undefined) {
     return "";
   }
   const seasonSlug = season.toLowerCase().split(" ").join("-");
-  if (type == "ARENA_3v3") {
+  //only MoP has a cutoff for Gladiator itself, "Gladiator (3v3)", under its rank 1 title
+  if (type.startsWith("ARENA_") && title.startsWith("Gladiator")) {
+    return `/ArenaAchievementIcons/glad-${seasonSlug}.png`;
+  }
+  if (type.startsWith("ARENA_")) {
     return `/ArenaAchievementIcons/r1-${seasonSlug}.png`;
   }
   if (type == "BATTLEGROUNDS") {
     return `/ArenaAchievementIcons/rbg-${seasonSlug}.png`;
   }
+  if (type == "SHUFFLE" || type == "BLITZ") {
+    return `/ArenaAchievementIcons/${type.toLowerCase()}-${seasonSlug}.png`;
+  }
   return "";
+}
+
+//a season whose icon hasn't been added yet goes without
+function TitleIcon({ src }: { src: string }) {
+  if (src == "") {
+    return null;
+  }
+  return <img src={src} alt="" className="cutoff-icon" onError={(e) => { e.currentTarget.hidden = true; }} />;
+}
+
+//the season's icon beside a title in MoP's list. Only the rank 1 titles and Gladiator have one, the other rows keep
+//its space so the names line up
+function RowIcon({ type, season, title }: { type: string; season: string | undefined; title: string }) {
+  const hasIcon = type.startsWith("ARENA_") && title.includes("Gladiator");
+  return (
+    <span className="cutoff-row-icon">
+      {hasIcon && <TitleIcon src={titleIcon(type, season, title)} />}
+    </span>
+  );
+}
+
+//how far a cutoff moved in the past day; nothing when it didn't, or when that isn't known
+function CutoffChange({ change }: { change?: number }) {
+  if (!change) {
+    return null;
+  }
+  if (change > 0) {
+    return <span className="cutoff-change up">+{change} (24h)</span>;
+  }
+  return <span className="cutoff-change down">{change} (24h)</span>;
+}
+
+//MoP's list while it loads
+function TitleListSkeleton() {
+  return (
+    <div className="cutoff-titles">
+      {["2v2", "3v3", "5v5", "Rated Battlegrounds"].map((name) => (
+        <section key={name}>
+          <h2><Skeleton>{name}</Skeleton></h2>
+          <ul>
+            {[0, 1, 2, 3, 4].map((row) => (
+              <li key={row}>
+                <span className="cutoff-row-icon" />
+                <span className="cutoff-tier-title"><Skeleton>Gladiator</Skeleton></span>
+                <span />
+                <span className="cutoff-value"><Skeleton>2400</Skeleton></span>
+                <span className="cutoff-ranks"><Skeleton>1 - 200</Skeleton></span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </div>
+  );
 }
 
 //Placeholder cards while the cutoffs load, shaped like the ones they stand in for
@@ -92,12 +169,8 @@ function SpecsSkeleton() {
       {Array.from({ length: 12 }, (_, row) => (
         <tr key={row}>
           <td className="cutoff-spec"><Skeleton>Restoration Druid</Skeleton></td>
-          {["shuffle", "blitz"].map((ladder) => (
-            <Fragment key={ladder}>
-              <td className={`cutoff-spec-rating ${ladder}`}><Skeleton>2400</Skeleton></td>
-              <td className={`cutoff-spec-ranks ${ladder}`}><Skeleton>1 - 12</Skeleton></td>
-            </Fragment>
-          ))}
+          <td><Skeleton>2400</Skeleton></td>
+          <td><Skeleton>1 - 12</Skeleton></td>
         </tr>
       ))}
     </>
@@ -121,22 +194,46 @@ const CutoffsPage: FC = () => {
   const loading = loadedRegion !== region;
 
   useEffect(() => {
+    //an answer for the region just left must not land on this one
+    let cancelled = false;
+    setEstimates([]);
     const client = new Dragonblight.PvpLeaderboardClient();
     client.getPvPRewards(region)
-      .then((r) => setRewards(r ?? []))
-      .catch(() => setRewards([]))
-      .finally(() => setLoadedRegion(region));
+      .catch(() => [])
+      .then((r) => {
+        if (!cancelled) {
+          setRewards(r ?? []);
+          setLoadedRegion(region);
+        }
+      });
     //the ratings still show without an estimate, they just can't be opened
-    client.getEstimatedCutoffs(region).then((e) => setEstimates(e ?? [])).catch(() => setEstimates([]));
-    client.getLadderBrackets(region).then((ladders) => {
-      const perSpec = (ladders ?? []).filter((ladder) => ladder.specId != null);
-      setSpecClass(new Map(perSpec.map((ladder) => [ladder.specId!, ladder.className ?? ""] as [number, string])));
-      setSpecLadders(new Map(perSpec.map((ladder) => [`${ladder.ladder}:${ladder.specId}`, ladder.slug] as [string, string])));
-    });
+    client.getEstimatedCutoffs(region)
+      .catch(() => [])
+      .then((e) => {
+        if (!cancelled) {
+          setEstimates(e ?? []);
+        }
+      });
+    //without the ladders the specs show without their icon and class
+    client.getLadderBrackets(region)
+      .catch(() => [])
+      .then((ladders) => {
+        if (cancelled) {
+          return;
+        }
+        const perSpec = (ladders ?? []).filter((ladder) => ladder.specId != null);
+        setSpecClass(new Map(perSpec.map((ladder) => [ladder.specId!, ladder.className ?? ""] as [number, string])));
+        setSpecLadders(new Map(perSpec.map((ladder) => [`${ladder.ladder}:${ladder.specId}`, ladder.slug] as [string, string])));
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [region]);
 
   //only Shuffle and Blitz have per spec cutoffs, and MoP has neither
   const hasSoloLadders = brackets().includes("shuffle");
+  //MoP has a cutoff for every title, so its brackets are lists instead of cards
+  const isClassic = getFlavor() === "classic";
 
   //bracket type -> its rows
   const tables = new Map<string, CutoffRow[]>();
@@ -148,7 +245,9 @@ const CutoffsPage: FC = () => {
     const twin = rows.find((row) =>
       // checking the one we are on vs the one we already saved in tables
       row.reward.specialization?.id === reward.specialization?.id &&
-      row.reward.rating_cutoff === reward.rating_cutoff);
+      row.reward.rating_cutoff === reward.rating_cutoff &&
+      //MoP lists every title once, and two of them can have the same cutoff
+      !isClassic);
     // pushes it on the same row because row is reading from rows which is reading the previously saved list
     if (twin) {
       if (!twin.titles.includes(title)) twin.titles.push(title);
@@ -157,10 +256,10 @@ const CutoffsPage: FC = () => {
     }
     tables.set(type, rows);
   }
-  //only the 3v3 title names its season: "Venomous Gladiator: Midnight Season 2"
-  const season = rewards.find((reward) => reward.bracket?.type == "ARENA_3v3")?.achievement?.name?.split(": ")[1];
+  //only the 3v3 title names its season: "Venomous Gladiator: Midnight Season 2", or "Grievous Gladiator: Season 14 (3v3)" in MoP
+  const season = rewards.find((reward) => reward.bracket?.type == "ARENA_3v3")?.achievement?.name?.split(": ")[1]?.split(" (")[0];
   const soloTypes = ["SHUFFLE", "BLITZ"];
-  //spec id -> that spec's Shuffle and Blitz rows, so each spec gets one row
+  //spec id -> that spec's Shuffle and Blitz rows, so both tables list the same specs in the same order
   const soloSpecs = new Map<number, { shuffle?: CutoffRow; blitz?: CutoffRow }>();
   for (const row of tables.get("SHUFFLE") ?? []) {
     soloSpecs.set(row.reward.specialization?.id ?? 0, { shuffle: row });
@@ -187,24 +286,32 @@ const CutoffsPage: FC = () => {
       return picked.includes(className) || picked.includes(`${className}:${specName(solo)}`);
     });
   }
-  //every spec in a bracket earns the same title, so it is shown once above the table
+  //every spec in a bracket earns the same title, so it is shown once above its table
   const shuffleTitle = soloSorted.find(([, s]) => s.shuffle)?.[1].shuffle?.titles[0];
   const blitzTitle = soloSorted.find(([, s]) => s.blitz)?.[1].blitz?.titles.join(" / ");
 
   //Glows in the title's color, and opens the ladder's original and estimated cutoffs when it has any.
   //An estimate keeps the cutoff from its last sync, so it can be behind a reward Blizzard has since
   //moved, which is why the achievement counts as a match too.
-  function ratingCell(ladder: string | undefined, row: CutoffRow) {
+  function ratingCell(ladder: string | undefined, row: CutoffRow, earnedIn: string) {
     const color = TitleColors(row.titles[0]) ?? "";
+    //several of MoP's titles can share a cutoff, so there only the achievement tells them apart
     const estimate = estimates.find((e) => e.bracket == ladder
-      && (e.achievementId == row.reward.achievement?.id || e.ratingCutoff == row.reward.rating_cutoff));
+      && (e.achievementId == row.reward.achievement?.id || (!isClassic && e.ratingCutoff == row.reward.rating_cutoff)));
     if (estimate == undefined) {
       return <span className={"cutoff-rating-glow " + color}>{row.reward.rating_cutoff}</span>;
+    }
+    const type = row.reward.bracket?.type ?? "";
+    let icon = titleIcon(type, season, row.titles[0]);
+    if (isClassic && type == "BATTLEGROUNDS") {
+      icon = "";
     }
     return (
       <EstimateDialog
         region={region}
         title={rowTitle(row)}
+        icon={icon}
+        subtitle={earnedIn}
         estimate={estimate}
         trigger={
           <button type="button" className={"cutoff-rating-glow cutoff-rating-open " + color}>
@@ -217,7 +324,7 @@ const CutoffsPage: FC = () => {
 
   //the title's icon, the bracket with the ranks that earn it over the title, and the rating
   function singleTitleCard(type: string, row: CutoffRow) {
-    const icon = titleIcon(type, season);
+    const icon = titleIcon(type, season, row.titles[0]);
     let bracketName = bracketNames[type] ?? type;
     let title = rowTitle(row);
     if (type == "BATTLEGROUNDS") {
@@ -226,8 +333,7 @@ const CutoffsPage: FC = () => {
     }
     return (
       <section key={type} className="cutoff-bracket single">
-        {/* a season whose icon hasn't been added yet goes without */}
-        {icon != "" && <img src={icon} alt="" className="cutoff-icon" onError={(e) => { e.currentTarget.hidden = true; }} />}
+        <TitleIcon src={icon} />
         <div>
           <div className="cutoff-bracket-head">
             <h2 className="cutoff-bracket-name">{bracketName}</h2>
@@ -235,7 +341,7 @@ const CutoffsPage: FC = () => {
           </div>
           <div className={"cutoff-tier-title " + TitleColors(row.titles[0])}>{title}</div>
         </div>
-        <div className="cutoff-value">{ratingCell(bracketLadder(type), row)}</div>
+        <div className="cutoff-value">{ratingCell(bracketLadder(type), row, bracketNames[type] ?? type)}</div>
       </section>
     );
   }
@@ -251,7 +357,7 @@ const CutoffsPage: FC = () => {
         {sorted.map((row) => (
           <div key={`${row.reward.rating_cutoff}-${row.titles[0]}`} className="cutoff-tier-row">
             <span className={"cutoff-tier-title " + TitleColors(row.titles[0])}>{rowTitle(row)}</span>
-            <span className="cutoff-value">{ratingCell(bracketLadder(type), row)}</span>
+            <span className="cutoff-value">{ratingCell(bracketLadder(type), row, bracketNames[type] ?? type)}</span>
             <span className="cutoff-ranks">1 - {row.reward.rank}</span>
           </div>
         ))}
@@ -259,21 +365,35 @@ const CutoffsPage: FC = () => {
     );
   }
 
-  function specCells(ladder: string, specId: number, row: CutoffRow | undefined) {
+  //a MoP bracket: its name on the left, and its titles beside it from the top one down
+  function titleList(type: string, rows: CutoffRow[]) {
+    const sorted = [...rows].sort((a, b) => titlePosition(a) - titlePosition(b));
+    let className = "";
+    if (!type.startsWith("ARENA_")) {
+      className = "no-icons";
+    }
     return (
-      <>
-        <td className={`cutoff-spec-rating ${ladder}`}>
-          {row && ratingCell(specLadders.get(`${ladder}:${specId}`), row)}
-          {!row && "–"}
-        </td>
-        <td className={`cutoff-spec-ranks ${ladder}`}>{row && `1 - ${row.reward.rank}`}</td>
-      </>
+      <section key={type} className={className}>
+        <h2>{bracketNames[type] ?? type}</h2>
+        <ul>
+          {sorted.map((row) => (
+            <li key={row.titles[0]}>
+              <RowIcon type={type} season={season} title={row.titles[0]} />
+              <span className={"cutoff-tier-title " + TitleColors(row.titles[0])}>{listTitle(row)}</span>
+              <CutoffChange change={row.reward.cutoff_change} />
+              <span className="cutoff-value">{ratingCell(bracketLadder(type), row, bracketNames[type] ?? type)}</span>
+              <span className="cutoff-ranks">1 - {row.reward.rank}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
     );
   }
 
-  function specRow(specId: number, solo: { shuffle?: CutoffRow; blitz?: CutoffRow }) {
+  function specRow(ladder: "shuffle" | "blitz", specId: number, solo: { shuffle?: CutoffRow; blitz?: CutoffRow }) {
     const name = specName(solo);
     const className = specClass.get(specId) ?? "";
+    const row = solo[ladder];
     return (
       <tr key={specId}>
         <td className="cutoff-spec" style={{ "--class-color": ClassColor.get(className) } as CSSProperties}>
@@ -284,9 +404,45 @@ const CutoffsPage: FC = () => {
             <span>{name} {className}</span>
           </span>
         </td>
-        {specCells("shuffle", specId, solo.shuffle)}
-        {specCells("blitz", specId, solo.blitz)}
+        <td>
+          {row && ratingCell(specLadders.get(`${ladder}:${specId}`), row, `${name} ${className}`)}
+          {!row && "–"}
+        </td>
+        <td className="cutoff-spec-ranks">{row && `1 - ${row.reward.rank}`}</td>
       </tr>
+    );
+  }
+
+  //one ladder's specs, under its icon and the title they all earn
+  function specTable(ladder: "shuffle" | "blitz", name: string, title: string | undefined) {
+    if (!loading && title == undefined) {
+      return null;
+    }
+    return (
+      <section className="cutoff-specs">
+        <header className="cutoff-specs-head">
+          {loading && <Skeleton width="42px" height="42px" />}
+          {!loading && <TitleIcon src={titleIcon(ladder.toUpperCase(), season, title ?? "")} />}
+          <div>
+            <h2>{name}</h2>
+            {loading && <Skeleton width="150px" height="20px" />}
+            {!loading && <div className={TitleColors(title ?? "")}>{title}</div>}
+          </div>
+        </header>
+        <table className="cutoff-spec-table">
+          <thead>
+            <tr>
+              <th className="cutoff-spec">Spec</th>
+              <th>Cutoff</th>
+              <th>Ranks</th>
+            </tr>
+          </thead>
+          <tbody>
+            {loading && <SpecsSkeleton />}
+            {!loading && soloShown.map(([specId, solo]) => specRow(ladder, specId, solo))}
+          </tbody>
+        </table>
+      </section>
     );
   }
 
@@ -294,18 +450,34 @@ const CutoffsPage: FC = () => {
     .filter(([type]) => !soloTypes.includes(type))
     .sort(([a], [b]) => bracketPosition(a) - bracketPosition(b));
 
+  //MoP's regions are plain flags, like on the ladder pages
+  let headerClass = "cutoffs-header";
+  let regionsClass = "slider-border w-[100px]";
+  if (isClassic) {
+    headerClass = "cutoffs-header ladder-bar";
+    regionsClass = "";
+  }
+
   return (
     <div className="ladder-page cutoffs-page">
-      <header className="cutoffs-header">
-        <h1 className="cutoffs-title">Cutoffs</h1>
-        <SegmentedControl.Root className="cutoffs-region slider-border w-[100px]" value={region}>
-          <SegmentedControl.Item value="us" onClick={() => navigate("/cutoffs/us", { replace: true })}><RegionFlag region="us" /></SegmentedControl.Item>
-          <SegmentedControl.Item value="eu" onClick={() => navigate("/cutoffs/eu", { replace: true })}><RegionFlag region="eu" /></SegmentedControl.Item>
-        </SegmentedControl.Root>
+      <header className={headerClass}>
+        <h1 className="sr-only">Cutoffs</h1>
+        <div className="toolbar-right">
+          <SegmentedControl.Root className={regionsClass} value={region}>
+            <SegmentedControl.Item value="us" onClick={() => navigate("/cutoffs/us", { replace: true })}><RegionFlag region="us" /></SegmentedControl.Item>
+            <SegmentedControl.Item value="eu" onClick={() => navigate("/cutoffs/eu", { replace: true })}><RegionFlag region="eu" /></SegmentedControl.Item>
+          </SegmentedControl.Root>
+        </div>
       </header>
 
-      {loading && <BracketsSkeleton />}
-      {!loading && bracketCards.length > 0 && (
+      {loading && isClassic && <TitleListSkeleton />}
+      {loading && !isClassic && <BracketsSkeleton />}
+      {!loading && isClassic && bracketCards.length > 0 && (
+        <div className="cutoff-titles">
+          {bracketCards.map(([type, rows]) => titleList(type, rows))}
+        </div>
+      )}
+      {!loading && !isClassic && bracketCards.length > 0 && (
         <div className="cutoff-brackets">
           {bracketCards.map(([type, rows]) => bracketCard(type, rows))}
         </div>
@@ -318,29 +490,10 @@ const CutoffsPage: FC = () => {
             setSelectedClasses(classes);
             setSelectedSpecs(specs);
           }} />
-          <section className="cutoff-specs">
-            {!loading && (
-              <div className="cutoff-spec-titles">
-                {shuffleTitle && <span><b>Shuffle</b><span className={TitleColors(shuffleTitle)}>{shuffleTitle}</span></span>}
-                {blitzTitle && <span><b>Blitz</b><span className={TitleColors(blitzTitle)}>{blitzTitle}</span></span>}
-              </div>
-            )}
-            <table className="cutoff-spec-table">
-              <thead>
-                <tr>
-                  <th className="cutoff-spec">Spec</th>
-                  <th className="cutoff-spec-rating shuffle">Shuffle<span> Cutoff</span></th>
-                  <th className="cutoff-spec-ranks shuffle">Shuffle Ranks</th>
-                  <th className="cutoff-spec-rating blitz">Blitz<span> Cutoff</span></th>
-                  <th className="cutoff-spec-ranks blitz">Blitz Ranks</th>
-                </tr>
-              </thead>
-              <tbody>
-                {loading && <SpecsSkeleton />}
-                {!loading && soloShown.map(([specId, solo]) => specRow(specId, solo))}
-              </tbody>
-            </table>
-          </section>
+          <div className="cutoff-spec-tables">
+            {specTable("shuffle", "Shuffle", shuffleTitle)}
+            {specTable("blitz", "Blitz", blitzTitle)}
+          </div>
         </>
       )}
     </div>

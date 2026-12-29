@@ -14,8 +14,8 @@
       flex-wrap: wrap;
         }
   /* Side by side, both columns give up width as the page narrows. The dropdowns shrink three times as
-     fast, and the bracket cards go from 180px down to 150px. A card only wraps onto a new row once
-     three of them no longer fit at 150px. Phones (800px and under) keep the stacked layout below. */
+     fast, and the bracket cards share one row, from 180px each down to what is left. Below 921px there is
+     no room for that: the stacked layout further down takes over. */
   @media only screen and (min-width: 801px) {
     .experience-rating-row .profile-experience {
       flex: 0 3 400px;
@@ -26,15 +26,24 @@
       min-width: 0;
     }
     /* the column lines its rows up on the right and lets each be only as wide as its content, which
-       counts the cards at their 150px minimum and wraps RBG even with room to spare. Full width fixes that */
+       counts the cards at their 120px minimum and wraps RBG even with room to spare. Full width fixes that */
     .experience-rating-row .rating-bracket-row {
+      flex-wrap: nowrap;
       width: 100%;
       justify-content: flex-end;
     }
     .experience-rating-row .rating-bracket-row .rating-card {
-      flex: 1 1 150px;
+      flex: 1 1 120px;
       width: auto;
       max-width: 180px;
+    }
+  }
+  @media only screen and (min-width: 801px) and (max-width: 1060px) {
+    .experience-rating-row .rating-padding {
+      padding: 8px;
+    }
+    .experience-rating-row .rating-bracket-row .rating-value {
+      font-size: 1.5rem;
     }
   }
   @media only screen and (max-width: 950px) {
@@ -49,13 +58,22 @@
       width: 95vw;
       justify-self: center;
     }
+  }
+  @media only screen and (max-width: 920px) {
     /* ratings first, with the experience dropdowns under them at the main card's full width */
     .experience-rating-row {
       flex-direction: column-reverse;
     }
-    .profile-rating-column {
+    .experience-rating-row .profile-rating-column,
+    .experience-rating-row .profile-experience {
       flex: none;
       width: 100%;
+    }
+    .experience-rating-row .rating-bracket-row .rating-card {
+      max-width: none;
+    }
+    .experience-rating-row .rating-solo-section {
+      max-width: none;
     }
   }
 
@@ -109,7 +127,7 @@
   --card-background-color: transparent;
   border-color: transparent;
 }
-/* every slot has the same plate, whatever its text: a sheet of slate-blue glass that fades out towards the character */
+/* every slot has the same plate, whatever its text: a dark sheet that fades out towards the character */
 .stage-card .paperdoll {
   justify-content: space-between;
 }
@@ -178,7 +196,7 @@
   margin-left: -8px;
   padding: 0 8px 0 10px;
   border-radius: 0 var(--db-radius) var(--db-radius) 0;
-  background: linear-gradient(var(--plate-direction), rgba(24, 33, 45, 0.86), rgba(24, 33, 45, 0.76) 72%, rgba(24, 33, 45, 0));
+  background: linear-gradient(var(--plate-direction), rgba(17, 22, 27, 0.88), rgba(17, 22, 27, 0.78) 72%, rgba(17, 22, 27, 0));
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
 }
 .stage-card .right-itemslot-row .item-details {
@@ -288,14 +306,68 @@
   box-shadow: none;
 }
 
-/* every card on the page is the same slate-blue glass as the gear plates, lit along its top */
-.profile-page .border-card:not(.stage-card, .header-card) {
-  --profile-card: rgba(31, 43, 57, 0.84);
-  border-color: rgba(160, 200, 225, 0.2);
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+/* every card on the page: the scene shows through its top and it turns solid further down, inside one thin edge */
+.profile-page :is(.border-card, .dropdown-accordionCard, .talent-row, .profile-title-row):not(.stage-card, .header-card) {
+  --card-label: #b0bec6;
+  --card-inset: rgba(160, 190, 205, 0.08);
+  border: 1px solid rgba(188, 214, 230, 0.22);
+  border-radius: 10px;
+  /* up to the outer edge, or the solid end repeats under the top border */
+  background: linear-gradient(to bottom, rgba(16, 21, 26, 0.56), rgba(16, 21, 26, 0.76) 24px, rgba(16, 21, 26, 0.95) 64px) border-box;
+  box-shadow: none;
 }
-.profile-page .border-card:not(.stage-card, .header-card)::before {
-  background-image: linear-gradient(to bottom, rgba(150, 195, 222, 0.14), rgba(150, 195, 222, 0) 70px);
+.profile-page :is(.border-card, .dropdown-accordionCard, .talent-row, .profile-title-row):not(.stage-card, .header-card)::before {
+  display: none;
+}
+/* the expansions rise from right to left */
+.profile-page .dropdown-accordionCard.dropdown-accordionCard {
+  background: linear-gradient(to right, rgba(20, 28, 34, 0.96), rgba(20, 28, 34, 0.86) 60%, rgba(20, 28, 34, 0.6)) border-box;
+}
+/* low cards have no room to rise */
+.profile-page .profile-title-row.profile-title-row {
+  background: rgba(16, 21, 26, 0.88) border-box;
+}
+/* cards within a card: a lighter patch, without an edge of their own */
+.profile-page .talent-row.talent-row .border-card {
+  border-color: transparent;
+  background: var(--card-inset) border-box;
+}
+.profile-page :is(.border-card, .dropdown-accordionCard):not(.stage-card, .header-card) .rt-Heading {
+  color: #c4eddf;
+}
+.profile-page :is(.border-card, .dropdown-accordionCard) .rt-DataListLabel,
+.profile-page .rating-card .text-gray-400 {
+  color: var(--card-label);
+}
+/* the small colored titles and ratings, light enough to read on the dark cards */
+.profile-page .border-card .text-purple-500 {
+  color: #c795ff;
+}
+.profile-page .border-card .rating-value.text-purple-500 {
+  color: #b468ff;
+}
+.profile-page .border-card .text-neutral-500 {
+  color: #a3adb6;
+}
+.profile-page .border-card .rating-value.text-neutral-500 {
+  color: #8b939b;
+}
+.profile-page .alt-rating [class*="text-orange"] {
+  color: #ff9d57;
+}
+.profile-page .alt-solo-cell .alt-rating {
+  border-color: transparent;
+  background: var(--card-inset);
+}
+.profile-page :is(.alt-grid-header, .alt-intro, .alt-realm) {
+  color: var(--card-label);
+  opacity: 0.9;
+}
+.profile-page .alt-none {
+  opacity: 0.75;
+}
+.profile-page .retailTalentNode[data-taken="false"] .retailTalentRank {
+  color: #b4bcc4;
 }
 .profile-page .profile-stats .rt-Skeleton {
   max-width: 100%;
@@ -310,15 +382,22 @@
 .stage-card .model-skeleton {
   visibility: hidden;
 }
-/* General starts level with the first gear slot */
+/* General starts level with the name and the achievements, which stand under the level's 22px line */
 @media only screen and (min-width: 801px) {
   .profile-page .profile-stats,
   .profile-page .forever-character-stats {
-    margin-top: calc(var(--nameplate-height, 82px) + 59px);
+    margin-top: calc(var(--space-3) + var(--header-drop) + 22px);
   }
-  .profile-page:not(:has(.stage-card)) .profile-stats,
-  .profile-page:not(:has(.stage-card)) .forever-character-stats {
-    margin-top: calc(var(--nameplate-height, 82px) + 38px + var(--header-drop));
+}
+/* MoP's melee, ranged and spell drop-downs follow the other stats */
+.profile-page.profile-page .profile-stats ~ * .profile-stats {
+  margin-top: 0;
+}
+/* the name is on the first line here */
+@media only screen and (min-width: 801px) and (max-width: 1100px) {
+  .profile-page .profile-stats,
+  .profile-page .forever-character-stats {
+    margin-top: calc(var(--space-3) + var(--header-drop));
   }
 }
 /* the header stands right above the gear. The gear is pulled up by as much, so it keeps its place, and the guild

@@ -1,0 +1,279 @@
+/* the popup behind a cutoff rating: a card with its title, views and graph, over a card with the players inside it.
+   The popup itself is see-through, so the page shows between the cards */
+.rt-DialogContent.estimate-dialog {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  padding: 0;
+  overflow: visible;
+  background: none;
+  border-radius: 0;
+  box-shadow: none;
+  color: var(--db-text);
+  font-variant-numeric: tabular-nums;
+}
+.rt-DialogContent.estimate-dialog::before {
+  display: none;
+}
+.estimate-card {
+  background: var(--db-surface);
+  border: 1px solid var(--db-border-strong);
+  border-radius: var(--db-radius);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+}
+.estimate-graph {
+  padding: 14px 18px 10px;
+}
+.estimate-players {
+  padding: 12px 0 4px;
+  overflow: hidden;
+}
+.estimate-players-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  min-height: 28px;
+  padding: 0 18px 10px;
+}
+.estimate-players-head nav {
+  margin-right: -4px; /* the arrow's own margin, so it lines up with the card's edge */
+}
+.estimate-players-head > :last-child:not(h3) {
+  margin-left: auto;
+}
+.estimate-players h3 {
+  font-family: var(--font-display);
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 600;
+}
+.estimate-players h3 span {
+  margin-left: 6px;
+  font-weight: 500;
+  color: var(--db-text-secondary);
+}
+.estimate-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.estimate-head-icon {
+  flex: none;
+  width: 34px;
+  height: 34px;
+}
+.estimate-dialog .estimate-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 17px;
+  line-height: 26px;
+  font-weight: 600;
+}
+.estimate-dialog .estimate-subtitle {
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--db-text-secondary);
+}
+
+/* Original or Estimated */
+.estimate-views {
+  display: flex;
+  flex: none;
+  gap: 3px;
+  padding: 3px;
+  background: var(--db-bg);
+  border: 1px solid var(--db-border-strong);
+  border-radius: var(--db-radius);
+}
+.estimate-views button {
+  padding: 3px 12px;
+  border-radius: 5px;
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 500;
+  color: var(--db-text-secondary);
+  cursor: pointer;
+}
+.estimate-views button:hover {
+  color: #fff;
+}
+.estimate-views button[aria-pressed="true"] {
+  background: #2a2e37;
+  color: #fff;
+}
+.estimate-close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--db-radius-sm);
+  color: var(--db-text-secondary);
+  cursor: pointer;
+}
+.estimate-close:hover {
+  background: rgba(255, 255, 255, 0.07);
+  color: #fff;
+}
+.estimate-dialog :is(.estimate-views button, .estimate-close):focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 1px;
+}
+
+/* the newest update, or the one being hovered on the graph */
+.estimate-readout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 18px;
+  margin-bottom: 8px;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--db-text-secondary);
+}
+.estimate-readout strong {
+  font-family: var(--font-rating);
+  font-size: 32px;
+  line-height: 32px;
+  font-weight: 700;
+}
+/* the graph draws in currentColor, so it matches the rating above it */
+.estimate-guess {
+  color: #fa9e35;
+}
+.estimate-chart {
+  height: 210px;
+}
+.estimate-chart .recharts-text {
+  fill: var(--db-text-secondary);
+}
+
+.estimate-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  line-height: 22px;
+  text-align: left;
+}
+.estimate-table th {
+  padding: 5px 10px;
+  font-family: var(--font-display);
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 600;
+  background: var(--db-surface-2);
+}
+.estimate-table td {
+  padding: 4px 10px;
+  border-top: 1px solid var(--db-border);
+}
+/* the rows run to the card's edges, and their text lines up with its heading */
+.estimate-table :is(th, td):first-child {
+  padding-left: 18px;
+}
+.estimate-table :is(th, td):is(:last-child, :nth-last-child(2).desktopOnly) {
+  padding-right: 18px;
+}
+.estimate-table tbody tr {
+  cursor: pointer;
+}
+.estimate-table tbody tr:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+.estimate-pages {
+  padding: 10px 18px 8px;
+  border-top: 1px solid var(--db-border);
+}
+.estimate-player {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 500;
+}
+.estimate-player img {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 3px;
+}
+.estimate-player span {
+  margin-left: 5px;
+  overflow-wrap: anywhere;
+}
+.estimate-rating {
+  font-weight: 700;
+}
+/* alts don't take a spot, so they read quieter than the mains */
+.estimate-table .estimate-alt {
+  color: var(--db-text-muted);
+}
+.cutoff-player-flag {
+  font-size: 13px;
+  white-space: nowrap;
+  color: #ff7b7b;
+}
+.estimate-table td:has(> .cutoff-player-flag) {
+  text-align: right;
+}
+
+@media only screen and (max-width: 640px) {
+  .estimate-graph {
+    padding: 12px 12px 8px;
+  }
+  .estimate-players-head {
+    padding-inline: 12px;
+  }
+  .estimate-pages {
+    padding-inline: 8px;
+  }
+  /* the count and the buttons don't fit on one line */
+  .estimate-pages nav {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+  }
+  .estimate-pages nav > span {
+    flex-basis: 100%;
+    justify-content: center;
+  }
+  /* the views go on a row of their own */
+  .estimate-head {
+    flex-wrap: wrap;
+  }
+  .estimate-heading {
+    flex: 1;
+    min-width: 0;
+  }
+  .estimate-dialog .estimate-title {
+    line-height: 22px;
+  }
+  .estimate-views {
+    order: 1;
+    width: 100%;
+  }
+  .estimate-views button {
+    flex: 1;
+  }
+  .estimate-table :is(th, td) {
+    padding-inline: 5px;
+  }
+  .estimate-table :is(th, td):first-child {
+    padding-left: 12px;
+  }
+  .estimate-table :is(th, td):last-child {
+    padding-right: 12px;
+  }
+}
+@media only screen and (min-width: 641px) {
+  .estimate-heading {
+    display: flex;
+    flex: 1;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 10px;
+    min-width: 0;
+  }
+}

@@ -213,6 +213,7 @@ public class LfgDbContext(DbContextOptions<LfgDbContext> options) : DbContext(op
     public DbSet<LfgGroup> Groups => Set<LfgGroup>();
     public DbSet<LfgGroupMember> GroupMembers => Set<LfgGroupMember>();
     public DbSet<LfgGroupMessage> GroupMessages => Set<LfgGroupMessage>();
+    public DbSet<SupporterLink> Supporters => Set<SupporterLink>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -311,6 +312,20 @@ public class LfgDbContext(DbContextOptions<LfgDbContext> options) : DbContext(op
             e.Property(x => x.Body).HasMaxLength(2000);
             e.HasOne<LfgGroup>().WithMany().HasForeignKey(x => x.GroupId).OnDelete(DeleteBehavior.Cascade);
             e.HasIndex(x => new { x.GroupId, x.CreatedAt });
+        });
+
+        modelBuilder.Entity<SupporterLink>(e =>
+        {
+            e.ToTable("SupporterLinks");
+            e.HasKey(x => x.UserId);
+            e.Property(x => x.UserId).ValueGeneratedNever();
+            e.Property(x => x.PatreonUserId).HasMaxLength(40);
+            e.Property(x => x.TwitchUserId).HasMaxLength(40);
+            e.Property(x => x.TwitchLogin).HasMaxLength(25);
+            e.HasOne<LfgUser>().WithOne().HasForeignKey<SupporterLink>(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+            //one Patreon account and one Twitch channel per player; players without one don't clash
+            e.HasIndex(x => x.PatreonUserId).IsUnique();
+            e.HasIndex(x => x.TwitchUserId).IsUnique();
         });
     }
 }

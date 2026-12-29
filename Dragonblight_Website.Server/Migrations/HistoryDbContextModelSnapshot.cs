@@ -43,6 +43,9 @@ namespace Dragonblight_Website.Server.Migrations
                     b.Property<int>("Lost")
                         .HasColumnType("integer");
 
+                    b.Property<int?>("LostBefore")
+                        .HasColumnType("integer");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasColumnType("text");
@@ -50,7 +53,13 @@ namespace Dragonblight_Website.Server.Migrations
                     b.Property<int>("Rank")
                         .HasColumnType("integer");
 
+                    b.Property<int?>("RankBefore")
+                        .HasColumnType("integer");
+
                     b.Property<int>("Rating")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("RatingBefore")
                         .HasColumnType("integer");
 
                     b.Property<string>("Realm")
@@ -70,7 +79,12 @@ namespace Dragonblight_Website.Server.Migrations
                     b.Property<int>("Won")
                         .HasColumnType("integer");
 
+                    b.Property<int?>("WonBefore")
+                        .HasColumnType("integer");
+
                     b.HasKey("Id");
+
+                    b.HasIndex("Flavor", "Region", "Bracket", "RecordedAt");
 
                     b.HasIndex("Flavor", "Region", "CharacterId", "Bracket", "RecordedAt");
 

@@ -1,12 +1,14 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Skeleton } from "@radix-ui/themes";
-import { StarFilledIcon } from "@radix-ui/react-icons";
+import { ChevronLeftIcon, ChevronRightIcon, StarFilledIcon } from "@radix-ui/react-icons";
 import { Dragonblight } from "../../clients/Dragonblight";
 import "./featured-stream.css";
 
 const LIST_SIZE = 10;
 // how long the top streamers wait for the supporters before they show without them
 const SUPPORTER_WAIT_MS = 1500;
+// how far a finger has to travel sideways to change the stream
+const SWIPE_DISTANCE = 40;
 
 // Twitch's own id for a channel. The display name can be non-Latin, so it can't be used for that.
 const getLogin = (stream?: Dragonblight.Stream): string => {
@@ -28,16 +30,14 @@ const includesStream = (streams: Dragonblight.Stream[], stream: Dragonblight.Str
     return streams.some((other) => getLogin(other) === getLogin(stream));
 }
 
-// the top streamers, with any supporter who isn't among them in front and the smallest ones making room
-const buildStreamList = (top: Dragonblight.Stream[], allSupporters: Dragonblight.Stream[]): Dragonblight.Stream[] => {
-    const supporters = allSupporters.slice(0, LIST_SIZE);
-    const topTen = top.slice(0, LIST_SIZE);
-    const added = supporters.filter((stream) => !includesStream(topTen, stream));
-    const others = topTen
-        .filter((stream) => !includesStream(supporters, stream))
-        .slice(0, LIST_SIZE - supporters.length);
-    const kept = topTen.filter((stream) => includesStream(supporters, stream) || includesStream(others, stream));
-    return [...added, ...kept];
+// every live supporter first, then the top streamers. The one that is playing never drops off the list.
+const buildStreamList = (top: Dragonblight.Stream[], supporters: Dragonblight.Stream[], playing?: Dragonblight.Stream): Dragonblight.Stream[] => {
+    const others = top.filter((stream) => !includesStream(supporters, stream));
+    const list = [...supporters, ...others].slice(0, LIST_SIZE);
+    if (playing && !includesStream(list, playing)) {
+        return [...list.slice(0, LIST_SIZE - 1), playing];
+    }
+    return list;
 }
 
 const getPlayerUrl = (stream: Dragonblight.Stream): string => {
@@ -55,6 +55,7 @@ const FeaturedStream: React.FC = () => {
     const [supporters, setSupporters] = useState<Dragonblight.Stream[]>([]);
     const [selected, setSelected] = useState<Dragonblight.Stream | undefined>();
     const [loading, setLoading] = useState<boolean>(true);
+    const touchStart = useRef<{ x: number; y: number } | null>(null);
 
     useEffect(() => {
         let ignore = false;
@@ -113,6 +114,14 @@ const FeaturedStream: React.FC = () => {
         };
     }, []);
 
+    // the badge needs more room than the star to be recognizable
+    const getStarSize = (label: string): number => {
+        if (label === "Supporter") {
+            return 16;
+        }
+        return 11;
+    }
+
     // supporter wins when a stream is both
     const getStarLabel = (stream?: Dragonblight.Stream): string => {
         if (!stream) {
@@ -127,7 +136,51 @@ const FeaturedStream: React.FC = () => {
         return "";
     }
 
-    const streamList = buildStreamList(topStreams, supporters);
+    const getStarIcon = (label: string, size: number) => {
+        if (label === "Supporter") {
+            return <img className="stream-supporter-icon" src="/Badges/supporter.png" width={size} height={size} alt="" />;
+        }
+        return <StarFilledIcon width={size} height={size} aria-hidden />;
+    }
+
+    const streamList = buildStreamList(topStreams, supporters, selected);
+    const canStep = streamList.length > 1;
+
+    // the next (1) or previous (-1) stream in the list, going around at the ends
+    const step = (direction: number) => {
+        if (!canStep) {
+            return;
+        }
+        const index = streamList.findIndex((stream) => getLogin(stream) === getLogin(selected));
+        setSelected(streamList[(index + direction + streamList.length) % streamList.length]);
+    }
+
+    const onTouchStart = (event: React.TouchEvent) => {
+        touchStart.current = null;
+        if (event.touches.length === 1) {
+            touchStart.current = { x: event.touches[0].clientX, y: event.touches[0].clientY };
+        }
+    }
+
+    const onTouchEnd = (event: React.TouchEvent) => {
+        const start = touchStart.current;
+        touchStart.current = null;
+        if (!start) {
+            return;
+        }
+        const x = event.changedTouches[0].clientX - start.x;
+        const y = event.changedTouches[0].clientY - start.y;
+        if (Math.abs(x) < SWIPE_DISTANCE || Math.abs(x) < Math.abs(y)) {
+            return;
+        }
+        if (x < 0) {
+            step(1);
+        }
+        else {
+            step(-1);
+        }
+    }
+
     const selectedLabel = getStarLabel(selected);
 
     return (
@@ -139,7 +192,7 @@ const FeaturedStream: React.FC = () => {
                     Live on Twitch
                 </a>
                 {selectedLabel && <span className="stream-badge">
-                    <StarFilledIcon className="stream-badge-star" aria-hidden />
+                    <span className="stream-badge-star">{getStarIcon(selectedLabel, 22)}</span>
                     {selectedLabel}
                 </span>}
             </div>
@@ -157,12 +210,24 @@ const FeaturedStream: React.FC = () => {
                         className="stream-frame">
                     </iframe>}
                 </div>
-                <div className="stream-caption">
-                    {!selected && <Skeleton className="stream-caption-skeleton" />}
-                    {selected && <>
-                        <span className="stream-caption-name">{getName(selected)}</span>
-                        <span className="stream-caption-title" title={selected.title}>{selected.title}</span>
-                    </>}
+                <div
+                    className="stream-caption"
+                    onTouchStart={onTouchStart}
+                    onTouchEnd={onTouchEnd}
+                    onTouchCancel={() => { touchStart.current = null; }}>
+                    {canStep && <button type="button" className="stream-arrow" aria-label="Previous stream" onClick={() => step(-1)}>
+                        <ChevronLeftIcon width={22} height={22} aria-hidden />
+                    </button>}
+                    <div className="stream-caption-text">
+                        {!selected && <Skeleton className="stream-caption-skeleton" />}
+                        {selected && <>
+                            <span className="stream-caption-name" aria-live="polite">{getName(selected)}</span>
+                            <span className="stream-caption-title" title={selected.title}>{selected.title}</span>
+                        </>}
+                    </div>
+                    {canStep && <button type="button" className="stream-arrow" aria-label="Next stream" onClick={() => step(1)}>
+                        <ChevronRightIcon width={22} height={22} aria-hidden />
+                    </button>}
                 </div>
 
                 <ul className="stream-list" aria-label="Streamers">
@@ -181,7 +246,7 @@ const FeaturedStream: React.FC = () => {
                                     <span className="stream-button-heading">
                                         <span className="stream-button-name" title={getName(streamer)}>{getName(streamer)}</span>
                                         {starLabel && <span className="stream-button-star" title={starLabel}>
-                                            <StarFilledIcon width={11} height={11} aria-hidden />
+                                            {getStarIcon(starLabel, getStarSize(starLabel))}
                                             <span className="sr-only"> {starLabel}</span>
                                         </span>}
                                     </span>

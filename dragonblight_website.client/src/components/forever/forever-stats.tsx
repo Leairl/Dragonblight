@@ -44,10 +44,13 @@ function countBy(groups: Dragonblight.ForeverStatsGroup[], key: (g: Dragonblight
   return [...counts.entries()].sort((a, b) => b[1] - a[1]);
 }
 
+// Phones get narrower cells, so both regions fit without scrolling sideways
+const phoneCell = "max-[700px]:px-1";
+
 // One region and faction cell of the faction table. A dash when nobody has been counted.
 function CountCell(props: { counts: FactionCounts | undefined; faction: "alliance" | "horde" }) {
   if (props.counts === undefined) {
-    return <Table.Cell justify="center"><Text color="gray">—</Text></Table.Cell>;
+    return <Table.Cell justify="center" className={phoneCell}><Text color="gray">—</Text></Table.Cell>;
   }
   const total = props.counts.alliance + props.counts.horde;
   const count = props.counts[props.faction];
@@ -56,8 +59,8 @@ function CountCell(props: { counts: FactionCounts | undefined; faction: "allianc
     percent = Math.round((count / total) * 1000) / 10;
   }
   return (
-    <Table.Cell justify="center">
-      {count.toLocaleString()} <Text color="gray">({percent}%)</Text>
+    <Table.Cell justify="center" className={phoneCell}>
+      {count.toLocaleString()} <Text color="gray" className="max-[700px]:block max-[700px]:text-[11px]">({percent}%)</Text>
     </Table.Cell>
   );
 }
@@ -68,10 +71,10 @@ function FactionHeader(props: { region: string; faction: "Alliance" | "Horde" })
     color = "#c0392b";
   }
   return (
-    <Table.ColumnHeaderCell justify="center">
+    <Table.ColumnHeaderCell justify="center" className={phoneCell}>
       <Flex align="center" justify="center" gap="1">
         <img src={`/Factions/${props.faction}.png`} alt="" height="18px" width="18px" style={{ maxHeight: "18px", maxWidth: "18px" }} />
-        <span style={{ color: color }}>{props.region.toUpperCase()} {props.faction}</span>
+        <span style={{ color: color }}>{props.region.toUpperCase()} <span className="max-[700px]:sr-only">{props.faction}</span></span>
       </Flex>
     </Table.ColumnHeaderCell>
   );
@@ -363,7 +366,7 @@ function ForeverStats() {
                         How this is counted
                       </button>
                     </Popover.Trigger>
-                    <Popover.Content size="2" maxWidth="420px">
+                    <Popover.Content size="2" maxWidth="min(420px, var(--radix-popover-content-available-width))">
                       <Flex direction="column" gap="2">
                         <Text size="2" weight="bold">How this is counted</Text>
                         <Text size="2">
@@ -395,7 +398,7 @@ function ForeverStats() {
               <Table.Root size="1">
                 <Table.Header>
                   <Table.Row>
-                    <Table.ColumnHeaderCell>Ruleset</Table.ColumnHeaderCell>
+                    <Table.ColumnHeaderCell className={phoneCell}>Ruleset</Table.ColumnHeaderCell>
                     {regions.flatMap((r) => [
                       <FactionHeader key={r + "-alliance"} region={r} faction="Alliance" />,
                       <FactionHeader key={r + "-horde"} region={r} faction="Horde" />,
@@ -405,7 +408,7 @@ function ForeverStats() {
                 <Table.Body>
                   {rulesets.map((ruleset) => (
                     <Table.Row key={ruleset.id}>
-                      <Table.RowHeaderCell>{ruleset.name}</Table.RowHeaderCell>
+                      <Table.RowHeaderCell className={phoneCell}>{ruleset.name}</Table.RowHeaderCell>
                       {regions.flatMap((r) => {
                         const counts = factionCounts.get(`${r}-${ruleset.id}`);
                         return [

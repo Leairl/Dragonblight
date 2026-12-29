@@ -3,7 +3,6 @@ import { Dialog } from "@radix-ui/themes";
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, TooltipProps, XAxis, YAxis } from "recharts";
 import { useParams } from "react-router";
 import { Dragonblight } from "../../../clients/Dragonblight";
-import { CounterClockwiseClockIcon } from "@radix-ui/react-icons";
 import "./rating-history.css";
 
 
@@ -145,8 +144,11 @@ const RatingHistoryDialog: FC<RatingHistoryDialogProps> = (props) => {
     return (
         <Dialog.Root>
             <Dialog.Trigger>
-                <button type="button" className="rating-history-button" aria-label="Rating history" title="Rating history">
-                    <CounterClockwiseClockIcon width={20} height={20} />
+                <button type="button" className="rating-history-trigger" aria-label={`${props.title} rating history`} title="Rating history">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="M4 4v16h16" />
+                        <path d="m8 15 3.5-4 3 2.5L20 7" />
+                    </svg>
                 </button>
             </Dialog.Trigger>
             <Dialog.Content maxWidth="760px">

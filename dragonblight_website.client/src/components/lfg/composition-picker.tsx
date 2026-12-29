@@ -1,9 +1,10 @@
 import { CSSProperties, DragEvent, useState } from "react";
-import { Flex, IconButton, Text } from "@radix-ui/themes";
+import { IconButton } from "@radix-ui/themes";
 import { Dragonblight } from "../../clients/Dragonblight";
 import { classIcon, specIcon } from "../../helpers/classIconHelper";
 import { ANY_DPS, ANY_HEALER, classColor, compLabel, slotKind, slotLabel, slotsFor, specsOfKind, SlotKind } from "./lfg-helpers";
-import { CompChip, SlotIcon } from "./lfg-posting-card";
+import AnyRoleIcon from "./any-role-icon";
+import { CompChip, SlotIcon } from "./posting-parts";
 
 const MAX_COMPS = 50;
 const DRAG_TYPE = "text/x-lfg-slot";
@@ -90,7 +91,7 @@ export default function CompositionPicker({ catalog, bracket, role, comps, onCha
   const kinds = slots.filter((k, i) => slots.indexOf(k) === i);
 
   return (
-    <Flex direction="column" gap="3">
+    <div className="flex flex-col gap-3 mt-1">
       {comps.length > 0 && (
         <ul className="flex flex-wrap gap-2">
           {comps.map((c, i) => (
@@ -103,20 +104,20 @@ export default function CompositionPicker({ catalog, bracket, role, comps, onCha
         </ul>
       )}
 
-      <div className="lfg-builder">
-        <Flex align="center" gap="1" wrap="wrap">
+      <div>
+        <div className="flex flex-wrap items-center gap-1.5">
           <YouSlot catalog={catalog} you={you} />
           {slots.map((kind, i) => (
             <DropSlot key={`${bracket}-${role}-${i}`} catalog={catalog} kind={kind} value={filled[i]}
               onDrop={(v) => place(i, v)} onClear={() => clear(i)} />
           ))}
-          {full && <Text size="1" color="gray">That's the most compositions a posting can have.</Text>}
-        </Flex>
-        {notice && <Text as="div" size="1" color="amber" mt="2">{notice}</Text>}
+          {full && <span className="lfg-muted">{MAX_COMPS} of {MAX_COMPS}</span>}
+        </div>
+        {notice && <div className="mt-2 text-sm text-amber-300">{notice}</div>}
 
         {kinds.map((kind) => (
           <div key={kind} className="mt-3">
-            <Text as="div" size="1" weight="medium" color="gray" mb="1">{kindTitle[kind]}</Text>
+            <div className="lfg-muted mb-1.5">{kindTitle[kind]}</div>
             <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
               <PaletteAny kind={kind} disabled={full} onPick={tap} />
               {specsOfKind(catalog, kind).map((c) => (
@@ -131,7 +132,7 @@ export default function CompositionPicker({ catalog, bracket, role, comps, onCha
           </div>
         ))}
       </div>
-    </Flex>
+    </div>
   );
 }
 
@@ -207,7 +208,7 @@ function DropSlot({ catalog, kind, value, onDrop, onClear }: {
     return (
       <span className={className} onDragOver={dragOver} onDragLeave={() => setOver(false)} onDrop={drop}
         title={`Open ${kindName[kind]} slot`} aria-label={`Open ${kindName[kind]} slot`}>
-        +
+        <AnyRoleIcon kind={kind} />
       </span>
     );
   }

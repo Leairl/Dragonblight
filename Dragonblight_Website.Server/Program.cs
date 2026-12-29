@@ -42,6 +42,7 @@ builder.Services.AddScoped<IWarcraftRedisProxy, WarcraftRedisProxy>();
 //allows other services to create a new dbcontext for the rating history table, which is only written to when a character's games played changes
 builder.Services.AddDbContextFactory<HistoryDbContext>(o => o.UseNpgsql(configuration.GetConnectionString("Postgres")));
 builder.Services.AddScoped<RatingHistoryService>();
+builder.Services.AddScoped<ActivityHistoryService>();
 //LFG: its own tables in the same database, with their own migrations history
 builder.Services.AddDbContext<LfgDbContext>(o => o.UseNpgsql(configuration.GetConnectionString("Postgres"),
     npgsql => npgsql.MigrationsHistoryTable(LfgDbContext.MigrationsTable)));
@@ -57,6 +58,13 @@ builder.Services.AddHostedService<EmailSender>();
 builder.Services.AddScoped<LfgCharacterService>();
 builder.Services.AddScoped<LfgPostingService>();
 builder.Services.AddHttpClient("BattleNetLogin", client => { client.Timeout = TimeSpan.FromSeconds(15); });
+//supporters: Patreon patrons, and the Twitch channels they add
+builder.Services.AddScoped<SupporterService>();
+builder.Services.AddScoped<PatreonService>();
+builder.Services.AddScoped<TwitchService>();
+//Patreon refuses calls without a User-Agent
+builder.Services.AddHttpClient("Patreon", client => { client.Timeout = TimeSpan.FromSeconds(15); client.DefaultRequestHeaders.UserAgent.ParseAdd("Dragonblight-Website/1.0"); });
+builder.Services.AddHttpClient("Twitch", client => { client.Timeout = TimeSpan.FromSeconds(10); });
 //LFG players stay signed in with a cookie after signing in with Battle.net; the API answers 401 instead of redirecting
 builder.Services.AddAuthentication(LfgAccountService.Scheme).AddCookie(LfgAccountService.Scheme, o =>
 {
@@ -140,9 +148,13 @@ var app = builder.Build();
 if (Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") != "NSWAG")
 {
     using var history = app.Services.GetRequiredService<IDbContextFactory<HistoryDbContext>>().CreateDbContext();
+    //building an index on a big table takes longer than the 30 seconds a command normally gets
+    history.Database.SetCommandTimeout(TimeSpan.FromMinutes(30));
     history.Database.Migrate();
     using var lfgScope = app.Services.CreateScope();
-    lfgScope.ServiceProvider.GetRequiredService<LfgDbContext>().Database.Migrate();
+    var lfg = lfgScope.ServiceProvider.GetRequiredService<LfgDbContext>();
+    lfg.Database.SetCommandTimeout(TimeSpan.FromMinutes(30));
+    lfg.Database.Migrate();
 }
 app.UseDefaultFiles();
 app.UseStaticFiles();

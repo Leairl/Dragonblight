@@ -5,6 +5,10 @@ import debounce from "lodash/debounce";
 import { ClassColor } from "../../helpers/classColorHelper";
 import { Dragonblight } from "../../clients/Dragonblight";
 import { flavorHref } from "../../helpers/game-flavor";
+import TypingInput from "../character-search/typing-input";
+
+//typed out in the empty search box
+const exampleSearches = ["Axtin Forever", "Dzd Forever", "Dallas Smallmeat", "Kal Vish"];
 
 const iconStyle = { maxHeight: "25px", maxWidth: "25px" };
 
@@ -99,20 +103,45 @@ function addCharacterOption(slug: string, region: string) {
   );
 }
 
+// A few words in place of suggestions, which can't be picked
+function messageOption(text: string) {
+  return (
+    <Option key="message" disabled>
+      {text}
+    </Option>
+  );
+}
+
+// One letter is too little to say that nobody has that name
+const shortestSearch = 2;
+
+// Counts searches, so a slow answer to an earlier one can't replace the newest one's results.
+// Each call starts a search and returns a check for whether it is still the newest.
+function searchCounter(): () => () => boolean {
+  let newest = 0;
+  return () => {
+    newest += 1;
+    const thisSearch = newest;
+    return () => thisSearch === newest;
+  };
+}
+
 // The Forever counterpart of CharacterSearch: the same box and suggestion rows, searching
 // "Name Surname" instead of "Name-Realm". Suggestions are Forever characters someone has
 // already looked up; the "+" rows load one that isn't yet, in either region.
 function ForeverSearch(props: { placeholder: string; className?: string }) {
   const [searchResults, setSearchResults] = useState<React.ReactElement[]>();
   const delayedSearch = useMemo(
-    () =>
-      debounce(async (searchTerm: string) => {
-        await searchAsync(searchTerm.trim());
-      }, 500),
+    () => {
+      const startSearch = searchCounter();
+      return debounce(async (searchTerm: string) => {
+        await searchAsync(searchTerm.trim(), startSearch());
+      }, 500);
+    },
     []
   );
 
-  async function searchAsync(search: string) {
+  async function searchAsync(search: string, isNewest: () => boolean) {
     setSearchResults([
       <Option key={"loading"} disabled>
         {" "}
@@ -125,10 +154,15 @@ function ForeverSearch(props: { placeholder: string; className?: string }) {
     }
     const client = new Dragonblight.ForeverCharacterClient();
     let data: Dragonblight.ForeverCharacterProfile[] = [];
+    let failed = false;
     try {
       data = await client.search(search);
     } catch (error) {
       console.error(error);
+      failed = true;
+    }
+    if (!isNewest()) {
+      return;
     }
 
     const options = data.map((character) => {
@@ -162,6 +196,11 @@ function ForeverSearch(props: { placeholder: string; className?: string }) {
         }
       }
     }
+    if (failed) {
+      options.unshift(messageOption("Search failed"));
+    } else if (options.length === 0 && foldName(search).length >= shortestSearch) {
+      options.push(messageOption("No characters found"));
+    }
     setSearchResults(options);
   }
 
@@ -186,13 +225,14 @@ function ForeverSearch(props: { placeholder: string; className?: string }) {
       defaultActiveFirstOption={true}
       className={className}
       getInputElement={() => (
-        <input
+        <TypingInput
           style={{
             outline: "none",
             background: "transparent",
             width: "100%",
           }}
           placeholder={props.placeholder}
+          examples={exampleSearches}
         />
       )}
       onChange={delayedSearch}
