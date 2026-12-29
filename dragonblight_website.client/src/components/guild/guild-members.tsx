@@ -350,19 +350,19 @@ export function GuildMembers(props: GuildMembersProps) {
       {isPhone && (
         <>
           <div className="guild-list-sort">
-            <div>
-              <SortButton label="Name" column="name" sort={sort} onSort={changeSort} />
-              <SortButton label="Rank" column="rank" sort={sort} onSort={changeSort} />
-              <SortButton label="Level" column="level" sort={sort} onSort={changeSort} />
-              {hasRated && <SortButton label="Best rating" column="best" sort={sort} onSort={changeSort} />}
-            </div>
             {hasRated && (
-              <div>
+              <div className="guild-list-ratings">
+                <SortButton label="Best" column="best" sort={sort} onSort={changeSort} />
                 {shownBrackets.map((bracket) => (
                   <SortButton key={bracket} label={bracketLabels[bracket]} column={bracket} sort={sort} onSort={changeSort} />
                 ))}
               </div>
             )}
+            <div>
+              <SortButton label="Name" column="name" sort={sort} onSort={changeSort} />
+              <SortButton label="Rank" column="rank" sort={sort} onSort={changeSort} />
+              <SortButton label="Level" column="level" sort={sort} onSort={changeSort} />
+            </div>
           </div>
           <ul className="guild-list">
             {shown.map((member) => {
