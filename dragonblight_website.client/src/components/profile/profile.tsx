@@ -17,7 +17,8 @@ import { useMediaQuery } from '../../helpers/useMediaQuery';
 import { announceCharacterRefresh } from '../../helpers/ladder-refresh';
 import { prefetchAlts, selectAlts } from './profile-alts/use-alts';
 import CharacterSilhouette from './character-silhouette';
-import HiddenNameplate from './hidden-nameplate';
+import HiddenPortrait from './hidden-portrait';
+import ProfileSearch from './profile-search';
 import { characterRender } from '../../helpers/character-render';
 
 
@@ -86,6 +87,7 @@ const Profile: FC = () => {
     setcharacterSummary(undefined);
     setPreviousNames(undefined);
     setHidden(undefined);
+    setCharacterNotFound(false);
     setCharacterImage(undefined);
     setErr("");
     PvpLeaderboardClient.getPvPRewards(region)
@@ -102,12 +104,12 @@ const Profile: FC = () => {
     CharacterClient.getCharacterImage(slug, characterName, region)
       .then((imgSrc) => {
         if (!cancelled) {
-          setCharacterImage(imgSrc || undefined);
+          setCharacterImage(imgSrc || ""); // "": there is none
         }
       })
       .catch(() => {
         if (!cancelled) {
-          setCharacterImage(undefined);
+          setCharacterImage("");
         }
       });
     CharacterClient.getProfile(slug, characterName, region).then((data) => {
@@ -151,6 +153,11 @@ const Profile: FC = () => {
           });
         setLoading(false)
         prefetchAlts(region, slug, characterName);
+      }).catch(() => {
+        //the rest of the page still works, with every slot empty
+        if (!cancelled) {
+          setLoading(false);
+        }
       })
     }).catch(() => {
       if (cancelled) {
@@ -198,12 +205,14 @@ const Profile: FC = () => {
     pageClass = "profile-page not-found grid";
   }
   let shownTab = currTab;
+  if (characterNotFound) {
+    shownTab = "gear";
+  }
   let hiddenParts;
   if (hidden && !loading) {
     pageClass = "profile-page not-found hidden-page grid";
-    shownTab = "gear";
     hiddenParts = {
-      header: <HiddenNameplate character={hidden} server={server ?? ""} refreshing={refreshing} refreshMessage={refreshMessage}
+      header: <HiddenPortrait character={hidden} server={server ?? ""} refreshing={refreshing} refreshMessage={refreshMessage}
         onRefresh={RefreshCharacter} />,
       figure: <CharacterSilhouette name={hidden.name} raceName={hidden.race} src={characterRender(region ?? "", hidden.realmSlug, hidden.id)} />
     };
@@ -223,7 +232,8 @@ const Profile: FC = () => {
     :
     // uses loading useState in profile.tsx, but is affected by useEffect in child profile components to allow change in display.
     <div className={pageClass}>
-      <div className="button-row" inert={hiddenParts !== undefined}>
+      <ProfileSearch />
+      <div className="button-row" inert={characterNotFound}>
         <Text as="div" size="2">
           <Flex className='button-row' gap="2">
             {/* when setShowModelViewer changes, calls useEffect to use the correct ShowModelViewer on cookies*/}
@@ -239,7 +249,7 @@ const Profile: FC = () => {
                   }}
                   value="gear"
                 >
-                  Gear
+                  Profile
                 </SegmentedControl.Item>
                 <SegmentedControl.Item
                   onClick={() => {
@@ -309,6 +319,7 @@ const Profile: FC = () => {
             specName={specName}
             previousNames={previousNames}
             characterImage={shownImage}
+            portraitImage={characterImage}
             showModelViewer={modelViewerOn}
             pvpLevels={pvpLevels}
             loading={loading}

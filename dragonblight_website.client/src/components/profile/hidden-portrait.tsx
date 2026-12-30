@@ -6,10 +6,9 @@ import { ClassColor } from "../../helpers/classColorHelper";
 import { realmName } from "../../helpers/realmNameHelper";
 import DeveloperBadge from "./developer-badge";
 import HiddenLabel from "./hidden-label";
-import Nameplate from "./nameplate";
-import "../forever/forever-character.css"; // the Refresh button
+import Portrait from "./portrait";
 
-interface HiddenNameplateProps {
+interface HiddenPortraitProps {
   character: Dragonblight.HiddenProfile;
   server: string;
   refreshing: boolean;
@@ -54,7 +53,7 @@ function LastSeen({ at }: { at: Date }) {
 }
 
 /** The header of a character whose player hides their profile, with only what is known. */
-const HiddenNameplate: FC<HiddenNameplateProps> = (props) => {
+const HiddenPortrait: FC<HiddenPortraitProps> = (props) => {
   const c = props.character;
   const realm = realmName({ name: c.realm, slug: c.realmSlug ?? props.server });
   const known = [c.specName, c.className, c.race, c.faction].filter(Boolean).join(", ");
@@ -63,24 +62,25 @@ const HiddenNameplate: FC<HiddenNameplateProps> = (props) => {
     reloadIconClass = "animate-spin";
   }
   return (
-    <div className="forever-header w-full">
-      <Nameplate
-        name={`${c.name} - ${realm}`}
-        color={ClassColor.get(c.className ?? "")}
-        guild={<HiddenLabel text="Profile hidden" />}
-        level={c.level}
-        icons={knownIcons(c)}
-      >
-        {known && <span className="sr-only">{known}</span>}
-        {c.isDeveloper && <DeveloperBadge />}
-        {c.lastSeen && <LastSeen at={c.lastSeen} />}
-        <Button variant="soft" color="gray" size="1" className="forever-refresh" disabled={props.refreshing} onClick={props.onRefresh}>
-          <ReloadIcon className={reloadIconClass} aria-hidden /> Refresh
-        </Button>
-      </Nameplate>
-      {props.refreshMessage && <div className="hidden-refresh-message" role="status">{props.refreshMessage}</div>}
-    </div>
+    <Portrait
+      name={c.name ?? ""}
+      realm={realm}
+      color={ClassColor.get(c.className ?? "")}
+      guild={<HiddenLabel text="Profile hidden" />}
+      level={c.level}
+      icons={knownIcons(c)}
+      picture=""
+      message={props.refreshMessage}
+      awards={c.isDeveloper && <DeveloperBadge />}
+      awardCount={Number(c.isDeveloper === true)}
+    >
+      {known && <span className="sr-only">{known}</span>}
+      {c.lastSeen && <LastSeen at={c.lastSeen} />}
+      <Button variant="soft" color="gray" size="1" disabled={props.refreshing} onClick={props.onRefresh}>
+        <ReloadIcon className={reloadIconClass} aria-hidden /> Refresh
+      </Button>
+    </Portrait>
   );
 };
 
-export default HiddenNameplate;
+export default HiddenPortrait;

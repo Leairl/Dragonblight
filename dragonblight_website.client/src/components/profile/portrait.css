@@ -1,0 +1,291 @@
+/* placed against the page, not the column: from the column's left edge to the stats' right one */
+.portrait {
+  position: absolute;
+  top: 76px;
+  right: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 48px;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9), 0 0 8px rgba(0, 0, 0, 0.5);
+}
+/* the artwork is darker behind the name and the tabs, the whole page across */
+.rt-Container:has(.portrait) {
+  overflow-x: clip;
+}
+.portrait > * {
+  position: relative;
+  z-index: 1;
+}
+/* under the search bar and the tabs, which it would dim */
+.portrait::before {
+  content: "";
+  position: absolute;
+  top: -76px;
+  left: 50%;
+  z-index: 0;
+  width: 100vw;
+  height: 200px;
+  transform: translateX(-50%);
+  background: linear-gradient(rgba(6, 10, 14, 0.72), rgba(6, 10, 14, 0.5) 55%, rgba(6, 10, 14, 0));
+  pointer-events: none;
+}
+.portrait-face {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border-radius: 8px;
+  object-fit: cover;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+}
+.portrait-main {
+  flex: 1;
+  min-width: 0;
+  container-type: inline-size;
+}
+.portrait-name-box {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 25px;
+}
+/* what stands beside the name: the achievements and badges, and the former-names menu when there is one */
+.portrait-main {
+  --award: 28px;
+  --menu: 0px;
+  --beside: calc(var(--awards) * (var(--award) + 5px) + 6px + var(--menu));
+}
+.portrait-main:has(.former-names-trigger) {
+  --menu: 36px;
+}
+/* a long name gets smaller to stay on one line */
+.portrait-name.rt-Heading {
+  overflow: hidden;
+  font-size: clamp(13px, (100cqi - var(--beside)) / (var(--full-length) * 0.6), 20px);
+  font-weight: 600;
+  line-height: 25px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.portrait-details {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 22px;
+  margin-top: 1px;
+  color: #c9d1d6;
+  font-size: 13px;
+  line-height: 22px;
+  white-space: nowrap;
+}
+.portrait-realm {
+  display: none;
+}
+.portrait-guild {
+  min-width: 0;
+  overflow: hidden;
+  color: #6be39b;
+  text-overflow: ellipsis;
+}
+.portrait-icons {
+  display: flex;
+  flex: none;
+  gap: 5px;
+}
+.portrait-icons img {
+  width: 20px;
+  height: 20px;
+  border-radius: 3px;
+}
+.portrait-views {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: #b4bec4;
+  font-variant-numeric: tabular-nums;
+}
+.portrait-message {
+  color: var(--red-11);
+}
+/* only the level and icons stay beside it */
+.portrait-details:has(.portrait-message) > :is(.portrait-realm, .portrait-guild, .portrait-item-level, .portrait-views) {
+  display: none;
+}
+@media only screen and (max-width: 900px) {
+  .portrait-item-level {
+    display: none;
+  }
+  .portrait-message {
+    font-size: 12px;
+    letter-spacing: -0.01em;
+  }
+}
+.portrait-buttons {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+}
+.portrait-awards,
+.portrait .header-achievements {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+}
+/* the achievements' and badges' own sizes are on the elements */
+.portrait-awards button > div {
+  padding: 0;
+}
+.portrait-awards button img {
+  width: var(--award) !important;
+  max-width: none !important;
+  height: var(--award) !important;
+  max-height: none !important;
+  margin: 0;
+  object-fit: contain;
+}
+.portrait-buttons .rt-Button {
+  gap: 6px;
+  height: 34px;
+  margin: 0;
+  padding: 0 6px;
+  background: none;
+  color: #c9d1d6;
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 500;
+  text-shadow: inherit;
+}
+.portrait-buttons .rt-Button:hover {
+  color: #fff;
+}
+.portrait-buttons .rt-Button:disabled {
+  color: var(--db-text-secondary);
+}
+/* Forever's Alts and Refresh stand at the end of the tab row, which leaves them their room (forever-character.css) */
+@media only screen and (min-width: 1060px) {
+  .profile-page:has(.forever-character-tabs) .portrait-buttons {
+    position: absolute;
+    top: 53px;
+    right: calc(100% - 60vw);
+    z-index: 2;
+    gap: 10px;
+    height: 32px;
+  }
+  .profile-page:has(.forever-character-tabs) .portrait-buttons .rt-Button {
+    height: 32px;
+    padding: 0 0 0 4px;
+    font-size: 12px;
+    text-transform: uppercase;
+  }
+}
+/* only the icons, with the words still there for screen readers */
+@media only screen and (min-width: 1060px) and (max-width: 1399px) {
+  .profile-page:has(.forever-character-tabs) .portrait-buttons {
+    gap: 4px;
+  }
+  .profile-page:has(.forever-character-tabs) .portrait-buttons .rt-Button {
+    width: 30px;
+    padding: 0;
+    font-size: 0;
+  }
+}
+/* phones: the realm, guild and views on the second line; the level, icons and buttons on the third */
+@media only screen and (max-width: 800px) {
+  .portrait {
+    top: 70px;
+    right: auto;
+    left: 50%; /* the page is narrower than the window until the stats arrive */
+    width: 95vw;
+    transform: translateX(-50%);
+    gap: 12px;
+    height: 72px;
+  }
+  .portrait::before {
+    top: -70px;
+    height: 220px;
+  }
+  .portrait-face {
+    width: 56px;
+    height: 56px;
+  }
+  .portrait-name-box {
+    height: 24px;
+  }
+  .portrait-name.rt-Heading {
+    font-size: clamp(11px, (100cqi - var(--beside)) / (var(--name-length) * 0.58), 17px);
+    line-height: 24px;
+  }
+  .portrait-name-realm {
+    display: none;
+  }
+  .portrait-details {
+    flex-wrap: wrap;
+    gap: 2px 8px;
+    height: 46px;
+    margin-top: 0;
+  }
+  .portrait-realm {
+    display: inline;
+  }
+  .portrait-message {
+    line-height: 14px;
+    white-space: normal;
+  }
+  .portrait-guild {
+    flex: 1 1 0;
+  }
+  .portrait-views {
+    margin-left: auto;
+  }
+  /* a line break before the level */
+  .portrait-details::before {
+    content: "";
+    order: 1;
+    width: 100%;
+    height: 0;
+    margin-top: -2px;
+  }
+  .portrait-level,
+  .portrait-icons {
+    order: 2;
+  }
+  .portrait-main {
+    --award: 21px;
+  }
+  .portrait-main:has(.former-names-trigger) {
+    --menu: 34px;
+  }
+  .portrait-name-box {
+    gap: 8px;
+  }
+  .portrait-icons {
+    gap: 4px;
+  }
+  .portrait-buttons {
+    position: absolute;
+    right: 0;
+    bottom: -2px;
+    height: 24px;
+  }
+  /* only the icons, with the words still there for screen readers */
+  .portrait-buttons .rt-Button {
+    position: relative;
+    width: 30px;
+    height: 24px;
+    padding: 0;
+    font-size: 0;
+  }
+  .portrait-buttons .rt-Button::before {
+    content: "";
+    position: absolute;
+    inset: -8px 0;
+  }
+}
+@media only screen and (max-width: 379px) {
+  .portrait-main {
+    --award: 18px;
+  }
+}

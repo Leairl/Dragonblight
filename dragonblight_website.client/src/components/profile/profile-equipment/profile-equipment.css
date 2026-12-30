@@ -34,15 +34,7 @@
   font-size: .7rem;
   opacity: .6;
 }
-.character-text {
-  text-shadow: 2px 2px 2px #1c1c1c;
-  text-wrap: wrap;
-}
 
-.guild-text {
-  color: #29a71b;
-  text-shadow: 2px 2px 2px #1c1c1c;
-}
 
 .paperdoll-card {
   display: flex;
@@ -54,26 +46,12 @@
   /*min-width: 510px; */
   --color-panel: #292c31;
 }
-.header-card {
-  display: flex;
-  flex-direction: column;
-  position: relative;
-  background-color: #292c31;
-  opacity: 1;
-  width: 60vw;
-  /*min-width: 510px; */
-  --color-panel: #292c31;
-}
-
 .talent-row{
   width: 60vw;
   --color-panel: #292c31;
 }
 @media only screen and (max-width: 800px) {
   .paperdoll-card {
-    width: 95vw;
-  }
-  .header-card{
     width: 95vw;
   }
   .talent-row{
@@ -84,23 +62,6 @@
     display: flex;
     flex-wrap: wrap;
     width: 95vw;
-  }
-  /* the icons and name fill the first line, and the achievements are centered on their own */
-  .header-row {
-    flex-wrap: wrap;
-  }
-  .header-main {
-    flex: 1 1 100%;
-    min-width: 0;
-  }
-  /* on a phone the titles get their own rows under the rating cards instead (profile-title-rows) */
-  .header-achievements {
-    display: none !important;
-  }
-  .header-developer {
-    flex: 1 1 100%;
-    justify-content: center;
-    margin-left: 0;
   }
   /* no model placeholder here, so the gear columns sit at the edges while loading */
   .model-skeleton {
@@ -225,14 +186,10 @@
   padding-right: .625rem;
 }
 
-/* the site font is wide: smaller here, so long names and titles take no more room than they need */
+/* the site font is wide: smaller here, so long names take no more room than they need */
 @media only screen and (max-width: 1100px) {
   .item-name {
     font-size: 11px;
-  }
-  .character-text.rt-Heading {
-    font-size: var(--font-size-2);
-    line-height: 1.3;
   }
 }
 
@@ -335,7 +292,7 @@
   background-color: rgba(0, 0, 0, .35);
 }
 
-.not-found .center-column {
+.not-found .center-column > * {
   filter: blur(3px);
   pointer-events: none;
   user-select: none;
@@ -343,7 +300,7 @@
 
 /* narrow pages: names and enchants wrap instead of being cut off. A plate grows with its text and runs
    behind its icon, and the two plates across from each other are equally tall */
-@media only screen and (max-width: 1100px) {
+@media only screen and (min-width: 801px) and (max-width: 1100px) {
   .gear-wrap.stage-card .paperdoll {
     display: grid;
     grid-template-columns: repeat(2, 45%);
@@ -398,47 +355,5 @@
   .gear-wrap .item-details .gem-icon,
   .gear-wrap .item-details .gem-empty {
     flex: none;
-  }
-}
-/* a phone: smaller icons leave the text more room */
-@media only screen and (max-width: 800px) {
-  .gear-wrap.stage-card .paperdoll {
-    grid-template-columns: repeat(2, calc(50% - 3px));
-    gap: 6px 0;
-  }
-  .gear-wrap.stage-card .itemSlotRow {
-    min-height: 42px;
-  }
-  .gear-wrap.stage-card .slot-icon-background,
-  .gear-wrap.stage-card .slot-icon-background .iconlarge {
-    width: 42px;
-    min-width: 42px;
-    height: 42px;
-    min-height: 42px;
-    background-size: 42px 42px;
-  }
-  .gear-wrap.stage-card .slot-icon-background .iconlarge ins {
-    width: 38px;
-    height: 38px;
-    background-size: 100% 100%;
-  }
-  .gear-wrap.stage-card .slot-icon-background .iconlarge del {
-    width: 46px;
-    height: 46px;
-  }
-  .gear-wrap.stage-card .item-details {
-    margin-left: -42px;
-    padding: 2px 0 2px 42px;
-  }
-  .gear-wrap.stage-card .right-itemslot-row .item-details {
-    margin-right: -42px;
-    padding: 2px 42px 2px 0;
-  }
-  .gear-wrap .item-details :is(.item-name, .item-enchant, .item-gems) {
-    padding-left: 7px;
-  }
-  .gear-wrap .item-details :is(.align-right-name, .align-right-gems) {
-    padding-left: 0;
-    padding-right: 7px;
   }
 }

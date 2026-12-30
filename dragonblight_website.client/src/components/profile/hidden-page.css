@@ -1,5 +1,5 @@
 /* The page a character who isn't found gets, except that the header and the figure in the middle are sharp */
-.hidden-page .center-column {
+.hidden-page .center-column > * {
   filter: none;
   pointer-events: auto;
   user-select: auto;
@@ -16,18 +16,18 @@
 .hidden-label {
   display: inline-flex;
   flex: none;
+  vertical-align: top;
   align-items: center;
   gap: 7px;
+  height: 22px;
   color: rgba(226, 236, 243, 0.85);
-  font-size: 15px;
   font-weight: 500;
 }
-/* the guild and the label share the guild's line, so the gear below keeps its place */
+/* the guild and the label share the guild's place */
 .hidden-guild {
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 14px;
+  gap: 12px;
 }
 .hidden-guild > a {
   min-width: 0;
@@ -37,17 +37,16 @@
 }
 .hidden-seen {
   color: rgba(226, 236, 243, 0.9);
-  font-size: 14px;
+  font-size: 13px;
   white-space: nowrap;
-  text-shadow: 0 1px 3px #000;
 }
-.hidden-refresh-message {
-  font-size: 14px;
-  text-align: right;
-  color: rgba(226, 236, 243, 0.85);
-}
-@media only screen and (max-width: 500px) {
-  .hidden-seen {
-    font-size: 13px;
+/* a phone has no room for both, and the class is in the big icon */
+@media only screen and (max-width: 800px) {
+  .portrait:has(.hidden-seen) .portrait-icons {
+    display: none;
+  }
+  /* the guild's name needs the width */
+  .hidden-guild .hidden-label > svg {
+    display: none;
   }
 }

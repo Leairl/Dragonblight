@@ -96,8 +96,25 @@
   transition: background-color 0.15s ease;
 }
 .support-button:hover { background: #30343d; }
-.support-button.patreon { color: #1d0b08; background: #ff6b57; }
-.support-button.patreon:hover { background: #ff8371; }
+/* Patreon's coral on the mark and the edge only */
+.support-button.patreon {
+  gap: 11px;
+  padding: 0 14px 0 8px;
+  background: linear-gradient(to right, rgba(255, 107, 87, 0.16), rgba(255, 107, 87, 0.05)) #1b1d23;
+  box-shadow: inset 0 0 0 1px rgba(255, 107, 87, 0.42);
+  transition: box-shadow 0.15s ease;
+}
+.support-button.patreon:hover { box-shadow: inset 0 0 0 1px #ff8371; }
+.support-button.patreon > svg { color: #ffb3a7; }
+.support-patreon-mark {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  color: #fff;
+  background: linear-gradient(#ff7a67, #ee5641);
+  border-radius: 7px;
+}
 .support-button:focus-visible { outline: 2px solid var(--db-aurora); outline-offset: 2px; }
 
 /* what a perk looks like on the site, at the row's right end */

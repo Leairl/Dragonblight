@@ -106,7 +106,7 @@ function ForeverAlts(props: ForeverAltsProps) {
 
   // how far the profile card's middle is from the window's: the stats beside it push it to the left
   function findCard() {
-    const card = trigger.current?.closest(".header-card")?.getBoundingClientRect();
+    const card = trigger.current?.closest(".center-column")?.getBoundingClientRect();
     if (card) {
       setOffset(Math.round(card.left + card.width / 2 - document.documentElement.clientWidth / 2));
     }
@@ -130,7 +130,7 @@ function ForeverAlts(props: ForeverAltsProps) {
   return (
     <Dialog.Root open={open} onOpenChange={openChanged}>
       <Dialog.Trigger>
-        <Button ref={trigger} variant="soft" color="gray" size="1" className="forever-alts-button">
+        <Button ref={trigger} variant="soft" color="gray" size="1">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <circle cx="9" cy="7.5" r="4" />
             <path d="M2 21v-1.5a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5V21" />

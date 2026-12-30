@@ -1,0 +1,158 @@
+/* Terms, cookies and privacy: the contents beside one quiet card of sections */
+.legal-page {
+  width: 100%;
+  max-width: 1040px;
+  margin: 0 auto;
+  color: var(--db-text);
+}
+.legal-page h1 {
+  font-family: var(--font-display);
+  font-size: 40px;
+  line-height: 48px;
+  font-weight: 600;
+  letter-spacing: -0.028em;
+  text-shadow: 0 2px 20px rgba(var(--db-bg-rgb), 0.7);
+}
+.legal-updated {
+  margin-top: 4px;
+  font-size: 14px;
+  line-height: 20px;
+  color: #b0bec6;
+  text-shadow: 0 1px 10px rgba(var(--db-bg-rgb), 0.9);
+}
+.legal-intro {
+  max-width: 660px;
+  margin-top: 12px;
+  font-size: 16px;
+  line-height: 26px;
+  color: #dfe2e6;
+  text-wrap: pretty;
+  text-shadow: 0 1px 10px rgba(var(--db-bg-rgb), 0.9);
+}
+.legal-pages {
+  display: flex;
+  gap: 24px;
+  margin: 24px 0 16px;
+  border-bottom: 1px solid rgba(170, 205, 225, 0.22);
+}
+.legal-pages a {
+  margin-bottom: -1px;
+  padding: 8px 0;
+  border-bottom: 2px solid transparent;
+  font-family: var(--font-display);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  color: rgba(222, 234, 242, 0.75);
+  text-shadow: 0 1px 3px #000;
+}
+.legal-pages a:hover { color: #fff; }
+.legal-pages a[aria-current="page"] { color: #fff; border-color: #8fdcff; }
+
+.legal-columns {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.legal-contents,
+.legal-card {
+  border: 1px solid rgba(188, 214, 230, 0.22);
+  border-radius: 10px;
+  background: rgba(16, 21, 26, 0.94);
+}
+.legal-contents {
+  position: sticky;
+  top: 72px;
+  padding: 12px 0;
+}
+.legal-contents a {
+  display: block;
+  padding: 5px 16px;
+  font-size: 13px;
+  line-height: 18px;
+  color: #b0bec6;
+}
+.legal-contents a:hover { color: #fff; }
+
+.legal-section {
+  padding: 22px 24px;
+  scroll-margin-top: 72px;
+}
+.legal-section + .legal-section { border-top: 1px solid rgba(188, 214, 230, 0.12); }
+.legal-section h2 {
+  margin-bottom: 8px;
+  font-family: var(--font-display);
+  font-size: 17px;
+  line-height: 24px;
+  font-weight: 600;
+  color: #c4eddf;
+}
+.legal-section :is(p, li) {
+  max-width: 680px;
+  font-size: 14px;
+  line-height: 23px;
+  color: #cfd6db;
+  text-wrap: pretty;
+}
+.legal-section p + :is(p, ul),
+.legal-section ul + p { margin-top: 10px; }
+.legal-section ul {
+  margin-left: 18px;
+  list-style: disc;
+}
+.legal-section li + li { margin-top: 6px; }
+.legal-section li::marker { color: #7d8f9a; }
+.legal-section strong { font-weight: 600; color: #fff; }
+.legal-section a { color: #8fdcff; }
+.legal-section a:hover { text-decoration: underline; }
+.legal-page a:focus-visible { outline: 2px solid var(--db-aurora); outline-offset: 2px; }
+
+.legal-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  line-height: 20px;
+  color: #cfd6db;
+}
+.legal-table :is(th, td) {
+  padding: 10px 16px 10px 0;
+  text-align: left;
+  vertical-align: top;
+}
+.legal-table thead th { padding-top: 0; font-weight: 500; color: #b0bec6; }
+.legal-table tbody tr { border-top: 1px solid rgba(188, 214, 230, 0.12); }
+.legal-table tr > :last-child { padding-right: 0; }
+.legal-table tbody tr:last-child > * { padding-bottom: 0; }
+.legal-table tbody th {
+  width: 210px;
+  font-weight: 600;
+  color: #fff;
+  overflow-wrap: anywhere;
+}
+.legal-table tr > :nth-child(3) { width: 160px; }
+
+@media (max-width: 860px) {
+  .legal-columns { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .legal-contents {
+    position: static;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 10px 0;
+  }
+  .legal-contents a { padding-block: 7px; }
+}
+@media (max-width: 640px) {
+  .legal-page h1 { font-size: 32px; line-height: 40px; }
+  .legal-intro { font-size: 15px; line-height: 24px; }
+  .legal-pages { justify-content: space-between; gap: 12px; margin: 18px 0 12px; }
+  .legal-pages a { font-size: 13px; }
+  .legal-section { padding: 18px 16px; }
+  /* each entry becomes a short stack: name, purpose, how long */
+  .legal-table :is(tbody, tr, th, td) { display: block; width: auto; padding: 0; }
+  .legal-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .legal-table tbody tr { padding: 12px 0; }
+  .legal-table tbody tr:first-child { border-top: 0; padding-top: 2px; }
+  .legal-table tbody tr:last-child { padding-bottom: 0; }
+  .legal-table tr > :nth-child(3) { width: auto; color: #b0bec6; }
+}

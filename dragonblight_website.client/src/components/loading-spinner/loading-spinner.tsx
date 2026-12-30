@@ -2,7 +2,7 @@ import { FC } from "react";
 import { ClassColor } from "../../helpers/classColorHelper";
 
 interface LoadingSpinnerProps {
-  //the moving part of the ring takes this class's color
+  //the moving part of the ring takes this class's color, or a pale blue while the class isn't known
   charClass: string | undefined;
 }
 
@@ -30,7 +30,7 @@ const LoadingSpinner: FC<LoadingSpinnerProps> = (props) => (
         strokeLinecap="round"
         strokeLinejoin="round"
         style={{
-          color: `${ClassColor.get(props.charClass ?? "black")}`,
+          color: ClassColor.get(props.charClass ?? "") ?? "#9fd0e6",
         }}
       ></path>
     </svg>

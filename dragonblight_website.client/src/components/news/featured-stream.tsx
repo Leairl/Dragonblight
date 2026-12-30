@@ -207,7 +207,7 @@ const FeaturedStream: React.FC = () => {
             <img src="/Badges/supporter.png" width={24} height={24} alt="" />
             <span className="stream-invite-text">
                 <span className="stream-invite-title">Your stream here</span>
-                {invite === "/support" && <span>Supporters from $3 a month</span>}
+                {invite === "/support" && <span>Supporters from $5 a month</span>}
                 {invite === "/account" && <span>Add your Twitch</span>}
             </span>
             <ChevronRightIcon width={18} height={18} aria-hidden />

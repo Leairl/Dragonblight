@@ -119,7 +119,22 @@
 .stage-render-tauren {
   --render-height: min(690px, 48vw);
 }
-/* a phone's card is all gear text: no platform, and a picture (only Forever has one there) is faded behind the text */
+/* where the character will stand. A quick load is over before it shows */
+.stage-spinner {
+  position: absolute;
+  inset: 0 0 var(--stage-ground);
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  animation: stage-spinner-in 200ms 150ms backwards;
+}
+@keyframes stage-spinner-in {
+  from {
+    opacity: 0;
+  }
+}
+/* a phone's card is a list of the gear, with only a hidden character's silhouette behind it */
 @media only screen and (max-width: 800px) {
   .stage-card {
     --stage-ground: 100px;
@@ -129,11 +144,13 @@
     inset: 0;
     mask-image: linear-gradient(to bottom, transparent, #000 110px, #000 calc(100% - 60px), transparent);
   }
-  .stage-platform-layer {
+  .class-stage:not(.silhouette),
+  .stage-spinner-picture {
     display: none;
   }
-  .stage-render {
-    opacity: 0.3;
+  .stage-spinner {
+    inset: 0 0 auto;
+    height: 360px;
   }
   .stage-card .paperdoll {
     min-height: 0;

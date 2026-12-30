@@ -1,4 +1,4 @@
-/* wide screens show these titles as icons in the profile header instead */
+/* wide screens only have the icons beside the name */
 .profile-title-rows {
     display: none;
 }

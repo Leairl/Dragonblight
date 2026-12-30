@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
+import { ArrowTopRightIcon } from "@radix-ui/react-icons";
 import { Dragonblight } from "../../clients/Dragonblight";
 import { DiscordMark, PatreonMark, TwitchMark } from "../account/brand-marks";
 import { discordUrl, patreonUrl } from "../../helpers/site-links";
@@ -37,7 +38,9 @@ export default function SupportPage() {
             <p>A monthly pledge on Patreon is the most direct way to keep Dragonblight running and growing. Every bit helps, and it means a lot.</p>
           </div>
           <a className="support-button patreon" href={patreonUrl} target="_blank" rel="noopener noreferrer">
-            <PatreonMark size={16} />Support Dragonblight on Patreon
+            <span className="support-patreon-mark"><PatreonMark size={14} /></span>
+            Support on Patreon
+            <ArrowTopRightIcon width={16} height={16} aria-hidden />
           </a>
         </li>
         {patreonAvailable && <li className="support-action">
@@ -46,7 +49,7 @@ export default function SupportPage() {
         </li>}
       </ul>
 
-      <div className="support-heading"><h2>What supporters get</h2><span>From $3 a month</span></div>
+      <div className="support-heading"><h2>What supporters get</h2><span>From $5 a month</span></div>
       <ul className="support-list">
         <li className="support-perk">
           <div>

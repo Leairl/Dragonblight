@@ -45,7 +45,7 @@ namespace Dragonblight_Website.Server.Controllers
         //is missing the page gets what the stats crawl last saw of the character in a roster
         //instead. 404 only when there is neither.
         [HttpGet("GetCharacter")]
-        public async Task<ActionResult<ForeverCharacterPage>> GetCharacter(string region, string characterSlug)
+        public async Task<ActionResult<ForeverCharacterPage>> GetCharacter(string region, string characterSlug, [FromServices] CharacterPictures pictures)
         {
             region = region.ToLowerInvariant();
             if (region != "us" && region != "eu")
@@ -83,6 +83,7 @@ namespace Dragonblight_Website.Server.Controllers
                 //found characters become suggestions in the Forever search box. Blizzard finds
                 //"lucid-dreamx" for "Lucid Ðreamx" too, so the list records the name as Blizzard
                 //spells it rather than as it was typed, or one character would be listed twice
+                pictures.Prepare(mediaTask.Result?.Assets?.FirstOrDefault(a => a.Key == "main-raw")?.Value?.ToString());
                 await _warcraftCachedData.InsertForeverCachedCharacter((profile.Name + "-" + profile.Surname).ToLowerInvariant(), region);
                 //their guild joins the stats sample now rather than at the next hourly run, which
                 //also lets guildmates Blizzard has no profile for show from the roster right away
