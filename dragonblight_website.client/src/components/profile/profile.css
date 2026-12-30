@@ -81,10 +81,6 @@
     text-shadow: 1px 1px 4px #000000;
   }
 
-  .profile-page.not-found,
-.page-container.not-found {
-  position: relative;
-}
 .not-found .button-row {
   filter: blur(3px);
   pointer-events: none;
@@ -98,11 +94,18 @@
 }
 .not-found-overlay {
   position: absolute;
-  inset: 0;
+  top: 460px;
+  left: 0;
   z-index: 10;
   display: flex;
-  align-items: center;
   justify-content: center;
+  width: 60vw;
+}
+@media only screen and (max-width: 800px) {
+  .not-found-overlay {
+    top: 340px;
+    width: 100%;
+  }
 }
 
 /* character pages: plain dark cards with a thin edge, over the artwork */
@@ -116,13 +119,11 @@
   border: 1px solid var(--db-border);
   border-radius: var(--db-radius);
 }
-.profile-page .paperdoll-card,
-.profile-page .header-card {
+.profile-page .paperdoll-card {
   background-color: transparent;
 }
-/* the name and the gear have no box: they stand in the artwork */
-.profile-page .stage-card,
-.profile-page .header-card {
+/* the gear has no box: it stands in the artwork */
+.profile-page .stage-card {
   --color-panel: transparent;
   --card-background-color: transparent;
   border-color: transparent;
@@ -307,7 +308,7 @@
 }
 
 /* every card on the page: the scene shows through its top and it turns solid further down, inside one thin edge */
-.profile-page :is(.border-card, .dropdown-accordionCard, .talent-row, .profile-title-row):not(.stage-card, .header-card) {
+.profile-page :is(.border-card, .dropdown-accordionCard, .talent-row, .profile-title-row):not(.stage-card) {
   --card-label: #b0bec6;
   --card-inset: rgba(160, 190, 205, 0.08);
   border: 1px solid rgba(188, 214, 230, 0.22);
@@ -316,7 +317,7 @@
   background: linear-gradient(to bottom, rgba(16, 21, 26, 0.56), rgba(16, 21, 26, 0.76) 24px, rgba(16, 21, 26, 0.95) 64px) border-box;
   box-shadow: none;
 }
-.profile-page :is(.border-card, .dropdown-accordionCard, .talent-row, .profile-title-row):not(.stage-card, .header-card)::before {
+.profile-page :is(.border-card, .dropdown-accordionCard, .talent-row, .profile-title-row):not(.stage-card)::before {
   display: none;
 }
 /* the expansions rise from right to left */
@@ -329,7 +330,7 @@
 }
 /* on a phone they are all rows of one column, so they share one solid colour that the scene can't tint */
 @media only screen and (max-width: 800px) {
-  .profile-page :is(.border-card, .dropdown-accordionCard.dropdown-accordionCard, .talent-row, .profile-title-row.profile-title-row):not(.stage-card, .header-card) {
+  .profile-page :is(.border-card, .dropdown-accordionCard.dropdown-accordionCard, .talent-row, .profile-title-row.profile-title-row):not(.stage-card) {
     background: rgb(16, 21, 26) border-box;
   }
 }
@@ -338,7 +339,7 @@
   border-color: transparent;
   background: var(--card-inset) border-box;
 }
-.profile-page :is(.border-card, .dropdown-accordionCard):not(.stage-card, .header-card) .rt-Heading {
+.profile-page :is(.border-card, .dropdown-accordionCard):not(.stage-card) .rt-Heading {
   color: #c4eddf;
 }
 .profile-page :is(.border-card, .dropdown-accordionCard) .rt-DataListLabel,
@@ -384,49 +385,205 @@
 .stage-card .model-skeleton {
   visibility: hidden;
 }
-/* General starts level with the name and the achievements, which stand under the level's 22px line */
+/* The search bar and the portrait stand in the room at the top, placed against the page. Under the tabs, General
+   and every tab start on one line */
+.profile-page {
+  position: relative;
+  padding-top: 128px;
+}
+.profile-page > .button-row {
+  position: relative;
+  z-index: 1;
+}
+.profile-page .stage-card {
+  margin-top: 6px;
+}
 @media only screen and (min-width: 801px) {
   .profile-page .profile-stats,
   .profile-page .forever-character-stats {
-    margin-top: calc(var(--space-3) + var(--header-drop) + 22px);
+    margin-top: 26px;
+    margin-left: 2px; /* 12px between the columns, as between the cards */
+  }
+  .profile-page .portrait ~ .talent-row {
+    margin-top: 26px;
   }
 }
 /* MoP's melee, ranged and spell drop-downs follow the other stats */
 .profile-page.profile-page .profile-stats ~ * .profile-stats {
   margin-top: 0;
 }
-/* the name is on the first line here */
-@media only screen and (min-width: 801px) and (max-width: 1100px) {
-  .profile-page .profile-stats,
-  .profile-page .forever-character-stats {
-    margin-top: calc(var(--space-3) + var(--header-drop));
+
+/* the gear reaches the same edges as the search bar, the tabs and the cards */
+.profile-page .stage-card .paperdoll {
+  margin-inline: -13px;
+}
+/* the cards under the gear start after its last row, over the platform's snow: 100px in Retail and MoP, 76px in Forever */
+@media only screen and (min-width: 801px) {
+  .stage-card {
+    --below-gear: 102px;
+  }
+  .stage-card.gear-wrap {
+    --below-gear: 162px;
+  }
+  .stage-card .paperdoll {
+    padding-bottom: var(--below-gear);
+  }
+  .profile-page .stage-card ~ .talent-row,
+  .page-container:has(.stage-card) + .experience-rating-row {
+    position: relative;
+    z-index: 3;
+  }
+  .profile-page .portrait ~ .stage-card ~ .talent-row {
+    margin-top: -39px;
+  }
+  /* its cards have 8px of their own above them */
+  .page-container:has(.stage-card) + .experience-rating-row {
+    margin-top: -83px;
+  }
+  .page-container:has(.talent-row) + .experience-rating-row {
+    margin-top: 4px;
+  }
+
+  /* the ratings end where the gear does: their cards carry 4px of room at each side */
+  .experience-rating-row .profile-rating-column {
+    margin-right: -4px;
+  }
+  .experience-rating-row {
+    column-gap: 4px;
   }
 }
-/* the header stands right above the gear. The gear is pulled up by as much, so it keeps its place, and the guild
-   reaches into the empty middle between its two columns */
-.profile-page {
-  --header-drop: 54px;
+
+/* the ratings above the expansions, as wide as they are */
+@media only screen and (min-width: 801px) and (max-width: 920px) {
+  .experience-rating-row .profile-rating-column {
+    width: calc(100% + 8px);
+    margin-left: -4px;
+  }
 }
-@media only screen and (max-width: 1100px) {
+
+/* a phone: the gear is one list, with full names, the enchant under each and the gems at the end */
+@media only screen and (max-width: 800px) {
   .profile-page {
-    --header-drop: 30px;
+    padding-top: 150px;
   }
-}
-/* the tabs drop into the room above the name, without moving anything under them */
-.profile-page > .button-row {
-  position: relative;
-  top: calc(var(--header-drop) + 8px);
-  z-index: 1;
-}
-.profile-page .header-card {
-  z-index: 2;
-  padding-top: calc(var(--space-3) + var(--header-drop));
-  contain: none;
-  pointer-events: none;
-}
-.profile-page .header-card :is(a, button) {
-  pointer-events: auto;
-}
-.profile-page .stage-card {
-  margin-top: calc(-1 * var(--header-drop));
+  .profile-page .stage-card {
+    margin-top: 0;
+    padding: 0;
+  }
+  .profile-page .stage-card.gear-wrap .paperdoll {
+    margin-bottom: 0; /* the ratings bring their own space */
+  }
+  .profile-page .stage-card .paperdoll {
+    margin: 0 -1px 12px;
+    flex-direction: column;
+    justify-content: flex-start;
+    overflow: hidden;
+    padding: 4px 12px;
+    border: 1px solid rgba(188, 214, 230, 0.22);
+    border-radius: 10px;
+    background: rgba(16, 21, 26, 0.9);
+  }
+  .stage-card .paperdoll > :not(.paperdoll-column) {
+    display: none;
+  }
+  .stage-card .paperdoll-column {
+    display: contents;
+  }
+  .stage-card .itemSlotRow {
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 10px;
+    height: auto;
+    min-height: 44px;
+    padding: 4px 0;
+    border-top: 1px solid rgba(188, 214, 230, 0.1);
+    text-align: left;
+    pointer-events: auto;
+  }
+  /* the first row's line hides under the edge of the list */
+  .stage-card .paperdoll-column:first-child .itemSlotRow:first-child {
+    margin-top: -1px;
+    border-color: transparent;
+  }
+  /* the shirt and the tabard, and slots with nothing in them */
+  .stage-card .itemSlotRow:is([data-slot="4"], [data-slot="19"]),
+  .stage-card .itemSlotRow:not(:has(.item-name)) {
+    display: none;
+  }
+  .stage-card .slot-icon-background {
+    order: 0;
+    width: 34px;
+    min-width: 34px;
+    max-width: 34px;
+    height: 34px;
+    min-height: 34px;
+    max-height: 34px;
+    background-size: 34px 34px;
+  }
+  .stage-card .slot-icon-background .iconlarge {
+    width: 34px;
+    height: 34px;
+  }
+  .stage-card .slot-icon-background .iconlarge ins {
+    width: 30px;
+    height: 30px;
+    background-size: 100% 100%;
+  }
+  .stage-card .slot-icon-background .iconlarge del {
+    width: 38px;
+    height: 38px;
+  }
+  .stage-card .slot-icon-background .slot-icon-box {
+    width: 34px;
+    height: 34px;
+  }
+  .stage-card .itemSlotRow .item-details {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: center;
+    column-gap: 4px;
+    height: auto;
+    margin: 0;
+    padding: 0;
+    border-radius: 0;
+    background: none;
+  }
+  .stage-card .item-details :is(.item-name, .item-enchant, .item-gems) {
+    padding: 0;
+    text-align: left;
+  }
+  .stage-card .item-details .item-name {
+    grid-area: 1 / 1;
+    overflow: visible;
+    font-size: 13px;
+    line-height: 17px;
+    white-space: normal;
+  }
+  .stage-card .item-details .item-enchant {
+    grid-area: 2 / 1;
+    margin: 0;
+  }
+  .stage-card .item-details :is(.item-enchant, .item-embellish) {
+    font-size: 11px;
+    line-height: 14px;
+  }
+  .stage-card .enchant-slot {
+    display: none;
+  }
+  /* the gems stand beside both lines, an embellishment's name under them */
+  .stage-card .item-details .item-gems {
+    display: contents;
+  }
+  .stage-card .item-gems > :is(.gem-icon, .gem-empty) {
+    grid-row: 1 / span 2;
+    align-self: center;
+  }
+  .stage-card .item-gems > .item-embellish.item-embellish {
+    grid-column: 1;
+    margin: 0;
+  }
+  .stage-card :is(.gem-icon, .gem-icon > .iconlarge, .gem-icon > .iconlarge > ins, .gem-empty) {
+    width: 18px;
+    height: 18px;
+  }
 }

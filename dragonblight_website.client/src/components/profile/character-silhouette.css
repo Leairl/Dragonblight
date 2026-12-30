@@ -50,7 +50,8 @@
     /* in the middle of the gear, however long it is */
     --stage-ground: calc(50% - 160px);
   }
-  .silhouette .stage-render {
-    opacity: 1;
+  /* Tauren are drawn a little smaller, as on a computer */
+  .hidden-page .stage-render-tauren {
+    --render-height: 525px;
   }
 }

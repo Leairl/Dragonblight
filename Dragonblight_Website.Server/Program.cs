@@ -38,6 +38,7 @@ builder.Services.AddProxies();
 builder.Services.AddHttpClient(ModelViewerProxy.ClientName, client => { client.Timeout = TimeSpan.FromSeconds(30); })
     .ConfigurePrimaryHttpMessageHandler(ModelViewerProxy.CreateHandler);
 builder.Services.AddSingleton(ModelViewerProxy.Options());
+CharacterPictures.AddTo(builder.Services);
 builder.Services.AddControllers(options => options.Filters.Add<RequestInputFilter>());
 builder.Services.AddVisitorRateLimits();
 builder.Services.AddMemoryCache();

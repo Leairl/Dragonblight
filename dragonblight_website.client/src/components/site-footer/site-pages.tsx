@@ -1,616 +1,538 @@
-import React from "react";
-import { Card } from "@radix-ui/themes";
-import { Link } from "react-router";
+import { ReactNode } from "react";
+import { Link, NavLink } from "react-router";
 import { discordUrl } from "../../helpers/site-links";
+import "./site-pages.css";
 
-const lastUpdated = "November 8, 2026";
+const lastUpdated = "December 30, 2026";
 
-//updated overrides the shared date, for a page that changed on its own
-const SitePage: React.FC<{ title: string; showUpdated?: boolean; updated?: string; children: React.ReactNode }> = (props) => {
-  let updated = lastUpdated;
-  if (props.updated !== undefined) {
-    updated = props.updated;
-  }
+const pages = [
+  { to: "/terms", label: "Terms of Use" },
+  { to: "/cookies", label: "Cookie Policy" },
+  { to: "/privacy", label: "Privacy Policy" },
+];
+
+interface SiteSection {
+  id: string; // its address on the page
+  title: string;
+  body: ReactNode;
+}
+
+function SitePage({ title, intro, sections }: { title: string; intro: string; sections: SiteSection[] }) {
   return (
-    <Card className="w-full max-w-[800px] mx-auto [--card-background-color:#292c31]">
-      <div className="p-2 text-sm leading-6 text-gray-200 sm:p-4">
-        <h1 className="text-2xl font-bold text-white">{props.title}</h1>
-        {props.showUpdated && <p className="mt-1 text-xs text-gray-400">Last updated {updated}</p>}
-        {props.children}
+    <div className="legal-page">
+      <h1>{title}</h1>
+      <p className="legal-updated">Last updated {lastUpdated}</p>
+      <p className="legal-intro">{intro}</p>
+      <nav className="legal-pages" aria-label="Policies">
+        {pages.map((page) => <NavLink key={page.to} to={page.to}>{page.label}</NavLink>)}
+      </nav>
+      <div className="legal-columns">
+        <nav className="legal-contents" aria-label="On this page">
+          {sections.map((section) => <a key={section.id} href={`#${section.id}`}>{section.title}</a>)}
+        </nav>
+        <div className="legal-card">
+          {sections.map((section) => (
+            <section key={section.id} id={section.id} className="legal-section">
+              <h2>{section.title}</h2>
+              {section.body}
+            </section>
+          ))}
+        </div>
       </div>
-    </Card>
+    </div>
   );
-};
+}
 
-const Section: React.FC<{ title: string; children: React.ReactNode }> = (props) => {
-  return (
-    <section className="mt-5">
-      <h2 className="mb-1 text-base font-bold text-white">{props.title}</h2>
-      {props.children}
-    </section>
-  );
-};
+function OutLink({ to, children }: { to: string; children: ReactNode }) {
+  return <a href={to} target="_blank" rel="noopener noreferrer">{children}</a>;
+}
 
-const BulletList: React.FC<{ children: React.ReactNode }> = (props) => {
-  return <ul className="ml-5 list-disc space-y-1">{props.children}</ul>;
-};
+function DiscordLink() {
+  return <OutLink to={discordUrl}>Dragonblight Discord</OutLink>;
+}
 
-const DiscordLink: React.FC<{ children: React.ReactNode }> = (props) => {
-  return (
-    <a className="font-semibold text-[#4dc4fd] hover:underline" href={discordUrl} target="_blank" rel="noopener noreferrer">
-      {props.children}
-    </a>
-  );
-};
+function AdChoices() {
+  return <>
+    You can turn off ads based on your interests
+    at <OutLink to="https://optout.aboutads.info/">AboutAds</OutLink> in the US
+    or <OutLink to="https://www.youronlinechoices.eu/">Your Online Choices</OutLink> in Europe. You will still see ads, just less personal ones.
+  </>;
+}
 
-const PageLink: React.FC<{ to: string; children: React.ReactNode }> = (props) => {
-  return (
-    <Link className="font-semibold text-[#4dc4fd] hover:underline" to={props.to}>
-      {props.children}
-    </Link>
-  );
-};
+const termsSections: SiteSection[] = [
+  {
+    id: "about",
+    title: "What Dragonblight is",
+    body: <>
+      <p>
+        Dragonblight is a fan-made website about World of Warcraft, mostly its player-versus-player (PvP) side. It covers
+        three versions of the game: Retail, Mists of Pandaria Classic and WoW Forever. The site is free to use, and ads and supporters help pay for it. You only need to sign in for
+        Looking for Group and account settings.
+      </p>
+      <p>Dragonblight is not made, run, sponsored or endorsed by Blizzard Entertainment.</p>
+    </>,
+  },
+  {
+    id: "features",
+    title: "What you'll find here",
+    body: <>
+      <p>What is available depends on the version of the game you picked.</p>
+      <ul>
+        <li><strong>Characters and guilds.</strong> Gear, talents, stats, ratings, earlier names, other characters of the same player, guild pages, and side-by-side comparisons.</li>
+        <li><strong>Ladders.</strong> Rankings, recent activity, title cutoffs, class and composition statistics, and Comp Score.</li>
+        <li><strong>Looking for Group.</strong> Posts, a queue and group chat for players who want to play together.</li>
+        <li><strong>News.</strong> Blizzard's forum posts, Wowhead's news, live Twitch streams and a list of PvP addons.</li>
+      </ul>
+    </>,
+  },
+  {
+    id: "accuracy",
+    title: "How accurate it is",
+    body: <>
+      <p>
+        Character and ladder data comes from Blizzard Entertainment's official data service. It can be hours behind the
+        game. All of it is provided as is, with no guarantee that it is accurate, complete or available.
+      </p>
+      <p>Blizzard doesn't publish everything, so these are Dragonblight's own estimates and can be wrong:</p>
+      <ul>
+        <li>Estimated title cutoffs</li>
+        <li>Which characters belong to the same player</li>
+        <li>Who queued together, and the activity and win rates based on it</li>
+        <li>PvP item levels and stats, Comp Score and damage simulations</li>
+      </ul>
+      <p>If something looks wrong, tell us on the <DiscordLink />.</p>
+    </>,
+  },
+  {
+    id: "accounts",
+    title: "Signing in",
+    body: <>
+      <p>
+        You sign in through Battle.net. We never see your password. Only sign in with an account that is yours, and use
+        Sign out everywhere on the <Link to="/account">Account page</Link> if you think someone else got in.
+      </p>
+      <p>Dragonblight isn't meant for children under 13.</p>
+    </>,
+  },
+  {
+    id: "lfg",
+    title: "Looking for Group",
+    body: <>
+      <p>
+        You are responsible for what you write in posts and group chats, and for the invites you share. Don't harass
+        people, pretend to be someone else, advertise or sell boosts, share anyone's private information, or post anything
+        illegal. Don't use the site to collect players' details.
+      </p>
+      <p>
+        We can remove posts and messages, or close access for someone who breaks these rules. Report a problem on
+        the <DiscordLink />. Players you meet here are strangers: Dragonblight doesn't check who they are.
+      </p>
+    </>,
+  },
+  {
+    id: "supporters",
+    title: "Supporters",
+    body: <>
+      <p>
+        You can support the site on Patreon, from $5 a month. It is optional. Patreon takes the payment under its own
+        terms, and you change or cancel your pledge there. Ask about refunds there too.
+      </p>
+      <p>
+        Supporters who connect Patreon on the Account page get a badge on their characters, their Twitch channel on the
+        home page while they are live, and a 30-day activity view. These extras can change, and they end when the pledge
+        does.
+      </p>
+    </>,
+  },
+  {
+    id: "fair-use",
+    title: "Using the site fairly",
+    body: <p>
+      Don't try to break, overload or get around the limits of the site, and don't copy its data in bulk with automated
+      tools.
+    </p>,
+  },
+  {
+    id: "trademarks",
+    title: "Names, images and trademarks",
+    body: <>
+      <p>
+        World of Warcraft®, Warcraft® and Blizzard Entertainment® are trademarks or registered trademarks of Blizzard
+        Entertainment, Inc., in the U.S. and/or other countries. The game's names, artwork, icons and data belong to
+        Blizzard.
+      </p>
+      <p>Tooltips and news from Wowhead belong to Wowhead and Blizzard. Dragonblight's own design, code and logo belong to Dragonblight.</p>
+    </>,
+  },
+  {
+    id: "other-sites",
+    title: "Other websites",
+    body: <p>
+      The site shows content from, or links to, Blizzard, Wowhead, Twitch, Patreon, Discord and CurseForge. Their own terms
+      and privacy policies apply when you use them. Dragonblight isn't responsible for what they do.
+    </p>,
+  },
+  {
+    id: "changes",
+    title: "Changes",
+    body: <p>
+      Features can be added, changed or removed, and the site can be offline at times. These terms can change too. The date
+      at the top shows the latest version, and by using the site you agree to it.
+    </p>,
+  },
+];
 
 export function TermsPage() {
   return (
-    <SitePage title="Terms of Use" showUpdated>
-      <p className="mt-4">
-        These terms explain what Dragonblight is, what you'll find here, where the information comes from and how far you
-        can trust it. By using the site, you agree to them. If you don't agree, please don't use the site.
-      </p>
-
-      <Section title="What Dragonblight is">
-        <p>
-          Dragonblight is a free, fan-made website about player-versus-player (PvP) play in World of Warcraft. It covers
-          both the current version of the game (Retail) and Mists of Pandaria Classic, and you can switch between them with
-          the Retail / MoP slider at the top of every page. There are no accounts to create, nothing to buy and no
-          subscriptions. The site is paid for by advertising, so you'll see ads on its pages.
-        </p>
-        <p className="mt-2">
-          Dragonblight is not made, run, approved or endorsed by Blizzard Entertainment, the company behind World of
-          Warcraft.
-        </p>
-      </Section>
-
-      <Section title="What you'll find on the site">
-        <BulletList>
-          <li>
-            <strong>Character profiles.</strong> Search for any character by name and realm to see their gear, item level,
-            talents, stats, current ratings, rating history and a 3D model of the character. A profile can also show other
-            characters the site believes belong to the same player, and you can compare two characters side by side.
-          </li>
-          <li>
-            <strong>Rankings.</strong> The rated ladders for the US and Europe: 2v2 and 3v3 arenas, Rated Battlegrounds,
-            and on Retail, a separate Solo Shuffle and Blitz ladder for every specialization. MoP Classic also has 5v5. You
-            can filter the ladders by class and specialization.
-          </li>
-          <li>
-            <strong>Activity.</strong> Who has been playing recently, how much rating they gained or lost, and how their
-            ladder position moved. Players who look like they queued together are grouped as a team.
-          </li>
-          <li>
-            <strong>Cutoffs.</strong> The ratings and ranks needed this season for each PvP title, such as Gladiator. For
-            titles that go to a share of the ladder, the site also shows its own estimate of where the cutoff sits right now.
-          </li>
-          <li>
-            <strong>Stats.</strong> How popular each class and specialization is at different ratings, and which team
-            compositions are being played the most.
-          </li>
-          <li>
-            <strong>Comp Score</strong> (Retail only). Pick two damage dealers and a healer to get a score out of 100 for how
-            well they work together in 3v3, with an explanation of their strengths and weaknesses.
-          </li>
-          <li>
-            <strong>News.</strong> Recent posts from Blizzard's staff on the official World of Warcraft forums.
-          </li>
-        </BulletList>
-      </Section>
-
-      <Section title="Where the information comes from">
-        <BulletList>
-          <li>
-            <strong>Blizzard.</strong> Almost everything about characters and ladders comes from Blizzard's official data
-            service, the same public information shown on the World of Warcraft armory. That includes names, realms,
-            classes, gear, talents, achievements, ratings, ladder positions and each season's title rewards. Dragonblight
-            only sees what Blizzard makes public.
-          </li>
-          <li>
-            <strong>Regular updates.</strong> The site re-reads the ladders from Blizzard on a schedule, starting a new pass
-            about every two hours. A full pass across every ladder can take several hours, so some ladders are fresher than
-            others at any moment. A character's profile is refreshed when it's looked up or when it shows up on a ladder.
-          </li>
-          <li>
-            <strong>Wowhead.</strong> Item and spell descriptions that pop up when you hover over them, the 3D character
-            models and each item's item level in PvP come from Wowhead, a separate World of Warcraft database website.
-          </li>
-          <li>
-            <strong>Blizzard's forums.</strong> The News page shows posts copied from the official World of Warcraft forums.
-          </li>
-          <li>
-            <strong>Twitch.</strong> The live stream on the home page is played straight from Twitch.
-          </li>
-        </BulletList>
-      </Section>
-
-      <Section title="How accurate the information is">
-        <p>Some of what you see comes straight from Blizzard, and some is worked out by Dragonblight. They're accurate in different ways.</p>
-        <p className="mt-3 font-semibold text-white">Straight from Blizzard</p>
-        <p>
-          Names, gear, talents, ratings, ladder positions and the official title cutoffs are shown as Blizzard reports them.
-          They're as correct as Blizzard's own data, but they can be a few hours behind the game, because the site only
-          updates on its schedule and Blizzard's data service can itself run late. A character that hasn't been looked up
-          or seen on a ladder in a while may show older information.
-        </p>
-        <p className="mt-3 font-semibold text-white">Worked out by Dragonblight</p>
-        <p className="mb-2">
-          Blizzard doesn't publish everything players want to know, so the site makes informed estimates for these. They're
-          useful guides, but they can be wrong:
-        </p>
-        <BulletList>
-          <li>
-            <strong>Estimated cutoffs.</strong> Blizzard gives some titles to a share of the ladder and counts one spot per
-            player, not per character. The site estimates the live cutoff by working out which characters belong to the same
-            player and counting each player once. If it links characters wrongly, the estimate shifts.
-          </li>
-          <li>
-            <strong>Characters belonging to the same player.</strong> Blizzard doesn't say which characters share an
-            account. The site makes an educated guess by comparing when account-wide achievements were earned on each one.
-          </li>
-          <li>
-            <strong>Teams and compositions.</strong> Blizzard doesn't say who queued with whom. The site guesses that players
-            who gained exactly the same wins and losses between two updates played together. Strangers can match by chance,
-            and teams that play only a few games aren't counted.
-          </li>
-          <li>
-            <strong>Activity and win rates.</strong> These come from comparing each player's record between updates, so they
-            only cover games played since the site last looked, and only for players on the ladders.
-          </li>
-          <li>
-            <strong>PvP item level.</strong> Blizzard only reports an item's normal item level. The higher level an item has
-            in PvP is read from Wowhead's description of that item.
-          </li>
-          <li>
-            <strong>Comp Score.</strong> This is an opinion, not a measurement. It comes from hand-set ratings for each
-            specialization and rules about how they work together, nudged a little by recent win rates. Use it as a starting
-            point for discussion, not a final answer.
-          </li>
-        </BulletList>
-        <p className="mt-2">
-          If something looks wrong, please let me know on the <DiscordLink>Dragonblight Discord</DiscordLink>, with a
-          link to the page and the character's name.
-        </p>
-      </Section>
-
-      <Section title="Names, images and trademarks">
-        <p>
-          World of Warcraft, its names, artwork, icons and game data belong to Blizzard Entertainment. Item and spell
-          descriptions and 3D models shown through Wowhead belong to Wowhead and Blizzard. The site's own design, code and
-          logo belong to Dragonblight.
-        </p>
-      </Section>
-
-      <Section title="Other websites">
-        <p>
-          The site links to and shows content from Twitch, Wowhead, Blizzard and Discord, and its ads come from advertising
-          partners. When you use them or click an ad, their own terms and privacy policies apply, and Dragonblight isn't
-          responsible for them or for what an ad offers.
-        </p>
-      </Section>
-
-      <Section title="Changes to the site and these terms">
-        <p>
-          Features may be added, changed or removed, and the site may sometimes be offline for updates. These terms may also
-          change. The date at the top shows the latest version, and continuing to use the site means you accept it.
-        </p>
-      </Section>
-    </SitePage>
+    <SitePage
+      title="Terms of Use"
+      intro="What Dragonblight is, how far you can trust its information, and the rules for using it. By using the site, you agree to these terms."
+      sections={termsSections}
+    />
   );
 }
+
+interface SavedItem {
+  name: string;
+  purpose: string;
+  lasts: string;
+}
+
+const cookies: SavedItem[] = [
+  { name: "__Host-dragonblight_lfg", purpose: "Keeps you signed in. It is encrypted, and only set if you sign in with Battle.net.", lasts: "Until you sign out, or up to 30 days after your last visit" },
+  { name: "lfg_state", purpose: "Makes sure a Battle.net sign-in was started by you.", lasts: "10 minutes, or until you are back on the site" },
+  { name: "supporter_state", purpose: "The same, while you connect Patreon.", lasts: "10 minutes, or until you are back on the site" },
+  { name: "supporter_twitch_state", purpose: "The same, while you connect Twitch.", lasts: "10 minutes, or until you are back on the site" },
+  { name: "dragonblight_visitor", purpose: "A random code, set when you open a profile, so the same visit isn't counted twice in its views.", lasts: "24 hours" },
+  { name: "showModelViewer", purpose: "Remembers whether you turned the 3D character model on.", lasts: "Until you close your browser" },
+];
+
+const storage: SavedItem[] = [
+  { name: "itemLevelMode", purpose: "Remembers whether you want to see PvP or PvE item levels.", lasts: "Until you clear it" },
+  { name: "pvpFloorsByBonus.v1", purpose: "Item levels already looked up, so profiles load faster. Game data only.", lasts: "Until you clear it" },
+  { name: "foreverRefreshed", purpose: "The WoW Forever characters you just refreshed, so you see their new data.", lasts: "Used for 5 minutes, gone when you close the tab" },
+];
+
+function SavedTable({ items }: { items: SavedItem[] }) {
+  return (
+    <table className="legal-table">
+      <thead>
+        <tr><th scope="col">Name</th><th scope="col">What it does</th><th scope="col">How long it lasts</th></tr>
+      </thead>
+      <tbody>
+        {items.map((item) => (
+          <tr key={item.name}>
+            <th scope="row">{item.name}</th>
+            <td>{item.purpose}</td>
+            <td>{item.lasts}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+const cookieSections: SiteSection[] = [
+  {
+    id: "summary",
+    title: "The short version",
+    body: <ul>
+      <li>Dragonblight's own cookies keep you signed in, count profile views and remember a setting.</li>
+      <li>Ads help pay for the site. The companies that supply them can use their own cookies.</li>
+      <li>The Twitch player on the home page comes from Twitch, which can save its own cookies.</li>
+    </ul>,
+  },
+  {
+    id: "cookies",
+    title: "Cookies we set",
+    body: <SavedTable items={cookies} />,
+  },
+  {
+    id: "storage",
+    title: "Saved in your browser only",
+    body: <SavedTable items={storage} />,
+  },
+  {
+    id: "ads",
+    title: "Advertising cookies",
+    body: <>
+      <p>
+        Advertising companies can use cookies and similar codes to choose ads, limit how often you see the same one, and
+        count views and clicks. They can base ads on your visits to this and other websites.
+      </p>
+      <p>
+        Where the law requires your permission for these cookies, you are asked first. <AdChoices />
+      </p>
+    </>,
+  },
+  {
+    id: "others",
+    title: "Other companies",
+    body: <>
+      <p>Your browser loads some parts of the site from other companies. They can save their own cookies, under their own rules:</p>
+      <ul>
+        <li>
+          <strong>Twitch</strong> runs the stream on the home page, which starts by itself when someone is live. It can save
+          cookies for the player and for its own ads. See <OutLink to="https://www.twitch.tv/p/legal/cookie-notice/">Twitch's cookie notice</OutLink>.
+        </li>
+        <li>
+          <strong>Cloudflare</strong> protects the site and may set security cookies, such as <strong>__cf_bm</strong> or <strong>cf_clearance</strong>.
+          See <OutLink to="https://developers.cloudflare.com/fundamentals/reference/policies-compliances/cloudflare-cookies/">Cloudflare's list</OutLink>.
+        </li>
+        <li><strong>Wowhead</strong> supplies tooltips and icons.</li>
+        <li><strong>Google Fonts</strong> and <strong>jQuery</strong> supply the lettering and a script.</li>
+        <li><strong>Blizzard</strong> supplies character pictures and pictures in forum posts.</li>
+      </ul>
+    </>,
+  },
+  {
+    id: "control",
+    title: "Deleting or blocking them",
+    body: <>
+      <p>
+        You can see and delete all of this in your browser's settings, usually under Privacy, then Cookies or Site data. A
+        private window forgets everything when you close it.
+      </p>
+      <p>
+        Rankings and profiles work without cookies. You will be signed out, settings go back to normal, and signing in or
+        connecting Patreon or Twitch won't work while cookies are blocked.
+      </p>
+    </>,
+  },
+  {
+    id: "changes",
+    title: "Changes",
+    body: <p>If the site starts saving something new, this page will be updated. The <Link to="/privacy">Privacy Policy</Link> covers everything else we handle.</p>,
+  },
+];
 
 export function CookiePage() {
   return (
-    <SitePage title="Cookie Policy" showUpdated updated="December 29, 2026">
-      <p className="mt-4">
-        This page explains what Dragonblight saves in your web browser when you visit, why, and how you can remove it. It
-        also covers what the site's advertising and visitor statistics partners, and other services on the site, may save.
-      </p>
-
-      <Section title="What cookies and browser storage are">
-        <p>
-          When you visit a website, it can ask your browser to keep a small note for it, such as "this visitor prefers the
-          3D model switched off". The next time you visit, your browser hands the note back, so the site can remember your
-          choice. These notes are called <strong>cookies</strong>. A similar feature called <strong>browser storage</strong>{" "}
-          works the same way, except the note stays on your own device and isn't sent back to the website's server.
-        </p>
-        <p className="mt-2">
-          The notes are kept by your browser, on your device. You can see and delete them at any time, as explained below.
-        </p>
-      </Section>
-
-      <Section title="The short version">
-        <BulletList>
-          <li>Dragonblight itself saves only a few small notes: how pages look or load, and one that keeps profile views from being counted twice.</li>
-          <li>
-            The site shows ads and counts how it's used. The companies that provide the ads and the visit statistics save
-            their own cookies, including some that help choose ads based on your interests.
-          </li>
-          <li>If you sign in with Battle.net, a cookie keeps you signed in. No cookie from Dragonblight holds your name or email address in readable form.</li>
-          <li>The live Twitch stream on the home page comes from Twitch, which also saves its own cookies.</li>
-        </BulletList>
-      </Section>
-
-      <Section title="What Dragonblight saves">
-        <div className="space-y-3">
-          <div>
-            <p className="font-semibold text-white">The 3D model switch</p>
-            <BulletList>
-              <li><strong>Saved as:</strong> a cookie named "showModelViewer".</li>
-              <li><strong>What it remembers:</strong> whether you turned on the 3D character model on profile pages. It only holds "true" or "false".</li>
-              <li><strong>Why:</strong> so the switch stays where you left it when you open another profile or refresh the page.</li>
-              <li><strong>How long it lasts:</strong> until you close your browser.</li>
-            </BulletList>
-          </div>
-          <div>
-            <p className="font-semibold text-white">Signing in</p>
-            <BulletList>
-              <li><strong>Saved as:</strong> a cookie named "__Host-dragonblight_lfg", only if you sign in with Battle.net.</li>
-              <li><strong>What it remembers:</strong> that you're signed in, in encrypted form.</li>
-              <li><strong>Why:</strong> so you don't have to sign in again on every page.</li>
-              <li><strong>How long it lasts:</strong> until you sign out, or 30 days after your last visit.</li>
-            </BulletList>
-          </div>
-          <div>
-            <p className="font-semibold text-white">Profile views</p>
-            <BulletList>
-              <li><strong>Saved as:</strong> a cookie named "dragonblight_visitor".</li>
-              <li><strong>What it remembers:</strong> a random code. It holds nothing about you or the profiles you open.</li>
-              <li><strong>Why:</strong> so opening the same profile again doesn't add to its view count.</li>
-              <li><strong>How long it lasts:</strong> 24 hours.</li>
-            </BulletList>
-          </div>
-          <div>
-            <p className="font-semibold text-white">PvP or PvE item level</p>
-            <BulletList>
-              <li><strong>Saved as:</strong> browser storage named "itemLevelMode".</li>
-              <li><strong>What it remembers:</strong> whether you chose to see gear's item level in PvP or outside it (PvE). It only holds "pvp" or "pve".</li>
-              <li><strong>Why:</strong> so profiles show the item level you prefer every time.</li>
-              <li><strong>How long it lasts:</strong> until you clear it.</li>
-            </BulletList>
-          </div>
-          <div>
-            <p className="font-semibold text-white">Saved item level lookups</p>
-            <BulletList>
-              <li><strong>Saved as:</strong> browser storage named "pvpFloorsByBonus.v1".</li>
-              <li>
-                <strong>What it remembers:</strong> a list of game item codes and the item level each one reaches in PvP,
-                which the site looks up from Wowhead. It's game information only, the same for every visitor, and has
-                nothing to do with you or your characters.
-              </li>
-              <li><strong>Why:</strong> so the site doesn't have to look up the same item again, which makes profiles load faster.</li>
-              <li><strong>How long it lasts:</strong> until you clear it.</li>
-            </BulletList>
-          </div>
-        </div>
-      </Section>
-
-      <Section title="What Dragonblight doesn't save">
-        <BulletList>
-          <li>No password. Signing in happens on Battle.net, which never gives it to us.</li>
-          <li>No list of the characters you've searched for, kept by Dragonblight itself.</li>
-          <li>
-            Your choice of Retail or MoP, region and bracket is part of the page's web address, not a saved note. The same
-            goes for the specs you pick on Comp Score. That's why sharing a link shows the other person the same page.
-          </li>
-        </BulletList>
-      </Section>
-
-      <Section title="Advertising and visit statistics">
-        <p className="mb-2">
-          Ads help keep Dragonblight free. The ads, and the statistics about how the site is used, are provided by other
-          companies. When a page loads, they can save cookies in your browser and read them on later visits, including on
-          other websites that work with them. They use them to:
-        </p>
-        <BulletList>
-          <li>Show ads, and avoid showing you the same one over and over.</li>
-          <li>Choose ads that may interest you, based on the sites you've visited and how you've used them.</li>
-          <li>Count whether ads were seen or clicked, and stop fake clicks and fraud.</li>
-          <li>
-            Count visits for Dragonblight: how many people come, which pages they view, for how long, roughly where in the
-            world they are, what kind of device they use and how they found the site.
-          </li>
-        </BulletList>
-        <p className="mt-2">
-          These companies set and read their own cookies under their own privacy policies, and the exact list can change.
-          Where the law requires it, you'll be asked to agree before cookies used for advertising or statistics are saved.
-        </p>
-      </Section>
-
-      <Section title="What other services may save">
-        <p className="mb-2">
-          Some parts of Dragonblight are provided by other companies. When your browser loads them, those companies can save
-          their own cookies, under their own rules. Dragonblight can't see, read or control them.
-        </p>
-        <BulletList>
-          <li>
-            <strong>Advertising partners</strong>, for the ads on the site, as described above.
-          </li>
-          <li>
-            <strong>Visit statistics services</strong>, for counting how the site is used, as described above.
-          </li>
-          <li>
-            <strong>Twitch</strong>, for the live stream on the home page. Twitch and its partners save cookies to run the
-            player and for advertising, including ones from Amazon such as "ad-id" and "ad-privacy". They can change what they
-            save at any time. See{" "}
-            <a className="font-semibold text-[#4dc4fd] hover:underline" href="https://www.twitch.tv/p/legal/cookie-notice/" target="_blank" rel="noopener noreferrer">
-              Twitch's cookie notice
-            </a>{" "}
-            for details.
-          </li>
-          <li>
-            <strong>Wowhead</strong>, for the descriptions that pop up when you hover over an item or spell, and for the 3D
-            character models. These load from Wowhead's servers, and Wowhead's own policies apply.
-          </li>
-          <li>
-            <strong>Google Fonts and jQuery</strong>, which supply the site's lettering and some of the code that runs the
-            hover descriptions. Your browser downloads these files from them, the same way it downloads parts of most websites.
-          </li>
-        </BulletList>
-      </Section>
-
-      <Section title="How to see or delete what's saved">
-        <BulletList>
-          <li>
-            <strong>For just this site:</strong> in most browsers, click the icon to the left of the web address at the top of
-            the window. It opens a menu where you can see this site's cookies and saved data, and remove them.
-          </li>
-          <li>
-            <strong>For every site:</strong> open your browser's settings and look for "Privacy", then "Cookies" or "Site
-            data". From there you can clear everything or remove sites one at a time.
-          </li>
-          <li>
-            <strong>Private or incognito windows</strong> start with nothing saved and forget everything when you close them.
-          </li>
-          <li>
-            <strong>Ads based on your interests:</strong> you can turn these off through the advertising settings the site
-            offers, through the ad companies' own settings pages, or for many companies at once at{" "}
-            <a className="font-semibold text-[#4dc4fd] hover:underline" href="https://youradchoices.com" target="_blank" rel="noopener noreferrer">YourAdChoices</a>{" "}
-            (US) or{" "}
-            <a className="font-semibold text-[#4dc4fd] hover:underline" href="https://www.youronlinechoices.eu" target="_blank" rel="noopener noreferrer">Your Online Choices</a>{" "}
-            (Europe). You'll still see ads, but they won't be chosen based on your browsing.
-          </li>
-        </BulletList>
-      </Section>
-
-      <Section title="What happens if you delete or block them">
-        <p className="mb-2">The site keeps working. You'll only notice small things:</p>
-        <BulletList>
-          <li>The 3D model switch on profiles goes back to off.</li>
-          <li>Item levels go back to showing the PvP value.</li>
-          <li>Profiles may load a little slower the first time, while item levels are looked up again.</li>
-          <li>Ads may be less related to your interests, and you may see some of them more often.</li>
-        </BulletList>
-        <p className="mt-2">
-          Many browsers let you block cookies from other companies (often called "third-party cookies"). Doing so stops most
-          of the advertising, statistics and Twitch cookies. Rankings, profiles and everything else on Dragonblight still
-          work, though the Twitch stream may ask you to allow cookies before it plays.
-        </p>
-      </Section>
-
-      <Section title="Changes to this policy">
-        <p>
-          If the site starts saving something new, this page will be updated. The date at the top shows the latest version.
-          See the <PageLink to="/privacy">Privacy Policy</PageLink> for how information is handled more broadly.
-        </p>
-      </Section>
-    </SitePage>
+    <SitePage
+      title="Cookie Policy"
+      intro="What Dragonblight saves in your browser, why, and how to remove it."
+      sections={cookieSections}
+    />
   );
 }
 
+const privacySections: SiteSection[] = [
+  {
+    id: "summary",
+    title: "The short version",
+    body: <ul>
+      <li>You can look around without an account.</li>
+      <li>Most of what we store is World of Warcraft character data from Blizzard.</li>
+      <li>If you sign in, we store your BattleTag, your characters and what you write in Looking for Group.</li>
+      <li>Ads help pay for the site. We don't give advertisers your account, your BattleTag or your messages.</li>
+    </ul>,
+  },
+  {
+    id: "characters",
+    title: "Character data",
+    body: <>
+      <p>
+        We get character, guild and ladder data from Blizzard Entertainment's official data service, whether or not the
+        player uses Dragonblight. It is provided as is, with no guarantee that it is accurate. It covers names, realms, race, class, level,
+        guild, gear, talents, achievements, ratings and wins and losses.
+      </p>
+      <p>From it, the site also keeps or works out:</p>
+      <ul>
+        <li><strong>Rating history</strong>, for the graphs and activity pages.</li>
+        <li><strong>Earlier names and realms.</strong> A profile shows them, and the old name leads to the new one.</li>
+        <li>
+          <strong>Characters of the same player.</strong> A guess, from account-wide achievements earned at the same moment
+          or, in WoW Forever, from shared pets.
+        </li>
+        <li><strong>Who played together.</strong> A guess, from matching wins and losses.</li>
+        <li><strong>Profile views.</strong> A total for each character.</li>
+      </ul>
+    </>,
+  },
+  {
+    id: "hidden",
+    title: "Hidden characters",
+    body: <>
+      <p>
+        If you hide a character in Blizzard's settings, we no longer get its profile. If it is still on a ladder, its page
+        here says the profile is hidden and shows only what we know from the ladder and earlier data, such as name, realm, level, class,
+        race, faction and when it was last seen, with a dark outline of the character.
+      </p>
+      <p>
+        To stop a character being listed as someone's alt, sign in and turn it off under Alt tracking on
+        the <Link to="/account">Account page</Link>. That also takes a supporter badge off it. It doesn't remove its profile,
+        ladder entry, rating history or earlier names.
+      </p>
+    </>,
+  },
+  {
+    id: "account",
+    title: "If you sign in with Battle.net",
+    body: <>
+      <p>Battle.net tells us who you are. It never gives us your password or email address, and we don't keep its access key. We store:</p>
+      <ul>
+        <li>Your Battle.net account number and BattleTag</li>
+        <li>Your account's characters of level 10 and up, with their realm, class, level and ratings</li>
+        <li>When you first and last signed in and were last active, and the profile icon you pick</li>
+        <li>An email address, only if you give one for match notifications</li>
+      </ul>
+    </>,
+  },
+  {
+    id: "lfg",
+    title: "Looking for Group",
+    body: <ul>
+      <li><strong>Everyone can see</strong> your open posts: character, spec, ratings, note, voice choice, schedule and roughly when you were last active.</li>
+      <li><strong>Anyone signed in can see</strong> the BattleTag on your posts, so players can add you.</li>
+      <li><strong>Your group can see</strong> your BattleTag, chat messages and any Discord invite you share, once everyone has accepted.</li>
+    </ul>,
+  },
+  {
+    id: "supporters",
+    title: "Patreon and Twitch",
+    body: <>
+      <p>
+        If you connect Patreon, we store your Patreon account number, whether your pledge is active, when the next payment is
+        due, and an encrypted key to check it again. We never see your card details.
+      </p>
+      <p>
+        If you connect Twitch, or Patreon shares your Twitch account, we store your channel's name and number. We keep no
+        access to your Twitch account.
+      </p>
+      <p>Your badge, and your stream while you are live, are public.</p>
+    </>,
+  },
+  {
+    id: "visits",
+    title: "When you visit",
+    body: <ul>
+      <li>
+        <strong>Your connection.</strong> The server and Cloudflare, which stands in front of it, receive your IP address and
+        browser details. We use the address to limit how many requests one visitor can make and to keep the site safe. Server logs can contain
+        technical details of requests that fail.
+      </li>
+      <li>
+        <strong>Profile views.</strong> To count a visitor once a day, we keep a scrambled code made from your IP address and one
+        made from a random cookie for 24 hours. The address itself isn't kept with it.
+      </li>
+      <li><strong>Statistics.</strong> Cloudflare may count visits and measure how fast pages load.</li>
+      <li><strong>Searches.</strong> What you type goes to our server to find matches. We don't keep a history of your searches.</li>
+      <li><strong>Do Not Track.</strong> We don't follow you across other websites ourselves, so the site works the same with that setting on. Advertising companies may.</li>
+    </ul>,
+  },
+  {
+    id: "ads",
+    title: "Advertising",
+    body: <>
+      <p>
+        Ads on the site come from advertising companies. When an ad loads, they can receive your IP address, browser and
+        device details, roughly where you are and the page you are on. They can use cookies to show ads based on your visits to this and other
+        websites, and to count views and clicks.
+      </p>
+      <p>
+        We don't give them your account details, BattleTag, email address, messages or the character data we get from Blizzard. Their own privacy
+        policies cover what they do with what they collect.
+      </p>
+      <p>Where the law requires your permission for this, you are asked first. <AdChoices /></p>
+    </>,
+  },
+  {
+    id: "companies",
+    title: "Other companies",
+    body: <>
+      <p>These receive your IP address and browser details when your browser loads something from them:</p>
+      <ul>
+        <li><strong>Wowhead</strong>, for tooltips, icons, item levels and news pictures. 3D models come through our own server.</li>
+        <li><strong>Twitch</strong>, for the stream on the home page.</li>
+        <li><strong>Blizzard</strong>, for character pictures and pictures in forum posts. A forum post can also contain pictures from other sites.</li>
+        <li><strong>Google Fonts</strong> and <strong>jQuery</strong>, for the lettering and a script.</li>
+      </ul>
+      <p>
+        Our hosting company and Cloudflare handle data for us so the site can run, and an email service sends any emails you
+        asked for. Battle.net, Patreon and Twitch learn that you connected your account when you do. These companies can be in the United
+        States or elsewhere outside your country.
+      </p>
+    </>,
+  },
+  {
+    id: "retention",
+    title: "How long we keep it",
+    body: <ul>
+      <li><strong>Copies of profiles:</strong> usually 2 hours to a day, then fetched from Blizzard again.</li>
+      <li><strong>Rating history, earlier names, view totals and the list of known characters:</strong> no fixed limit.</li>
+      <li><strong>Same-player guesses:</strong> 30 days in WoW Forever, no fixed limit in Retail and MoP Classic.</li>
+      <li><strong>Your account, posts, groups and chat messages:</strong> no fixed limit. Closing a post takes it off the board but doesn't delete it.</li>
+      <li><strong>Patreon, Twitch and email details:</strong> until you remove them.</li>
+      <li><strong>Backups:</strong> something you had deleted can stay in backup copies until those are replaced.</li>
+    </ul>,
+  },
+  {
+    id: "controls",
+    title: "What you can do yourself",
+    body: <>
+      <p>On the <Link to="/account">Account page</Link>:</p>
+      <ul>
+        <li><strong>Sign out</strong> ends it in this browser. <strong>Sign out everywhere</strong> ends it in all of them. Neither deletes anything.</li>
+        <li><strong>Disconnect</strong> removes your Patreon details, and the Twitch channel that came with them. It doesn't cancel your pledge: do that on Patreon.</li>
+        <li><strong>Remove</strong> takes off your Twitch channel.</li>
+        <li><strong>Turn off</strong> deletes your email address, if you gave one.</li>
+        <li><strong>Alt tracking</strong> hides characters from alt lists.</li>
+      </ul>
+    </>,
+  },
+  {
+    id: "deletion",
+    title: "Having your data deleted",
+    body: <>
+      <p>
+        Ask us on the <DiscordLink /> to delete your account or a character's data, and we delete it. We may ask you to show
+        that it is yours. Don't post private details in a public channel.
+      </p>
+      <p>
+        Blizzard stays the source: a character that is still public there can come back when its ladder or profile is read
+        again. Tell us if you don't want that.
+      </p>
+    </>,
+  },
+  {
+    id: "rights",
+    title: "Your rights",
+    body: <>
+      <p>
+        Depending on where you live, such as in the EU or UK, you can ask to see your data, get a copy, or have it corrected,
+        deleted or restricted. You can object to how it is used, take back a permission you gave, and complain to your local data
+        protection authority.
+      </p>
+      <p>Where the law asks for a reason to use data, ours are:</p>
+      <ul>
+        <li><strong>To give you what you asked for:</strong> your account, Looking for Group and supporter extras.</li>
+        <li><strong>Your permission:</strong> connecting Patreon or Twitch, match emails, and ads based on your interests.</li>
+        <li><strong>Our legitimate interest:</strong> running a World of Warcraft site with public game data, counting views, showing ads, and keeping the site safe.</li>
+      </ul>
+      <p>Signing in is optional. No decisions with legal effects are made about you automatically.</p>
+    </>,
+  },
+  {
+    id: "children",
+    title: "Children",
+    body: <p>Dragonblight isn't meant for children under 13. If a child gave us their data, tell us and we delete it.</p>,
+  },
+  {
+    id: "changes",
+    title: "Changes and contact",
+    body: <p>
+      If we handle data in a new way, this page will be updated, and the date at the top changes. For questions, reach us on
+      the <DiscordLink />. The <Link to="/cookies">Cookie Policy</Link> lists what is saved in your browser.
+    </p>,
+  },
+];
+
 export function PrivacyPage() {
   return (
-    <SitePage title="Privacy Policy" showUpdated updated="December 29, 2026">
-      <p className="mt-4">
-        This page explains what information Dragonblight handles, where it comes from, what it's used for, how long it's
-        kept and what you can do about it.
-      </p>
-
-      <Section title="The short version">
-        <BulletList>
-          <li>
-            You don't need an account to use the site. Signing in with Battle.net and connecting Patreon are up to you, and
-            neither of them gives the site your password or payment details.
-          </li>
-          <li>
-            Most of what the site stores is public World of Warcraft character information that Blizzard already shows on
-            its own armory.
-          </li>
-          <li>
-            The site is paid for by ads, and it counts how it's used. Information about your visit is shared with the
-            companies that provide the ads and the statistics, as explained below.
-          </li>
-          <li>Some parts of the site come from other companies, like the Twitch stream, and they have their own rules.</li>
-        </BulletList>
-      </Section>
-
-      <Section title="Information about World of Warcraft characters">
-        <p className="mb-2">
-          Blizzard publishes information about characters through its official data service, the same information anyone
-          can see on the World of Warcraft armory. Dragonblight reads it and keeps a copy so pages load quickly. This
-          includes:
-        </p>
-        <BulletList>
-          <li>The character's name, realm, region, race, class and specialization.</li>
-          <li>Their gear, talents, stats and achievements.</li>
-          <li>Their PvP ratings, wins and losses, and position on the ladders.</li>
-        </BulletList>
-        <p className="mt-2">
-          This is information about game characters, not about you as a person. Dragonblight never sees your Battle.net
-          account, your email address or anything else Blizzard keeps privately. If you've hidden a character from the
-          armory in Blizzard's settings, Blizzard doesn't share it, so Dragonblight can't show it.
-        </p>
-      </Section>
-
-      <Section title="Information the site works out">
-        <p className="mb-2">Using that public information, the site also builds a few things of its own:</p>
-        <BulletList>
-          <li>
-            <strong>Rating history:</strong> each time the site reads the ladders, it notes a character's rating, so their
-            profile can show a graph of how it changed over the season.
-          </li>
-          <li>
-            <strong>Recent activity:</strong> who played recently and how their rating moved, found by comparing the ladders
-            from one reading to the next.
-          </li>
-          <li>
-            <strong>Teams:</strong> players whose wins and losses changed in exactly the same way are guessed to have played
-            together. Only the team's mix of classes is shown on the Stats page, not who was on it.
-          </li>
-          <li>
-            <strong>Characters belonging to the same player:</strong> some achievements are shared by every character on a
-            Battle.net account, and they all show the same date and time for when it was earned. The site compares those
-            dates to guess which characters belong together. It stores the result as a scrambled code made from those dates,
-            not as anything that names the account or the person. These guesses can be wrong.
-          </li>
-        </BulletList>
-      </Section>
-
-      <Section title="If you connect Patreon or Twitch">
-        <p className="mb-2">
-          Supporters can connect Patreon and Twitch on the <PageLink to="/account">Account page</PageLink>.
-          If you do, the site keeps this alongside your Battle.net sign-in:
-        </p>
-        <BulletList>
-          <li>
-            <strong>Patreon:</strong> your Patreon account's ID number, whether your pledge to Dragonblight is active, when
-            it was last checked and when the next payment is due. It's used to show the supporter badge on your characters
-            and to open the month of activity for you.
-            The site also keeps an encrypted access token from Patreon, which it uses to check again whether your pledge is
-            still active.
-          </li>
-          <li>
-            <strong>Twitch:</strong> your Twitch channel's name and ID number, from the Twitch account you connect or the one
-            Patreon shares. The site keeps no access to your Twitch account. It's used to feature your stream on the home page while you're live and a supporter.
-          </li>
-        </BulletList>
-        <p className="mt-2">
-          The badge and your stream are public, so visitors can see that those characters and that channel belong to a
-          supporter. Characters you hide from alt lists don't show the badge. Disconnecting Patreon or removing your Twitch
-          channel on the Account page removes what was kept for it, and so does having your account deleted.
-        </p>
-      </Section>
-
-      <Section title="When you visit the site">
-        <BulletList>
-          <li>
-            <strong>Searches:</strong> when you type a character's name, it's sent to the site's server to find matching
-            characters. Searches aren't saved as a history of what you looked up.
-          </li>
-          <li>
-            <strong>Your connection:</strong> like every website, the server and the company hosting it receive your internet
-            address (IP address) and basic details about your browser when pages load. This is needed to send the page back to
-            you. The server also writes a running log of what it's doing, which can include the pages requested. It's used to
-            keep the site working and fix problems, not to build a picture of visitors.
-          </li>
-          <li>
-            <strong>Profile views:</strong> each profile shows how often it's been opened. To count a visitor once a day, the
-            server keeps a scrambled code made from your IP address and one made from a random cookie for 24 hours. The
-            address itself isn't saved with the count.
-          </li>
-          <li>
-            <strong>Visit statistics:</strong> the site counts how it's used, such as how many people visit, which pages they
-            view and for how long, roughly where in the world they are and what kind of device they use. This is done through
-            a statistics service, which uses cookies to tell visits apart.
-          </li>
-          <li>
-            <strong>Your settings:</strong> a few display choices are saved in your own browser, as explained in the{" "}
-            <PageLink to="/cookies">Cookie Policy</PageLink>.
-          </li>
-        </BulletList>
-      </Section>
-
-      <Section title="Advertising">
-        <p className="mb-2">
-          The ads on Dragonblight come from advertising partners. To show and measure them, information about your visit is
-          shared with those partners, mostly collected directly by them through their code and cookies on the page. It can
-          include:
-        </p>
-        <BulletList>
-          <li>Your IP address, and your approximate location worked out from it.</li>
-          <li>Your browser, device type and settings such as language.</li>
-          <li>The pages you view on Dragonblight, and when.</li>
-          <li>Codes saved in cookies that let them recognize your browser on later visits and on other websites.</li>
-          <li>Which ads you saw or clicked.</li>
-        </BulletList>
-        <p className="mt-2">
-          They use it to show ads, choose ads that may interest you, measure how ads perform and prevent fraud. They may
-          combine it with what they know from other websites, under their own privacy policies. Dragonblight doesn't have
-          your name or contact details, so it doesn't share them.
-        </p>
-      </Section>
-
-      <Section title="Other companies your browser connects to">
-        <p className="mb-2">
-          Some parts of the site come straight from other companies. When a page loads them, your browser connects to those
-          companies directly, so they also receive your IP address and browser details, under their own privacy policies:
-        </p>
-        <BulletList>
-          <li><strong>Advertising partners</strong>, for the ads on the site.</li>
-          <li><strong>A visit statistics service</strong>, for counting how the site is used.</li>
-          <li><strong>Twitch</strong> and its advertising and video partners, for the live stream on the home page.</li>
-          <li><strong>Wowhead</strong>, for the descriptions that pop up over items and spells, and the 3D character models.</li>
-          <li><strong>Blizzard</strong>, for character pictures.</li>
-          <li><strong>Google Fonts</strong> and <strong>jQuery</strong>, for the site's lettering and some of its code.</li>
-        </BulletList>
-      </Section>
-
-      <Section title="How information is used">
-        <BulletList>
-          <li>To run Dragonblight and its features, and fix problems.</li>
-          <li>To understand how the site is used, so it can be improved.</li>
-          <li>To show ads that pay for the site, through advertising partners, as described above.</li>
-        </BulletList>
-        <p className="mt-2">
-          Character information from Blizzard is used to run the site's features. It isn't what's used to choose your ads.
-        </p>
-      </Section>
-
-      <Section title="How long information is kept">
-        <BulletList>
-          <li>Character profiles are refreshed from Blizzard regularly, and old copies are replaced within hours to a day.</li>
-          <li>Ladders are read again every few hours, replacing the previous copy.</li>
-          <li>Recent activity covers roughly the last half day.</li>
-          <li>Team guesses for the Stats page are kept for a week.</li>
-          <li>The history behind estimated cutoffs is kept for 30 days.</li>
-          <li>
-            Rating history and the guesses about which characters belong to the same player are kept longer, because they're
-            part of what profiles show.
-          </li>
-          <li>Your Patreon connection and Twitch channel are kept until you remove them or your account is deleted.</li>
-          <li>Advertising partners and the statistics service keep what they collect for as long as their own policies say.</li>
-        </BulletList>
-      </Section>
-
-      <Section title="Your choices and rights">
-        <p>
-          Depending on where you live, including the EU and the UK, you may have the right to see the information held about
-          you, have it corrected or deleted, or object to how it's used. To ask about a character or make a request, reach
-          out on the <DiscordLink>Dragonblight Discord</DiscordLink>.
-        </p>
-        <p className="mt-2">
-          You can also turn off ads based on your interests, and limit advertising and statistics cookies, as explained in
-          the <PageLink to="/cookies">Cookie Policy</PageLink>. Depending on where you live, such as some US states, you may
-          also have the right to opt out of your information being shared for advertising.
-        </p>
-        <p className="mt-2">
-          Keep in mind that Blizzard is the original source. Information removed from Dragonblight still exists at Blizzard,
-          and while a character stays public there, it can appear again the next time the site reads the ladders. To stop a
-          character being shared at all, hide it from the armory through Blizzard.
-        </p>
-      </Section>
-
-      <Section title="Changes to this policy">
-        <p>If the site starts handling information in a new way, this page will be updated. The date at the top shows the latest version.</p>
-      </Section>
-    </SitePage>
+    <SitePage
+      title="Privacy Policy"
+      intro="What information Dragonblight handles, where it comes from, who can see it and how to have it removed."
+      sections={privacySections}
+    />
   );
 }

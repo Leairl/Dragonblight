@@ -18,12 +18,26 @@
   padding-inline: 10px;
 }
 
-/* On desktop the row is 60% of the page, so the text and padding shrink with the page (down to
-   12px text) to keep all the tabs on one line for longer before any wrap */
+/* on desktop Alts and Refresh stand at the end of the row (portrait.css): the text shrinks with the room the
+   seven tabs have left, down to 12px, to keep them on one line */
 @media (min-width: 801px) {
+  .forever-character-tabs {
+    --tabs-end: 0px;
+    width: calc(100% - var(--tabs-end));
+  }
   .forever-character-tabs .rt-SegmentedControlItemLabel {
-    padding-inline: clamp(4px, 0.6vw, 10px);
-    font-size: clamp(12px, 1.2vw, 14px);
+    padding-inline: 4px;
+    font-size: clamp(12px, calc((60vw - var(--tabs-end)) * 0.0208), 14px);
+  }
+}
+@media (min-width: 1060px) {
+  .forever-character-tabs {
+    --tabs-end: 76px;
+  }
+}
+@media (min-width: 1400px) {
+  .forever-character-tabs {
+    --tabs-end: 176px;
   }
 }
 
@@ -80,64 +94,4 @@
 .align-right-name.forever-kit-enchant {
   margin-left: auto;
   text-align: right;
-}
-
-/* the header card's Alts and Refresh buttons: dark enough to read on the artwork */
-.forever-header .rt-Button:is(.forever-alts-button, .forever-refresh) {
-  height: 30px;
-  padding: 0 11px;
-  font-family: var(--font-display);
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--db-text);
-  background: rgba(20, 22, 27, 0.8);
-  border-radius: 6px;
-}
-.forever-header .rt-Button:is(.forever-alts-button, .forever-refresh):hover {
-  background: rgba(48, 52, 61, 0.9);
-}
-.forever-header .rt-Button:is(.forever-alts-button, .forever-refresh):disabled {
-  color: var(--db-text-secondary);
-}
-
-.forever-header .nameplate-extras {
-  gap: 10px;
-}
-
-/* why a refresh didn't happen: over the button, beside the level */
-.forever-header-box {
-  position: relative;
-  width: 100%;
-}
-
-.forever-refresh-message {
-  position: absolute;
-  top: 0;
-  right: 0;
-  font-size: 14px;
-  line-height: 20px;
-  text-align: right;
-  color: var(--red-11);
-}
-
-/* the name is up there on a narrower page, so it gets a line of its own under the button */
-@media only screen and (max-width: 1100px) {
-  .forever-refresh-message {
-    position: static;
-  }
-}
-
-/* room for the badge and the two buttons beside the icons on a phone */
-@media only screen and (max-width: 500px) {
-  .forever-header .nameplate-extras {
-    gap: 6px;
-  }
-  .forever-header .rt-Button:is(.forever-alts-button, .forever-refresh) {
-    padding: 0 9px;
-  }
-}
-@media only screen and (max-width: 400px) {
-  .forever-header .rt-Button:is(.forever-alts-button, .forever-refresh) > svg {
-    display: none;
-  }
 }

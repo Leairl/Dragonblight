@@ -20,11 +20,11 @@ import { InfoCircledIcon } from "@radix-ui/react-icons";
 import { getFlavor, wowheadUrl } from "../../../helpers/game-flavor";
 import { installTierSetSpecFilter } from "../../../helpers/wowhead-tier-set";
 import { findSlotItem, getEmbellishments, slotName, stripWowMarkup } from "../../../helpers/equipmentHelper";
-import LoadingSpinner from "../../loading-spinner/loading-spinner";
 import { useItemLevelMode } from "../../../helpers/itemLevelMode";
 import { secondaryStatsAttr } from "../../../helpers/wowhead-item-stats";
-import Nameplate, { NameplateSkeleton } from "../nameplate";
+import EnchantName from "../enchant-name";
 import DeveloperBadge from "../developer-badge";
+import Portrait, { PortraitSkeleton } from "../portrait";
 import SupporterBadge from "../supporter-badge";
 import { useIsDeveloper, useIsSupporter } from "../use-account-badge";
 import { useProfileViews } from "../use-profile-views";
@@ -40,6 +40,7 @@ interface profileEquipmentProps {
   specName: string | undefined;
   previousNames: Dragonblight.PreviousCharacterName[] | undefined
   characterImage: string | undefined;
+  portraitImage: string | undefined; // the same picture, also where the stage goes without it
   showModelViewer: boolean;
   loading: boolean;
   characterNotFound: boolean;
@@ -400,11 +401,19 @@ const ProfileEquipment: FC<profileEquipmentProps> = (props) => {
   const isSupporter = useIsSupporter(region, server?.replace(" ", "-"), characterName);
   //only Gladiator and Rank 1 have custom icons
   const customAchievements = customAchievementTiers(tiers);
-  //the picture stands in when the viewer has no model for the character
+  //the picture stands in until the viewer's model is ready, and when it has none for the character
   let stageRender = props.characterImage;
-  if (props.showModelViewer && !modelFailed) {
+  if (props.showModelViewer && !modelFailed && !modelLoading && !loading) {
     stageRender = undefined;
   }
+
+  //neither the picture nor the model is there yet
+  let figureLoading = props.portraitImage === undefined;
+  if (props.showModelViewer && !modelFailed) {
+    figureLoading = modelLoading && !stageRender;
+  }
+
+  const onFirstTab = props.currTab == "gear" || props.currTab == undefined;
 
   return (
     <div className={props.characterNotFound ? "page-container not-found" : "page-container"}>
@@ -422,19 +431,20 @@ const ProfileEquipment: FC<profileEquipmentProps> = (props) => {
         </div>
       )}
       <div className="center-column">
-        <Card className={props.characterNotFound ? "mb-3 header-card" :"mb-3 header-card border-card"}>
-          {(loading || props.characterNotFound) && !props.hidden && <NameplateSkeleton />}
-          {props.hidden?.header}
-          {!loading && !props.characterNotFound && getNameplate()}
-        </Card>
+        {props.hidden?.header}
+        {!props.hidden && (!props.characterProfileSummary || props.characterNotFound) && <PortraitSkeleton />}
+        {props.characterProfileSummary && !props.characterNotFound && getHeader()}
         {
-          (props.currTab == "gear" || props?.currTab == undefined) && (
+          onFirstTab && (
             <Card ref={paperdollCard} className= {props.characterNotFound ? "paperdoll-card stage-card gear-wrap overflow-visible": "paperdoll-card stage-card gear-wrap overflow-visible border-card"}>
-              {!loading && !props.characterNotFound && (
+              {/* the platform comes as soon as the character is known, while the gear is still on its way */}
+              {!props.characterNotFound && (
                 <ClassStage
                   className={props.characterProfileSummary?.character_class?.name}
                   raceName={props.characterProfileSummary?.race?.name}
                   render={stageRender}
+                  loading={loading}
+                  figureLoading={figureLoading}
                 />
               )}
               {(loading || props.characterNotFound) && (
@@ -462,9 +472,6 @@ const ProfileEquipment: FC<profileEquipmentProps> = (props) => {
               {props.hidden?.figure}
               {!loading && !props.characterNotFound && (
                 <div>
-                  <div className={modelLoading ? "model3d" : "model3d invisible"}>
-                    <LoadingSpinner charClass={props.characterProfileSummary?.character_class?.name} />
-                  </div>
                   <div
                     id="model3d"
                     className={
@@ -554,6 +561,7 @@ const ProfileEquipment: FC<profileEquipmentProps> = (props) => {
         className={
           i + skip > 8 ? "right-itemslot-row itemSlotRow" : "itemSlotRow"
         }
+        data-slot={s}
         key={s}
       >
         <a
@@ -598,7 +606,8 @@ const ProfileEquipment: FC<profileEquipmentProps> = (props) => {
     ));
   }
 
-  function getNameplate() {
+  //who the character is, above the tabs
+  function getHeader() {
     const summary = props.characterProfileSummary;
     const className = summary?.character_class?.name?.toLowerCase();
     let specIcon = "/unknown.png";
@@ -609,21 +618,21 @@ const ProfileEquipment: FC<profileEquipmentProps> = (props) => {
     if (summary?.gender?.name == "Female") {
       gender = "f";
     }
-    return (
-      <Nameplate
-        name={getTitledName() + " - " + getRealmName()}
-        afterName={getFormerNames()}
-        color={ClassColor.get(summary?.character_class?.name ?? "")}
-        guild={guildLink(summary?.guild, region)}
-        level={summary?.level}
-        views={views}
-        icons={[
-          `/ProfileClassIcons/${className?.replace(" ", "")}.png`,
-          specIcon,
-          `/RaceIcons/${summary?.race?.name?.toLowerCase().replace(" ", "")}-${gender}.png`,
-          `/ProfileFactions/${summary?.faction?.name}.png`,
-        ]}
-      >
+    const about = {
+      afterName: getFormerNames(),
+      color: ClassColor.get(summary?.character_class?.name ?? ""),
+      guild: guildLink(summary?.guild, region),
+      level: summary?.level,
+      views,
+      icons: [
+        `/ProfileClassIcons/${className?.replace(" ", "")}.png`,
+        specIcon,
+        `/RaceIcons/${summary?.race?.name?.toLowerCase().replace(" ", "")}-${gender}.png`,
+        `/ProfileFactions/${summary?.faction?.name}.png`,
+      ],
+    };
+    const badges = (
+      <>
         {customAchievements.length > 0 && (
           <div className="header-achievements flex items-center">
             {customAchievements.map(getAchievementIcon)}
@@ -631,7 +640,11 @@ const ProfileEquipment: FC<profileEquipmentProps> = (props) => {
         )}
         {isDeveloper && <DeveloperBadge />}
         {isSupporter && <SupporterBadge />}
-      </Nameplate>
+      </>
+    );
+    return (
+      <Portrait {...about} name={getTitledName()} realm={getRealmName()} picture={props.portraitImage}
+        awards={badges} awardCount={customAchievements.length + Number(isDeveloper) + Number(isSupporter)} />
     );
   }
 
@@ -677,6 +690,7 @@ const ProfileEquipment: FC<profileEquipmentProps> = (props) => {
             className={
               i + skip > 8 ? "right-itemslot-row itemSlotRow" : "itemSlotRow"
             }
+            data-slot={s}
             key={s}
           >
             <a
@@ -697,6 +711,7 @@ const ProfileEquipment: FC<profileEquipmentProps> = (props) => {
             className={
               i + skip > 8 ? "right-itemslot-row itemSlotRow" : "itemSlotRow"
             }
+            data-slot={s}
             key={s}
           >
             <a
@@ -738,8 +753,7 @@ const ProfileEquipment: FC<profileEquipmentProps> = (props) => {
                 href={enchantUrl(s)}
               >
                 <div className="green_text">
-                  {" "}
-                  {getEnchantName(s)}{" "}
+                  <EnchantName name={getEnchantName(s)} />
                 </div>
               </a>
               {/* one icon per socket. Wowhead's script draws the gem and its tooltip from the

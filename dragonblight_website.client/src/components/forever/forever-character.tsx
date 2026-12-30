@@ -23,13 +23,16 @@ import ForeverTalents from "./forever-talents";
 import ForeverAlts from "./forever-alts";
 import { prefetchAlts, selectAlts } from "../profile/profile-alts/use-alts";
 import "../profile/profile-equipment/profile-equipment.css";
-import Nameplate, { NameplateSkeleton } from "../profile/nameplate";
+import EnchantName from "../profile/enchant-name";
+import ProfileSearch from "../profile/profile-search";
+import Portrait, { PortraitSkeleton } from "../profile/portrait";
 import SupporterBadge from "../profile/supporter-badge";
 import { useIsDeveloper, useIsSupporter } from "../profile/use-account-badge";
 import DeveloperBadge from "../profile/developer-badge";
 import { useProfileViews } from "../profile/use-profile-views";
 import CharacterSilhouette from "../profile/character-silhouette";
 import HiddenLabel from "../profile/hidden-label";
+import { useMediaQuery } from "../../helpers/useMediaQuery";
 import { characterRender } from "../../helpers/character-render";
 import ClassStage from "../class-stage/class-stage";
 import "./forever-character.css";
@@ -97,7 +100,7 @@ function EnchantLine(props: { item: Dragonblight.EquippedItem; className: string
         triggerClassName={`${props.className} forever-kit-enchant`}
         contentClassName="wowhead-style-popover"
         onActivate={() => openWowhead(wowheadUrl(`item=${enchant.source_item?.id}`))}
-        trigger={<div className="green_text"> {getEnchantName(props.item)} </div>}
+        trigger={<div className="green_text"><EnchantName name={getEnchantName(props.item)} /></div>}
       >
         <WowheadStyleTooltip name={sourceName} effect={shown} />
       </TapPopover>
@@ -105,7 +108,7 @@ function EnchantLine(props: { item: Dragonblight.EquippedItem; className: string
   }
   return (
     <a className={props.className} href={wowheadUrl(`item=${enchant?.source_item?.id}`)}>
-      <div className="green_text"> {getEnchantName(props.item)} </div>
+      <div className="green_text"><EnchantName name={getEnchantName(props.item)} /></div>
     </a>
   );
 }
@@ -129,14 +132,14 @@ function SlotRow(props: { slot: number; right: boolean; equipment: Dragonblight.
 
   if (item === undefined) {
     return (
-      <div className={rowClass}>
+      <div className={rowClass} data-slot={props.slot}>
         <a className={iconClass} style={background}></a>
         <div className="item-details "></div>
       </div>
     );
   }
   return (
-    <div className={rowClass}>
+    <div className={rowClass} data-slot={props.slot}>
       <a className={iconClass} style={background} href={wowheadUrl(`item=${item.item?.id}`)} rel={itemTooltipParams(item)}></a>
       <div className="item-details ">
         <a className={nameClass} href={wowheadUrl(`item=${item.item?.id}`)} data-wowhead={itemTooltipParams(item)}>
@@ -163,7 +166,7 @@ function SkeletonSlotRow(props: { slot: number; right: boolean }) {
     enchantClass = "align-right-name item-enchant float-end";
   }
   return (
-    <div className={rowClass}>
+    <div className={rowClass} data-slot={props.slot}>
       <a className={iconClass} style={{ backgroundImage: `url(${emptySlotIcons[props.slot]})` }}>
         <Skeleton>
           <div className="slot-icon-box">
@@ -222,10 +225,9 @@ function foreverTab(urlTab: string | undefined) {
   return "gear";
 }
 
-// The header card, with the Refresh button the retail and classic profile has as an icon at its far right,
-// after whatever children it is given. Refresh drops everything the server has cached for the character,
-// then reloads the page, since each tab loads its own data.
-function ForeverHeader({ children, ...nameplate }: ComponentProps<typeof Nameplate>) {
+// The portrait, with the Refresh button after whatever children it is given. Refresh drops everything the
+// server has cached for the character, then reloads the page, since each tab loads its own data.
+function ForeverHeader({ children, ...about }: Omit<ComponentProps<typeof Portrait>, "message">) {
   const { region, characterSlug } = useParams();
   const [refreshing, setRefreshing] = useState(false);
   const [refreshMessage, setRefreshMessage] = useState("");
@@ -256,15 +258,12 @@ function ForeverHeader({ children, ...nameplate }: ComponentProps<typeof Namepla
     reloadIconClass = "animate-spin";
   }
   return (
-    <div className="forever-header-box">
-      <Nameplate {...nameplate}>
-        {children}
-        <Button variant="soft" color="gray" size="1" className="forever-refresh" disabled={refreshing} onClick={refreshCharacter}>
-          <ReloadIcon className={reloadIconClass} aria-hidden /> Refresh
-        </Button>
-      </Nameplate>
-      {refreshMessage && <div className="forever-refresh-message" role="status">{refreshMessage}</div>}
-    </div>
+    <Portrait {...about} message={refreshMessage}>
+      {children}
+      <Button variant="soft" color="gray" size="1" disabled={refreshing} onClick={refreshCharacter}>
+        <ReloadIcon className={reloadIconClass} aria-hidden /> Refresh
+      </Button>
+    </Portrait>
   );
 }
 
@@ -373,23 +372,25 @@ function RosterOnlyCharacter(props: { character: Dragonblight.ForeverStatsCharac
   }
   return (
     <div className="profile-page not-found hidden-page grid">
+      <ProfileSearch />
       <CharacterTabs unavailable />
       <div className="flex-wrap flex flex-row justify-center">
         <div className="flex flex-col">
           <div className="page-container not-found">
             <div className="center-column">
-              <Card className="mb-3 header-card forever-header">
-                <ForeverHeader
-                  name={`${fullName} - ${c.rulesetName}`}
-                  color={ClassColor.get(c.className)}
-                  guild={<div className="hidden-guild">
-                    {guildLink(c.region, c.guildSlug, c.guildName)}
-                    <HiddenLabel text="Profile unavailable" />
-                  </div>}
-                  level={c.level}
-                  icons={headerIcons(c.className, c.specName, undefined, factionName)}
-                />
-              </Card>
+              <ForeverHeader
+                name={fullName}
+                realm={c.rulesetName}
+                picture=""
+                awardCount={0}
+                color={ClassColor.get(c.className)}
+                guild={<span className="hidden-guild">
+                  {guildLink(c.region, c.guildSlug, c.guildName)}
+                  <HiddenLabel text="Profile unavailable" />
+                </span>}
+                level={c.level}
+                icons={headerIcons(c.className, c.specName, undefined, factionName)}
+              />
               <Card className="paperdoll-card stage-card overflow-visible">
                 <PaperdollSkeleton />
                 <CharacterSilhouette name={fullName} raceName={c.raceName} src={characterRender(c.region, undefined, c.characterId)} neutral />
@@ -407,6 +408,7 @@ function RosterOnlyCharacter(props: { character: Dragonblight.ForeverStatsCharac
 function CharacterNotFound(props: { message: string }) {
   return (
     <div className="profile-page not-found grid">
+      <ProfileSearch />
       <CharacterTabs unavailable />
       <div className="flex-wrap flex flex-row justify-center">
         <div className="flex flex-col">
@@ -420,9 +422,7 @@ function CharacterNotFound(props: { message: string }) {
               </Callout.Root>
             </div>
             <div className="center-column">
-              <Card className="mb-3 header-card forever-header">
-                <NameplateSkeleton />
-              </Card>
+              <PortraitSkeleton />
               <Card className="paperdoll-card stage-card overflow-visible">
                 <PaperdollSkeleton />
               </Card>
@@ -442,6 +442,7 @@ function CharacterNotFound(props: { message: string }) {
 function ForeverCharacter() {
   const { region, characterSlug, urlTab } = useParams();
   const views = useProfileViews(region, characterSlug);
+  const isPhone = useMediaQuery("(max-width: 800px)");
   // Forever has no realms, so the character's slug goes in the server's place too
   const isDeveloper = useIsDeveloper(region, characterSlug, characterSlug);
   const isSupporter = useIsSupporter(region, characterSlug, characterSlug);
@@ -509,6 +510,11 @@ function ForeverCharacter() {
   const profile = page?.profile;
   const equipment = page?.equipment ?? undefined;
   const render = mainRender(page);
+  // a phone shows the gear without the character
+  let stageRender = render;
+  if (isPhone) {
+    stageRender = undefined;
+  }
   const className = profile?.character_class?.name ?? "";
   let gender = "-m";
   if (profile?.gender?.name === "Female") {
@@ -522,35 +528,45 @@ function ForeverCharacter() {
     content = <ForeverOptimize key={requestKey} />;
   }
 
+  const onFirstTab = tab === "gear";
+  let header = null;
+  if (state === "loaded" && profile) {
+    header = (
+      <ForeverHeader
+        name={`${profile.name} ${profile.surname}`}
+        realm={profile.ruleset?.name}
+        picture={render ?? ""}
+        color={ClassColor.get(className)}
+        guild={guildLink(region, guildSlug, profile.guild?.name)}
+        level={profile.level}
+        itemLevel={profile.equipped_item_level}
+        views={views}
+        icons={headerIcons(className, page?.specName, `${profile.race?.name ?? ""}${gender}`, profile.faction?.name)}
+        awards={<>
+          {isDeveloper && <DeveloperBadge />}
+          {isSupporter && <SupporterBadge />}
+        </>}
+        awardCount={Number(isDeveloper) + Number(isSupporter)}
+      >
+        <ForeverAlts key={requestKey} region={region ?? ""} characterSlug={characterSlug ?? ""} />
+      </ForeverHeader>
+    );
+  }
+
   return (
     <div className="profile-page grid">
+      <ProfileSearch />
       <CharacterTabs />
       <div className="flex-wrap flex flex-row justify-center">
         <div className="flex flex-col">
           <div className="page-container">
             <div className="center-column">
-              <Card className="mb-3 header-card forever-header border-card">
-                {state === "loading" && <NameplateSkeleton />}
-                {state === "loaded" && profile && (
-                  <ForeverHeader
-                    name={`${profile.name} ${profile.surname} - ${profile.ruleset?.name}`}
-                    color={ClassColor.get(className)}
-                    guild={guildLink(region, guildSlug, profile.guild?.name)}
-                    level={profile.level}
-                    itemLevel={profile.equipped_item_level}
-                    views={views}
-                    icons={headerIcons(className, page?.specName, `${profile.race?.name ?? ""}${gender}`, profile.faction?.name)}
-                  >
-                    {isDeveloper && <DeveloperBadge />}
-                    {isSupporter && <SupporterBadge />}
-                    <ForeverAlts key={requestKey} region={region ?? ""} characterSlug={characterSlug ?? ""} />
-                  </ForeverHeader>
-                )}
-              </Card>
+              {state === "loading" && <PortraitSkeleton />}
+              {header}
               {content && <Card className="talent-row border-card">{content}</Card>}
-              {tab === "gear" && <>
+              {onFirstTab && <>
               <Card className="paperdoll-card stage-card overflow-visible border-card">
-                {state === "loaded" && <ClassStage className={className} raceName={profile?.race?.name} render={render} />}
+                <ClassStage className={className} raceName={profile?.race?.name} render={stageRender} loading={state === "loading"} />
                 {state === "loading" && <PaperdollSkeleton />}
                 {state === "loaded" && (
                   <div className="paperdoll pt-2">
@@ -569,7 +585,7 @@ function ForeverCharacter() {
                 )}
               </Card>
               {/* the Profile tab: gear, then PvP */}
-              <Card className="talent-row border-card mt-3">
+              <Card className="talent-row border-card">
                 <ForeverPvp key={requestKey} faction={profile?.faction?.type} />
               </Card>
               </>}

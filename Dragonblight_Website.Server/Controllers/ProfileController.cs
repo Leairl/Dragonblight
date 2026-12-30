@@ -136,12 +136,14 @@ namespace Dragonblight_Website.Server.Controllers
         }
         //the full-body render shown in place of the 3D model while the model viewer is off
         [HttpGet("GetCharacterImage")]
-        public async Task<ActionResult<string>> GetCharacterImage(string server, string characterName, string region)
+        public async Task<ActionResult<string>> GetCharacterImage(string server, string characterName, string region, [FromServices] CharacterPictures pictures)
         {
             try
             {
                 var media = await _warcraftCachedData.GetCharMedia(server.ToLower(), characterName.ToLower(), region, HttpContext.GetGameFlavor());
-                return Ok(media?.Assets?.FirstOrDefault(a => a.Key == "main-raw")?.Value);
+                var picture = media?.Assets?.FirstOrDefault(a => a.Key == "main-raw")?.Value;
+                pictures.Prepare(picture?.ToString());
+                return Ok(picture);
             }
             catch (Exception ex)
             {
